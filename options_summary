@@ -1,0 +1,41 @@
+SetAMFOptions
+	
+	"AMFMode": the mode for introducing eta when performing auxiliary mass flow, can be "MassMode", "PropagatorMode", "BranchMode", "LoopMode" or "AllMode", "MassMode" by default
+	
+	"WorkingPre": working precision used when solving differential equations, 200 by default
+
+	"ChopPre": precision to recognize small quantities as 0 during numerical evaluations, 20 by default 
+
+	"XOrder": truncated order of expansions when solving differential equations, 100 by default
+
+	"ExtraXOrder": extra number of orders when dealing with expansions near eta = Infinity, 20 by default
+
+	"LearnXOrder": truncated order of expansions when learning the behaviors of integrals near eta = 0, 30 by default
+
+	"TestXOrder": number of orders with witch the program will recognize trivial regions near eta = 0, 5 by default
+
+SetReductionOptions
+	
+	"IBPReducer": the reducer used for reduction jobs, can be "FiniteFlow+LiteRed" or "Kira", "FiniteFlow+LiteRed" by default
+
+	"BlackBoxRank": minimal rank for seeding integrals when constructing IBP systems, 3 by default
+
+	"BlackBoxDot": minimal number of dots for seeding integrals when constructing IBP systems, 0 by default
+
+	"DeleteBlackBoxDirectory": an option indicating whether the temporary working directory should be delete or not, True by default
+
+SetReducerOptions ("FiniteFlow+LiteRed" used)
+
+	"ExcludeLevel": a parameter indicating to which level the program will exclude non-master integrals during reduction jobs, 0 by default
+
+	"CriticalMasters": the critical number of master integrals above which the reduction jobs will be automatically terminated, 1000 by default
+	
+	"MaxPrime": maximal number of prime numbers in use to reconstruct rational numbers, 200 by default
+
+	"MaxDegree": maximal degree of polynomials that can be reconstructed, 1000 by default
+
+SetReducerOptions ("Kira" used)
+
+	"IntegralOrder": internal integral order to use in kira, 5 by default
+
+	"ReductionMode": reduction method to use, can be "Kira", "FireFly", "Mixed" or "NoFactorScan", "Kira" by default
