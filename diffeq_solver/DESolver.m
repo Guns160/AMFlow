@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
-(* ::Section:: *)
-(*Begin*)
+(* ::Subsection::Closed:: *)
+(*begin*)
 
 
 BeginPackage["DESolver`"];
@@ -46,10 +46,12 @@ BC::usage = "BC[sysid] -- boundary conditions either in singular form or in regu
 P::usage = "P[sysid] -- boundary point.";
 AsyExp::usage = "AsyExp[sysid] -- asymptotic expansion near a singular point.";
 InfToRegular::usage = "InfToRegular[sysid,x0] expands the integrals near the Infinity and evaluates the values regular point at eta = x0.";
-RegularRun::usage = "RegularRun[sysid,run] evaluates the integrals at the list of points and only the last one is saved.";
+RegularRun::usage = "RegularRun[sysid, run] evaluates the integrals at the list of points and only the last one is saved.";
+RegularInterpolation::usage = "RegularInterpolation[sysid, samples] evaluates and returns the values of integrals at samples.";
 SolveAsyExp::usage = "SolveAsyExp[sysid] solves the expansion near eta = 0.";
 
 
+PickZeroRuleS::usage = "PickZeroRuleS[rules] picks leading order of analytic region in an asymptotic expansion.";
 $InternalSystem::usage = "$InternalSystem is a symbol used in compositive calculation.";
 AMFlow::usage = "AMFlow[de,bc] evaluates integrals via auxiliary mass flow method.";
 
@@ -57,11 +59,11 @@ AMFlow::usage = "AMFlow[de,bc] evaluates integrals via auxiliary mass flow metho
 Begin["`Private`"];
 
 
-(* ::Section::Closed:: *)
+(* ::Subsection::Closed:: *)
 (*options*)
 
 
-Options[SetGlobalOptions] = {"WorkingPre" -> 200, "ChopPre" -> 20, "SilentMode" -> False, "RationalizePre" -> 20};
+Options[SetGlobalOptions] = {"WorkingPre" -> 100, "ChopPre" -> 20, "SilentMode" -> False, "RationalizePre" -> 20};
 SetGlobalOptions[opt___]:=Block[{},
 (*working precision*)
 If[MemberQ[Keys[{opt}], "WorkingPre"], WorkingPre = "WorkingPre"/.{opt}];
@@ -77,7 +79,7 @@ PrintOptions[SetGlobalOptions];
 ];
 
 
-Options[SetExpansionOptions] = {"XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> 30, "TestXOrder" -> 5};
+Options[SetExpansionOptions] = {"XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5};
 SetExpansionOptions[opt___]:=Block[{},
 (*basic expansion order*)
 If[MemberQ[Keys[{opt}], "XOrder"], XOrder = "XOrder"/.{opt}];
@@ -127,11 +129,11 @@ SetRunningOptions@@Options[SetRunningOptions];
 ];
 
 
-(* ::Section:: *)
-(*basic functions*)
-
-
 (* ::Subsection::Closed:: *)
+(*basic*)
+
+
+(* ::Subsubsection::Closed:: *)
 (*debug & helper*)
 
 
@@ -165,13 +167,13 @@ PickMat[mat0_,order_]:=Map[PickElement[#,order]&,mat0,{2}];
 
 (*f: truncated, poly: precise*)
 (*the result has the same length with f*)
-TimesPoly[f_,poly_]:=If[#<=Length@poly,f[[;;#]].Reverse@poly[[;;#]],
-f[[#-Length@poly+1;;#]].Reverse@poly]&/@Range[Length@f];
+TimesPoly[f_,poly_]:=If[#<=Length@poly,f[[;;#]] . Reverse@poly[[;;#]],
+f[[#-Length@poly+1;;#]] . Reverse@poly]&/@Range[Length@f];
 (*poly: leading term not equal to 0*)
 InversePoly[f_,poly_]:=Block[{$coe},
 ($coe[#]=(f[[#+1]]-If[#<=Length@poly-1,
-$coe/@Range[0,#-1].Reverse@poly[[2;;#+1]],
-$coe/@Range[#-Length@poly+1,#-1].Reverse@poly[[2;;]]])/poly[[1]])&/@Range[0,Length@f-1]
+$coe/@Range[0,#-1] . Reverse@poly[[2;;#+1]],
+$coe/@Range[#-Length@poly+1,#-1] . Reverse@poly[[2;;]]])/poly[[1]])&/@Range[0,Length@f-1]
 ];
 RationalExpansion[num_, de_, expansion_]:=InversePoly[TimesPoly[expansion, num], de];
 InnerRationalExpansion[nums_, des_, expansions_]:=Total[MapThread[RationalExpansion, {nums, des, expansions}]];
@@ -179,10 +181,6 @@ MapRationalExpansion[nummap_, demap_, expansions_]:=InnerRationalExpansion[numma
 
 
 ToStringInput[exp_]:=ToString[exp, InputForm];
-
-
-(* ::Subsection::Closed:: *)
-(*equation organization*)
 
 
 (* ::Subsubsection::Closed:: *)
@@ -294,8 +292,8 @@ If[Length@null=!=1,AMFPrint["error: L0's null space is not one-dimensional."];Ab
 null = null[[1]]/-null[[1,-1]];
 Delta0 = -Sum[null[[j]]Deltaij[j,n],{j,n-1}];
 Delta0t = -Sum[null[[j]]KroneckerDelta[lblock[[j]],lblock[[n]]]Deltaij[j,n],{j,n-1}];
-L0tmp = (IdentityMatrix@Length@L0-Delta0t).L0tmp.(IdentityMatrix@Length@L0+Delta0);
-Delta = Delta+Delta0+Delta.Delta0;
+L0tmp = (IdentityMatrix@Length@L0-Delta0t) . L0tmp . (IdentityMatrix@Length@L0+Delta0);
+Delta = Delta+Delta0+Delta . Delta0;
 AppendTo[S,n];
 ];
 {n,Complement[S,{n}],Delta}
@@ -312,8 +310,8 @@ invs = Inverse[s];
 blocks = Sort[AnalyzeBlock[jor],Length@#1>Length@#2&];
 right = Part[Transpose@s,#]&/@blocks;
 left = Part[invs,#]&/@(Reverse/@blocks);
-L0 = Table[left[[i,1]].cp1.right[[j,1]],{i,Length@blocks},{j,Length@blocks}];
-L1 = Table[left[[i,1]].right[[j,1]],{i,Length@blocks},{j,Length@blocks}];
+L0 = Table[left[[i,1]] . cp1 . right[[j,1]],{i,Length@blocks},{j,Length@blocks}];
+L1 = Table[left[[i,1]] . right[[j,1]],{i,Length@blocks},{j,Length@blocks}];
 r = Count[Diagonal[L1],0];
 {k0,S,Delta} = ReduceL0[L0,r,Length/@blocks];
 
@@ -321,8 +319,8 @@ map = Join@@Table[{i,j},{i,Length@blocks},{j,Length@blocks[[i]]}];
 Eij[l_,k_]:=Table[If[map[[m]][[1]]==l&&map[[n]][[1]]==k&&map[[m]][[2]]==map[[n]][[2]],1,0],{m,Length@jor},{n,Length@jor}];
 Et = Sum[Delta[[i,j]]Eij[i,j],{i,Length@blocks},{j,i+1,Length@blocks}];
 
-U = Transpose[Join@@right].(IdentityMatrix@Length@jor+Et);
-invU = Inverse[IdentityMatrix@Length@jor+Et].(Join@@Reverse/@left);
+U = Transpose[Join@@right] . (IdentityMatrix@Length@jor+Et);
+invU = Inverse[IdentityMatrix@Length@jor+Et] . (Join@@Reverse/@left);
 
 right = DynamicPartition[Transpose@U,Length/@blocks];
 left = Reverse/@DynamicPartition[invU,Length/@blocks];
@@ -339,9 +337,9 @@ While[(p = PoincareRank[B])>0,
 A0 = Together[B*eta^(p+1)]/.eta -> 0;
 A1 = Together[D[B,eta]eta^(p+1)+(p+1)*eta^p*B]/.eta -> 0;
 Q = FindProjector[A0,A1];
-T = Together[T.Balance[Q]];
-invT = Together[InvBalance[Q].invT];
-B = Together[InvBalance[Q].Together[B.Balance[Q]+Power[eta,-2]Q]];
+T = Together[T . Balance[Q]];
+invT = Together[InvBalance[Q] . invT];
+B = Together[InvBalance[Q] . Together[B . Balance[Q]+Power[eta,-2]Q]];
 ];
 {T,invT,B}
 ];
@@ -365,7 +363,7 @@ neigen = NormalEigen/@eigen;
 ele = If[Max@neigen[[All,2]]>0,If[#>0,eta,1]&/@neigen[[All,2]],If[#<0,1/eta,1]&/@neigen[[All,2]]];
 T = Transpose[ele*Transpose[u]];
 invT = invu/ele;
-B = Together[invT.mat.T-DiagonalMatrix[D[ele,eta]/ele]];
+B = Together[invT . mat . T-DiagonalMatrix[D[ele,eta]/ele]];
 {T,invT,B}
 ];
 
@@ -375,8 +373,8 @@ T = invT = IdentityMatrix@Length@mat;
 B = mat;
 While[NormalizeEigenQ[B],
 {T0,invT0,B} = ShearingTransformation[B];
-T = Together[T.T0];
-invT = Together[invT0.invT];
+T = Together[T . T0];
+invT = Together[invT0 . invT];
 ];
 {T,invT,B}
 ];
@@ -389,21 +387,21 @@ T = invT = B = ConstantArray[0,Dimensions@mat];
 Table[
 {T[[ints,ints]],invT[[ints,ints]],B[[ints,ints]]} = ToFuchsian[mat[[ints,ints]]];
 normal = NormalizeEigen[B[[ints,ints]]];
-T[[ints,ints]] = Together[T[[ints,ints]].normal[[1]]];
-invT[[ints,ints]] = Together[normal[[2]].invT[[ints,ints]]];
+T[[ints,ints]] = Together[T[[ints,ints]] . normal[[1]]];
+invT[[ints,ints]] = Together[normal[[2]] . invT[[ints,ints]]];
 B[[ints,ints]] = normal[[3]];
 (*turn B0 to jordan standard form*)
 {u,jor} = JordanDecomposition[Together[B[[ints,ints]]*eta]/.eta -> 0];
 invu = Inverse[u];
-T[[ints,ints]] = Together[T[[ints,ints]].u];
-invT[[ints,ints]] = Together[invu.invT[[ints,ints]]];
-B[[ints,ints]] = Together[invu.B[[ints,ints]].u];
+T[[ints,ints]] = Together[T[[ints,ints]] . u];
+invT[[ints,ints]] = Together[invu . invT[[ints,ints]]];
+B[[ints,ints]] = Together[invu . B[[ints,ints]] . u];
 ,{ints,blocks}];
 
 Table[
 rows = blocks[[i]];
 cols = blocks[[j]];
-B[[rows,cols]] = Together[invT[[rows,rows]].mat[[rows,cols]].T[[cols,cols]]];
+B[[rows,cols]] = Together[invT[[rows,rows]] . mat[[rows,cols]] . T[[cols,cols]]];
 ,{i,Length[blocks]},{j,i-1}];
 
 {T,invT,B}
@@ -418,7 +416,7 @@ B[[rows,cols]] = Together[invT[[rows,rows]].mat[[rows,cols]].T[[cols,cols]]];
 SolveOffDiagonal[a0_,b0_,c0_,p_]:= Block[{matrix,g,var,eqs,sol},
 matrix = Array[g,Dimensions[b0]];
 var = Join@@matrix;
-eqs = Thread[Flatten[b0+c0.matrix-matrix.a0+p*matrix]==0];
+eqs = Thread[Flatten[b0+c0 . matrix-matrix . a0+p*matrix]==0];
 sol = Solve[eqs,var];
 matrix/.Flatten[sol]
 ];
@@ -432,11 +430,11 @@ B = mat;
 diag = (Together[B[[#,#]]*eta]/.eta -> 0)&/@blocks;
 
 transTB[m_,n_,g_]:=Block[{},
-Table[B[[blocks[[m]],blocks[[j]]]] = Together[B[[blocks[[m]],blocks[[j]]]]-g.B[[blocks[[n]],blocks[[j]]]]/eta^p],{j,1,n}];
-Table[B[[blocks[[i]],blocks[[n]]]] = Together[B[[blocks[[i]],blocks[[n]]]]+B[[blocks[[i]],blocks[[m]]]].g/eta^p],{i,m,Length[blocks]}];
+Table[B[[blocks[[m]],blocks[[j]]]] = Together[B[[blocks[[m]],blocks[[j]]]]-g . B[[blocks[[n]],blocks[[j]]]]/eta^p],{j,1,n}];
+Table[B[[blocks[[i]],blocks[[n]]]] = Together[B[[blocks[[i]],blocks[[n]]]]+B[[blocks[[i]],blocks[[m]]]] . g/eta^p],{i,m,Length[blocks]}];
 B[[blocks[[m]],blocks[[n]]]] = Together[B[[blocks[[m]],blocks[[n]]]]+p*g/eta^(p+1)];
-Table[T[[blocks[[i]],blocks[[n]]]] = Together[T[[blocks[[i]],blocks[[n]]]]+T[[blocks[[i]],blocks[[m]]]].g/eta^p],{i,m,Length[blocks]}];
-Table[invT[[blocks[[m]],blocks[[j]]]] = Together[invT[[blocks[[m]],blocks[[j]]]]-g.invT[[blocks[[n]],blocks[[j]]]]/eta^p],{j,1,n}];
+Table[T[[blocks[[i]],blocks[[n]]]] = Together[T[[blocks[[i]],blocks[[n]]]]+T[[blocks[[i]],blocks[[m]]]] . g/eta^p],{i,m,Length[blocks]}];
+Table[invT[[blocks[[m]],blocks[[j]]]] = Together[invT[[blocks[[m]],blocks[[j]]]]-g . invT[[blocks[[n]],blocks[[j]]]]/eta^p],{j,1,n}];
 ];
 
 Table[
@@ -469,8 +467,8 @@ blocks = AnalyzeBlock[mat];
 Table[
 rows = blocks[[i]];
 cols = blocks[[j]];
-T2[[rows,cols]] = Together[T[[rows,rows]].T2[[rows,cols]]];
-invT2[[rows,cols]] = Together[invT2[[rows,cols]].invT[[cols,cols]]];
+T2[[rows,cols]] = Together[T[[rows,rows]] . T2[[rows,cols]]];
+invT2[[rows,cols]] = Together[invT2[[rows,cols]] . invT[[cols,cols]]];
 ,{i,Length@blocks},{j,i}];
 timef = AbsoluteTime[];
 AMFPrint["NormalizeMat finished in "<>ToStringInput[IntegerPart[timef-times]]<>"s."];
@@ -479,7 +477,7 @@ AMFPrint["NormalizeMat finished in "<>ToStringInput[IntegerPart[timef-times]]<>"
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsubsection::Closed:: *)
 (*integration contour*)
 
 
@@ -548,10 +546,6 @@ Sort[runlist, Length@#1 <= Length@#2&][[1]]
 
 
 RunEta[polelist_]:=RunEtaDirection[polelist, RunDirection];
-
-
-(* ::Subsection::Closed:: *)
-(*infinity*)
 
 
 (* ::Subsubsection::Closed:: *)
@@ -763,8 +757,8 @@ allrule
 ];
 
 
-(* ::Subsection::Closed:: *)
-(*regular points*)
+(* ::Subsubsection::Closed:: *)
+(*regular point*)
 
 
 (*expand equations at eta = x0*)
@@ -772,7 +766,7 @@ ExpandNHEquationsNum[nheqn_, 0]:=nheqn;
 ExpandNHEquationsNum[nheqn_, x0_]:=Block[{maxorder, table, polyx0, polymatx0},
 maxorder = Max[Length/@nheqn[[All, 1]], Map[Length, nheqn[[All, 2;;4]], {4}]]-1;
 table = Table[Binomial[i, j]*Power[x0, i-j], {i, 0, maxorder}, {j, 0, i}];
-polyx0[poly_]:=table[[#+1;;Length[poly], #+1]].poly[[#+1;;]]&/@Range[0, Min[Length[poly]-1, XOrder]];
+polyx0[poly_]:=table[[#+1;;Length[poly], #+1]] . poly[[#+1;;]]&/@Range[0, Min[Length[poly]-1, XOrder]];
 polymatx0[polymat_]:=Map[polyx0, polymat, {2}];
 
 {polyx0[#[[1]]], Sequence@@(polymatx0/@#[[2;;4]]), Sequence@@#[[5;;]]}&/@nheqn
@@ -797,7 +791,7 @@ nh = MapRationalExpansion[bxexpn, bxexpd, f0[#, Range[0, XOrder]]&/@subints];
 Table[If[nh[[i]]===0, nh[[i]] = ConstantArray[0, XOrder+1]], {i, Length[nh]}];
 Table[
 vec = Power[(n+1)dxexp[[1]], -1]*Total@{nh[[All,n+1]], 
-Total@Table[mata[m].f0[block, n-m], {m, 0, If[n > maxa, maxa, n]}], 
+Total@Table[mata[m] . f0[block, n-m], {m, 0, If[n > maxa, maxa, n]}], 
 Total@Table[-(n-m+1)dxexp[[m+1]]f0[block, n-m+1], {m, If[n > maxd, maxd, n]}]};
 Table[f0[block[[i]], n+1] = vec[[i]], {i, Length@block}], {n, 0, XOrder-1}], {k, Length[nheqnx0]}];
 
@@ -812,23 +806,23 @@ nheqn = NHEquationsNum@NHEquations[de, "Regular"];
 bcr = bc;
 Table[AMFPrint["current regular point" -> N[run[[i]]]];
 rule = Calcx1x2[nheqn, bcr, run[[i]]];
-bcr = rule.Power[run[[i+1]]-run[[i]], Range[0, XOrder]], {i, Length[run]-1}];
+bcr = rule . Power[run[[i+1]]-run[[i]], Range[0, XOrder]], {i, Length[run]-1}];
 bcr
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsubsection::Closed:: *)
 (*zero*)
 
 
 Calcx00[nheq_, nheqn_, bc_, x0_, behavior_]:=Block[{rec1, rec2, f0, dxexp, axexp, bxexpn, bxexpd, block, subints, beh, maxd, maxa, mata, a00, bb, kk, pair, finalmat, variables, essentialset, spbeh, logk, nh, posi, inv, finalvec, matchequ, pairtoequ, allvar, compensate, constraints, sol, vec, blocks},
 (*first recurrence relation*)
-rec1[func_, p_, n_]:=Power[(p+1)*dxexp[[1]], -1]Total@{Total@Table[mata[mm].func[spbeh, p, n-mm], {mm, 0, If[n > maxa, maxa, n]}],
+rec1[func_, p_, n_]:=Power[(p+1)*dxexp[[1]], -1]Total@{Total@Table[mata[mm] . func[spbeh, p, n-mm], {mm, 0, If[n > maxa, maxa, n]}],
 If[func===bb, nh[[p+1,All,n+1]], Nothing[]],
 Total@Table[-(spbeh+n-mm)dxexp[[mm+1]]func[spbeh, p, n-mm], {mm, 0, If[n > maxd, maxd, n]}],
 Total@Table[-(p+1)dxexp[[mm+1]]func[spbeh, p+1, n-mm], {mm, If[n > maxd, maxd, n]}]};
 (*second recurrence relation*)
-rec2[func_, p_, n_]:=inv.Total@{Total@Table[mata[mm].func[spbeh, p, n-mm], {mm, If[n > maxa, maxa, n]}],
+rec2[func_, p_, n_]:=inv . Total@{Total@Table[mata[mm] . func[spbeh, p, n-mm], {mm, If[n > maxa, maxa, n]}],
 If[func===bb, nh[[p+1, All, n+1]], Nothing[]],
 Total@Table[-(spbeh+n-mm)dxexp[[mm+1]]func[spbeh, p, n-mm], {mm, If[n > maxd, maxd, n]}],
 Total@Table[-(p+1)dxexp[[mm+1]]func[spbeh, p+1, n-mm], {mm, 0, If[n > maxd, maxd, n]}]};
@@ -865,17 +859,17 @@ Table[bb[spbeh, p, n] = rec2[bb, p, n]; kk[spbeh, p, n] = rec2[kk, p, n], {p, Re
 Table[finalmat[m] = EvaluateAsymptoticExpansion[beh[[m, 1]] -> Array[kk[beh[[m, 1]], #1, #2]&, {beh[[m, 2]]+1, XOrder+1}, {0, 0}], x0];
 variables[m] = variables[m, #]&/@Range[Length[block]], {m, essentialset}];
 finalvec = bc[[block]]-Total@EvaluateAsymptoticExpansion[Table[beh[[m, 1]] -> Array[bb[beh[[m, 1]], #1, #2]&, {beh[[m, 2]]+1, XOrder+1}, {0, 0}], {m, Length[beh]}], x0];
-matchequ = Reverse@SortBy[Thread[Sum[finalmat[m].variables[m], {m, essentialset}]-finalvec==0], LeafCount];
-pairtoequ = Flatten@Table[Thread[(pair[m][[1]].variables[m]+pair[m][[2]])[[pair[m][[3]]]]==0], {m, essentialset}];
+matchequ = Reverse@SortBy[Thread[Sum[finalmat[m] . variables[m], {m, essentialset}]-finalvec==0], LeafCount];
+pairtoequ = Flatten@Table[Thread[(pair[m][[1]] . variables[m]+pair[m][[2]])[[pair[m][[3]]]]==0], {m, essentialset}];
 allvar = Flatten[variables/@essentialset];
 compensate = Length[allvar] - Length[pairtoequ];
 constraints = Flatten[{matchequ[[1;;compensate]], pairtoequ}];
 AMFPrint["number of constraints and variables" -> Length/@{constraints, allvar}];
 sol = Flatten@Solve[constraints, allvar];
 Table[variables[m] = If[MemberQ[essentialset, m], variables[m]/.sol, ConstantArray[0, Length[block]]], {m, Length[beh]}];
-If[compensate < Length[matchequ], AMFPrint["dropped eqs" -> N[AMFChop[(Sum[finalmat[m].variables[m], {m, essentialset}]-finalvec)[[compensate+1;;]]]]]];
+If[compensate < Length[matchequ], AMFPrint["dropped eqs" -> N[AMFChop[(Sum[finalmat[m] . variables[m], {m, essentialset}]-finalvec)[[compensate+1;;]]]]]];
 
-Table[vec = kk[beh[[m, 1]], p, n].variables[m]+bb[beh[[m, 1]], p, n];
+Table[vec = kk[beh[[m, 1]], p, n] . variables[m]+bb[beh[[m, 1]], p, n];
 Table[f0[block[[i]], beh[[m,1]], p, n] = vec[[i]], {i, Length[block]}], {m, Length[beh]}, {p, 0, beh[[m, 2]]}, {n, 0, XOrder}], {k, Length[nheq]}];
 
 blocks = nheqn[[All, 5]];
@@ -944,11 +938,11 @@ num = ToNum[Numerator[Together[rational]]];
 PlusAsyExp[asyexplist_]:=UnionRuleS[Join@@asyexplist];
 
 
-(* ::Section:: *)
-(*operations on system*)
-
-
 (* ::Subsection::Closed:: *)
+(*operations*)
+
+
+(* ::Subsubsection::Closed:: *)
 (*login & logout*)
 
 
@@ -983,7 +977,7 @@ AMFPrint["system cleared: "<>ToStringInput[sysid]];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsubsection::Closed:: *)
 (*links*)
 
 
@@ -1004,16 +998,53 @@ P[sysid] = run[[-1]];
 ];
 
 
+(*samples: a list of rational numbers*)
+RegularInterpolation[sysid_, samples_]:=Block[{bcinfo,polelist,radius,findnum,vsets,residues,number,run,nheqn,rule},
+bcinfo = {BC[sysid], P[sysid]};
+polelist = GetPoles[DE[sysid]];
+radius:=Min[Abs[P[sysid]-polelist]]/RunRadius;
+findnum[sam_]:=Block[{k = 1},
+While[k <= Length[sam], If[Abs[P[sysid]-sam[[k]]] > radius, Break[]]; k++]; 
+k-1];
+
+If[Length@samples>0 && samples[[1]] === P[sysid], 
+vsets = {BC[sysid]};
+residues = samples[[2;;]], 
+vsets = {};
+residues = samples];
+
+While[Length@residues > 0, number = findnum[residues];
+Which[
+number === 0, 
+run = RunSegment[polelist, P[sysid], residues[[1]]];
+RegularRun[sysid, run];
+vsets = Append[vsets, BC[sysid]];
+residues = residues[[2;;]],
+
+True,
+AMFPrint["current regular point" -> N[P[sysid]]];
+nheqn = NHEquationsNum@NHEquations[DE[sysid], "Regular"];
+rule = Calcx1x2[nheqn, BC[sysid], P[sysid]];
+vsets = Join[vsets, rule . Power[#-P[sysid], Range[0, XOrder]]&/@residues[[;;number]]];
+BC[sysid] = vsets[[-1]];
+P[sysid] = residues[[number]];
+residues = residues[[number+1;;]]]];
+
+{BC[sysid], P[sysid]} = bcinfo;
+vsets
+];
+
+
 SolveAsyExp[sysid_]:=Block[{},
 AsyExp[sysid] = CalcZero[DE[sysid], BC[sysid], AMFN[P[sysid]]];
 ];
 
 
-(* ::Section:: *)
+(* ::Subsection::Closed:: *)
 (*applications*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsubsection::Closed:: *)
 (*AMFlow*)
 
 
@@ -1068,8 +1099,8 @@ sol
 ];
 
 
-(* ::Section::Closed:: *)
-(*End*)
+(* ::Subsection::Closed:: *)
+(*end*)
 
 
 Print["DESolver.m: package loaded."];

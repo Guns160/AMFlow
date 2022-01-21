@@ -50,7 +50,8 @@ Several examples are provided to explain the basic usage of this tool:
 - examples/box - introduction to automatic evaluations of Feynman loop integrals;
 - examples/higgs_RR - introduction to automatic evaluations of phase-space integrations using reverse unitarity;
 - examples/tt - introduction to automatic evaluations and manual evaluations in case that automatic evaluations cannot give satisfactory results, including options setting, computing with given epsilon values and fitting;
-- examples/sunrise - introduction to usage of differential equations solver, including validations of the results and computations of asymptotic expansions.
+- examples/sunrise - introduction to usage of differential equations solver, including validations of the results and computations of asymptotic expansions;
+- examples/gaugelink - introduction to automatic evaluations of integrals with gauge link.
 
 A folder named "backup" is attached in each example, which contains some outputs during the evaluations serving as benchmarks.
 
@@ -60,4 +61,4 @@ NOTE: the prefactor of each loop integral is (1/(i Pi^(2-eps)))^L, with L the lo
 Contact
 =======
 
-If you have any question or advice, please do not hesitate to contact us: xiao.liu@physics.ox.ac.uk, yqma@pku.edu.cn.
+If you have any questions or advices, please do not hesitate to contact us: xiao.liu@physics.ox.ac.uk, yqma@pku.edu.cn.

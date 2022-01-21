@@ -14,24 +14,24 @@ $FermatExecutable::usage = "path to fermat executable.";
 Begin["`Private`"];
 
 
-Family := AMFlow["Family"];
-Loop := AMFlow["Loop"];
-IndepLeg := Select[AMFlow["Leg"], !MemberQ[Keys[AMFlow["Conservation"]], #]&];
+Family := AMFlowInfo["Family"];
+Loop := AMFlowInfo["Loop"];
+IndepLeg := Select[AMFlowInfo["Leg"], !MemberQ[Keys[AMFlowInfo["Conservation"]], #]&];
 SPToSTU:= Module[{complete,keys,values,bare,full},
 If[IndepLeg === {}, Return[{}]];
 complete = Outer[Times, IndepLeg, IndepLeg]//Flatten//DeleteDuplicates;
-keys = Expand[Keys[AMFlow["Replacement"]]/.AMFlow["Conservation"]];
-values = Values[AMFlow["Replacement"]];
+keys = Expand[Keys[AMFlowInfo["Replacement"]]/.AMFlowInfo["Conservation"]];
+values = Values[AMFlowInfo["Replacement"]];
 bare = Coefficient[#, complete]&/@keys;
 full = Append[Transpose[bare],values]//Transpose;
 If[MatrixRank[bare]<Length[complete], Print["error: insufficient replacement rules for all independent external scalar products."]; Abort[]];
 If[MatrixRank[full]>Length[complete], Print["error: inconsistent replacement rules."]; Abort[]];
 Thread[complete -> RowReduce[full][[;;Length[complete], -1]]]
 ];
-Propagator := AMFlow["Propagator"]/.AMFlow["Conservation"];
-Cut := AMFlow["Cut"];
-IBPRule := AMFlow["Numeric"];
-NThread := AMFlow["NThread"];
+Propagator := AMFlowInfo["Propagator"]/.AMFlowInfo["Conservation"];
+Cut := AMFlowInfo["Cut"];
+IBPRule := AMFlowInfo["Numeric"];
+NThread := AMFlowInfo["NThread"];
 
 
 $AuxLeg:=Symbol[ToStringInput[Family]<>"AuxLeg"];

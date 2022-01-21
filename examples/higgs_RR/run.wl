@@ -15,15 +15,15 @@ SetReducerOptions["ReductionMode" -> "FireFly"];
 
 
 (*configuration of the integral family*)
-AMFlow["Family"] = HiggsRR;
-AMFlow["Loop"] = {l1, l2};
-AMFlow["Leg"] = {p1, p2};
-AMFlow["Conservation"] = {};
-AMFlow["Replacement"] = {p1^2 -> 0, p2^2 -> 0, (p1+p2)^2 -> s};
-AMFlow["Propagator"] = {l1^2-msq, (l1+p1)^2, l2^2, (l1+l2+p1)^2, (l1+l2+p1+p2)^2, (l1+l2+p2)^2, (l1+p2)^2};
-AMFlow["Cut"] = {1, 0, 1, 0, 1, 0, 0};
-AMFlow["Numeric"] = {s -> 100, msq -> 1};
-AMFlow["NThread"] = 4;
+AMFlowInfo["Family"] = HiggsRR;
+AMFlowInfo["Loop"] = {l1, l2};
+AMFlowInfo["Leg"] = {p1, p2};
+AMFlowInfo["Conservation"] = {};
+AMFlowInfo["Replacement"] = {p1^2 -> 0, p2^2 -> 0, (p1+p2)^2 -> s};
+AMFlowInfo["Propagator"] = {l1^2-msq, (l1+p1)^2, l2^2, (l1+l2+p1)^2, (l1+l2+p1+p2)^2, (l1+l2+p2)^2, (l1+p2)^2};
+AMFlowInfo["Cut"] = {1, 0, 1, 0, 1, 0, 0};
+AMFlowInfo["Numeric"] = {s -> 100, msq -> 1};
+AMFlowInfo["NThread"] = 4;
 
 
 (*evaluate given integrals with given precision goal up to given eps order*)

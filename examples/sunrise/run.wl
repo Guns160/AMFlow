@@ -10,15 +10,15 @@ SetReductionOptions["IBPReducer" -> "Kira"];
 
 
 (*configuration of the integral family*)
-AMFlow["Family"] = sunrise;
-AMFlow["Loop"] = {l1,l2};
-AMFlow["Leg"] = {p};
-AMFlow["Conservation"] = {};
-AMFlow["Replacement"] = {p^2 -> s};
-AMFlow["Propagator"] = {l1^2-msq, l2^2-msq, -msq+(l1+l2+p)^2, (l1-p)^2, (l2-p)^2};
-AMFlow["Cut"] = {0, 0, 0, 0, 0};
-AMFlow["Numeric"] = {msq -> 1};
-AMFlow["NThread"] = 4;
+AMFlowInfo["Family"] = sunrise;
+AMFlowInfo["Loop"] = {l1,l2};
+AMFlowInfo["Leg"] = {p};
+AMFlowInfo["Conservation"] = {};
+AMFlowInfo["Replacement"] = {p^2 -> s};
+AMFlowInfo["Propagator"] = {l1^2-msq, l2^2, (l1+l2+p)^2, (l1-p)^2, (l2-p)^2};
+AMFlowInfo["Cut"] = {0, 0, 0, 0, 0};
+AMFlowInfo["Numeric"] = {msq -> 1};
+AMFlowInfo["NThread"] = 4;
 
 
 (*reduce target integrals to preferred master integrals*)
@@ -36,14 +36,14 @@ Put[{mastersde, diffeq[[1]]}, FileNameJoin[{current, "diffeq"}]];
 
 
 (*perform auxiliary mass flow to obtain boundary conditions*)
-AMFlow["Numeric"] = {s -> 100, msq -> 1};
+AMFlowInfo["Numeric"] = {s -> 1/2, msq -> 1};
 epslist = {10^-4};
 sol1 = BlackBoxAMFlow[masters, epslist];
 Put[sol1, FileNameJoin[{current, "sol1"}]];
 
 
 (*compute at another point*)
-AMFlow["Numeric"] = {s -> 50, msq -> 1};
+AMFlowInfo["Numeric"] = {s -> 1/10, msq -> 1};
 epslist = {10^-4};
 sol2 = BlackBoxAMFlow[masters, epslist];
 Put[sol2, FileNameJoin[{current, "sol2"}]];

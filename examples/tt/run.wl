@@ -10,15 +10,15 @@ SetReductionOptions["IBPReducer" -> "Kira"];
 
 
 (*configuration of the integral family*)
-AMFlow["Family"] = tt;
-AMFlow["Loop"] = {l1, l2};
-AMFlow["Leg"] = {p1, p2, p3, p4};
-AMFlow["Conservation"] = {p4 -> -p1-p2-p3};
-AMFlow["Replacement"] = {p1^2 -> 0, p2^2 -> 0, p3^2 -> msq, p4^2 -> msq, (p1+p2)^2 -> s, (p1+p3)^2 -> t};
-AMFlow["Propagator"] = {l1^2, (l1+p1)^2, (l1+p1+p2)^2, l2^2, -msq+(l2+p3)^2, (l2+p3+p4)^2, (l1+l2)^2, (l1-p3)^2, (l2+p1)^2};
-AMFlow["Cut"] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
-AMFlow["Numeric"] = {s -> 30, t -> -10/3, msq -> 1};
-AMFlow["NThread"] = 4;
+AMFlowInfo["Family"] = tt;
+AMFlowInfo["Loop"] = {l1, l2};
+AMFlowInfo["Leg"] = {p1, p2, p3, p4};
+AMFlowInfo["Conservation"] = {p4 -> -p1-p2-p3};
+AMFlowInfo["Replacement"] = {p1^2 -> 0, p2^2 -> 0, p3^2 -> msq, p4^2 -> msq, (p1+p2)^2 -> s, (p1+p3)^2 -> t};
+AMFlowInfo["Propagator"] = {l1^2, (l1+p1)^2, (l1+p1+p2)^2, l2^2, -msq+(l2+p3)^2, (l2+p3+p4)^2, (l1+l2)^2, (l1-p3)^2, (l2+p1)^2};
+AMFlowInfo["Cut"] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+AMFlowInfo["Numeric"] = {s -> 30, t -> -10/3, msq -> 1};
+AMFlowInfo["NThread"] = 4;
 
 
 (*automatic evaluation of target integrals with given precision goal up to given eps order*)
@@ -35,7 +35,7 @@ Put[auto, FileNameJoin[{current, "auto"}]];
 
 (*manual evaluation*)
 (*set options for auxiliary mass flow*)
-(*"WorkingPre": working precision for numerical evaluations, 200 by default*)
+(*"WorkingPre": working precision for numerical evaluations, 100 by default*)
 (*"XOrder": truncated order of eta expansion during the evaluation, 100 by default*)
 SetAMFOptions["WorkingPre" -> 150, "XOrder" -> 300];
 
