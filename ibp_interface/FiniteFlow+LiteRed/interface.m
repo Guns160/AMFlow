@@ -136,7 +136,7 @@ If[$FrontEnd===Null,$InputFileName,NotebookFileName[]]//DirectoryName//SetDirect
 <<sup.m;
 <<topology.wl;",
 
-"If[NonZeroSectors[`fam`]==={}, Print[\"this family is trivial.\"];Quit[]];",
+"If[NonZeroSectors[`fam`]==={}, Print[\"this family is trivial.\"]; Put[Null, \"trivial\"]; Quit[]];",
 
 "rank=`ibprank`;
 maxdots=`ibpdot`;
@@ -189,7 +189,8 @@ AppendTo[$Path,\"`ff`\"];
 AppendTo[$Path,\"`sup`\"];
 AppendTo[$LibraryPath,\"`fflib`\"];
 If[$FrontEnd===Null,$InputFileName,NotebookFileName[]]//DirectoryName//SetDirectory;
-If[!DirectoryQ[\"ibps\"], Put[{{}, {}}, \"results/table\"]; Abort[]];
+If[FileExistsQ[\"trivial\"], Put[{{}, {}}, \"results/table\"]; Abort[]];
+If[!DirectoryQ[\"ibps\"], Abort[]];
 <<LiteIBP.m;
 <<sup.m;
 <<topology.wl;",
