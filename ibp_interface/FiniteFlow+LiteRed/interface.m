@@ -31,8 +31,8 @@ keys = Expand[Keys[AMFlowInfo["Replacement"]]/.AMFlowInfo["Conservation"]];
 values = Values[AMFlowInfo["Replacement"]];
 bare = Coefficient[#, complete]&/@keys;
 full = Append[Transpose[bare],values]//Transpose;
-If[MatrixRank[bare]<Length[complete], Print["error: insufficient replacement rules for all independent external scalar products."]; Abort[]];
-If[MatrixRank[full]>Length[complete], Print["error: inconsistent replacement rules."]; Abort[]];
+If[MatrixRank[bare]<Length[complete], Print["SPToSTU: insufficient replacement rules for all independent external scalar products."]; Abort[]];
+If[MatrixRank[full]>Length[complete], Print["SPToSTU: inconsistent replacement rules."]; Abort[]];
 Thread[complete -> RowReduce[full][[;;Length[complete], -1]]]
 ];
 Propagator := AMFlowInfo["Propagator"]/.AMFlowInfo["Conservation"];
@@ -344,7 +344,7 @@ FileTemplateApply[template, rule, FileNameJoin[{dir, "reductionDe.wl"}]];
 
 
 CheckDep[]:=Module[{},
-Print["Dependencies of current reducer:"];
+Print["CheckDep: dependencies of current reducer:"];
 Print["FiniteFlow.m" -> FileExistsQ[FileNameJoin[{$FFPath, "FiniteFlow.m"}]]];
 Print["fflowmlink.so" -> FileExistsQ[FileNameJoin[{$FFLibraryPath, "fflowmlink.so"}]]];
 Print["LiteIBP.m" -> FileExistsQ[FileNameJoin[{$LiteIBPPath, "LiteIBP.m"}]]];
@@ -373,33 +373,35 @@ IBPRank = rank;
 IBPDot = dot;
 TopologyTemplate[dir];
 IBPTemplate[preferred, dir];
-Print["Generating linear system ..."];
+Print[StringTemplate["IBPSystem: generating ibp system with rank `1` and dot `2`."][ToStringInput[IBPRank], ToStringInput[IBPDot]]];
 time = RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "ibp.wl"}]}, "log" -> FileNameJoin[{dir, "ibp.log"}]];
-Print[StringTemplate["Linear system generated in `1`s."][ToStringInput[Ceiling[time]]]];
+Print[StringTemplate["IBPSystem: ibp system generated in `1`s."][ToStringInput[Ceiling[time]]]];
 ];
 
 
-AnalyticReduction[target_]:=Module[{dir, time},
+AnalyticReduction[target_]:=Module[{dir, time, res},
 dir = $ReductionDirectory;
 AnalyticReductionTemplate[dir];
 Put[target, FileNameJoin[{dir, "target"}]];
 CreateDir[FileNameJoin[{dir, "results"}]];
-Print["Reducing target integrals ..."];
+Print[StringTemplate["AnalyticReduction: reducing `1` target integrals."][ToStringInput[Length[target]]]];
 time = RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "reductionAna.wl"}]}, "log" -> FileNameJoin[{dir, "reductionAna.log"}]];
-Print[StringTemplate["Target integrals reduced in `1`s."][ToStringInput[Ceiling[time]]]];
-GetFile[FileNameJoin[{$ReductionDirectory, "results/table"}]]
+res = GetFile[FileNameJoin[{$ReductionDirectory, "results/table"}]];
+Print[StringTemplate["AnalyticReduction: target integrals reduced to `1` master integrals in `2`s."][ToStringInput[Length[res[[1]]]], ToStringInput[Ceiling[time]]]];
+res
 ];
 
 
-DifferentialEquation[inv_]:=Module[{dir, time},
+DifferentialEquation[inv_]:=Module[{dir, time, res},
 dir = $ReductionDirectory;
 DifferentialEquationTemplate[inv, dir];
 Put[0, FileNameJoin[{dir, "target"}]];
 CreateDir[FileNameJoin[{dir, "results"}]];
-Print["Constructing differential equations..."];
+Print[StringTemplate["DifferentialEquation: constructing differential equations with respect to `1`."][ToStringInput[inv]]];
 time = RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "reductionDe.wl"}]}, "log" -> FileNameJoin[{dir, "reductionDe.log"}]];
-Print[StringTemplate["Differential equations constructed in `1`s."][ToStringInput[Ceiling[time]]]];
-GetFile[FileNameJoin[{$ReductionDirectory, "results/diffeq"}]]
+res = GetFile[FileNameJoin[{$ReductionDirectory, "results/diffeq"}]];
+Print[StringTemplate["DifferentialEquation: differential equations constructed with `1` master integrals in `2`s."][ToStringInput[Length[res[[1]]]], ToStringInput[Ceiling[time]]]];
+res
 ];
 
 

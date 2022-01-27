@@ -24,8 +24,8 @@ keys = Expand[Keys[AMFlowInfo["Replacement"]]/.AMFlowInfo["Conservation"]];
 values = Values[AMFlowInfo["Replacement"]];
 bare = Coefficient[#, complete]&/@keys;
 full = Append[Transpose[bare],values]//Transpose;
-If[MatrixRank[bare]<Length[complete], Print["error: insufficient replacement rules for all independent external scalar products."]; Abort[]];
-If[MatrixRank[full]>Length[complete], Print["error: inconsistent replacement rules."]; Abort[]];
+If[MatrixRank[bare]<Length[complete], Print["SPToSTU: insufficient replacement rules for all independent external scalar products."]; Abort[]];
+If[MatrixRank[full]>Length[complete], Print["SPToSTU: inconsistent replacement rules."]; Abort[]];
 Thread[complete -> RowReduce[full][[;;Length[complete], -1]]]
 ];
 Propagator := AMFlowInfo["Propagator"]/.AMFlowInfo["Conservation"];
@@ -98,7 +98,7 @@ str = "\n    - [["<>p1<>","<>p1<>"], "<>ToStringInput[Expand[rule0[[2]]]]<>"]",
 Head[rule0[[1]]]===Times, p1 = ToStringInput[rule0[[1,1]]]; p2 = ToStringInput[rule0[[1,2]]];
 str = "\n    - [["<>p1<>","<>p2<>"], "<>ToStringInput[Expand[rule0[[2]]]]<>"]",
 
-True, Print["error: unspecified rule for kira."];Abort[]
+True, Print["Config: unspecified rule of Kira" -> rule0]; Abort[]
 ];
 str
 ];
@@ -173,7 +173,7 @@ $ReductionMode === "NoFactorScan", {
     factor_scan: false"
 },
 
-True, Print["error: undefined ReductionMode."];Abort[]];
+True, Print["ReductionJob: undefined ReductionMode of Kira" -> $ReductionMode]; Abort[]];
 
 out = Which[
 $ReductionMode === "Masters", {},
@@ -366,7 +366,7 @@ ComputeDerivative[target_, x_]:=Collect[Expand[LIBPDeriv[#,x]&/@target]//. Symbo
 
 
 CheckDep[]:=Module[{},
-Print["Dependencies of current reducer:"];
+Print["CheckDep: dependencies of current reducer:"];
 Print["Kira executable" -> FileExistsQ[$KiraExecutable]];
 Print["Fermat executable" -> FileExistsQ[$FermatExecutable]];
 ];
@@ -392,9 +392,9 @@ IBPDot = dot;
 Config[dir];
 ReductionJob[dir];
 Preferred[preferred, dir];
-Print["Generating linear system ..."];
+Print[StringTemplate["IBPSystem: generating ibp system with rank `1` and dot `2`."][ToStringInput[IBPRank], ToStringInput[IBPDot]]];
 time = RunCommand[RunKira[], ProcessDirectory -> dir, ProcessEnvironment -> Association["FERMATPATH" -> $FermatExecutable]];
-Print[StringTemplate["Linear system generated in `1`s."][ToStringInput[Ceiling[time]]]];
+Print[StringTemplate["IBPSystem: ibp system generated in `1`s."][ToStringInput[Ceiling[time]]]];
 file = FileNameJoin[{dir, "results", ToStringInput[Family], "masters"}];
 If[!FileExistsQ[file], str = {}, 
 str = ReadList[file, String];
@@ -411,11 +411,11 @@ Target[target,dir];
 ReductionJob[dir];
 DeleteDir[FileNameJoin[{dir, "firefly_saves"}]];
 DeleteDir[FileNameJoin[{dir, "tmp"}]];
-Print["Reducing target integrals ..."];
+Print[StringTemplate["AnalyticReduction: reducing `1` target integrals."][ToStringInput[Length[target]]]];
 time = RunCommand[RunKira[], ProcessDirectory->dir, ProcessEnvironment -> Association["FERMATPATH" -> $FermatExecutable]];
-Print[StringTemplate["Target integrals reduced in `1`s."][ToStringInput[Ceiling[time]]]];
-
 masters = GetFile[FileNameJoin[{dir, "results", "masters_mma"}]];
+Print[StringTemplate["AnalyticReduction: target integrals reduced to `1` master integrals in `2`s."][ToStringInput[Length[masters]], ToStringInput[Ceiling[time]]]];
+
 If[Length[masters] === 0, Return[{{}, {}}]];
 file = FileNameJoin[{dir, "results", ToStringInput[Family], "kira_target.m"}];
 If[!FileExistsQ[file], Return[{masters, Thread[masters -> IdentityMatrix[Length[masters]]]}]];
@@ -425,14 +425,14 @@ rule = Select[rule, #[[2]] =!= 0&];
 If[rule === {}, Return[{masters, Thread[masters -> IdentityMatrix[Length[masters]]]}]];
 
 {col, mat} = CoefficientArrays[Values[rule], masters]//Normal;
-If[AnyTrue[col, #=!=0&], Print["error: wrong reduction results from Kira."];Abort[]];
+If[AnyTrue[col, #=!=0&], Print["AnalyticReduction: wrong reduction results from Kira."]; Abort[]];
 mat = Join[mat/.Symbol["d"] -> 4-2ep, IdentityMatrix[Length@masters]];
 {masters, Thread[Join[Keys[rule], masters] -> mat]}
 ];
 
 
 DifferentialEquation[vars_]:=Module[{time1,time2,masters,der,integrals,masnew,rules,red,diffeq,sortmasters,pindex,perm},
-Print["Constructing differential equations..."];
+Print[StringTemplate["DifferentialEquation: constructing differential equations with respect to `1`."][ToStringInput[vars]]];
 time1 = AbsoluteTime[];
 masters = GetFile[FileNameJoin[{$ReductionDirectory, "results", "masters_mma"}]];
 
@@ -441,7 +441,7 @@ der = ComputeDerivative[masters, #]&/@vars/.IBPRule;
 
 integrals = Cases[der,_?(Head[#]===Symbol["j"]&),Infinity]//DeleteDuplicates;
 {masnew, rules} = AnalyticReduction[integrals];
-If[masnew=!=masters, Print["error: masters of Kira are not well-defined."]; Abort[]];
+If[masnew=!=masters, Print["DifferentialEquation: masters of Kira are not well-defined."]; Abort[]];
 red[___]:=ConstantArray[0, Length[masnew]];
 Table[red[rules[[i,1]]] = rules[[i,2]], {i,Length[rules]}];
 diffeq = Together[der/.Symbol["j"][a___]:>red[Symbol["j"][a]]];
@@ -454,7 +454,7 @@ perm = Flatten[sortmasters/.pindex];
 Table[diffeq[[i]] = diffeq[[i,perm,perm]],{i,Length@diffeq}];
 Put[{sortmasters, vars, diffeq}, FileNameJoin[{$ReductionDirectory, "results", "diffeq"}]];
 time2 = AbsoluteTime[];
-Print[StringTemplate["Differential equations constructed in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
+Print[StringTemplate["DifferentialEquation: differential equations constructed with `1` master integrals in `2`s."][ToStringInput[Length[sortmasters]], ToStringInput[Ceiling[time2-time1]]]];
 {sortmasters, vars, diffeq}
 ];
 
