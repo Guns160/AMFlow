@@ -131,7 +131,7 @@ Begin["`Private`"];
 (*global variables*)
 
 
-$PackageInfo = {"master", "DD/MM/YYYY"};
+$PackageInfo = {"1.0", "28/01/2022"};
 
 
 Family := AMFlowInfo["Family"];
