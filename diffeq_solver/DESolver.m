@@ -1104,8 +1104,8 @@ sol
 
 
 Print["DESolver.m: package loaded."];
-Print["Current version: master"];
-Print["Release date: DD/MM/YYYY"];
+Print["Current version: 1.0"];
+Print["Release date: 28/01/2022"];
 Print["Author: Xiao Liu and Yan-Qing Ma"];
 
 
