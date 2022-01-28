@@ -9,7 +9,7 @@ It is based on the following publications:
 - Xiao Liu, Yan-Qing Ma and Chen-Yu Wang, A Systematic and Efficient Method to Compute Multi-loop Master Integrals, [arXiv:1711.09572]
 - Xiao Liu, Yan-Qing Ma, Wei Tao and Peng Zhang, Calculation of Feynman loop integration and phase-space integration via auxiliary mass flow, [arXiv:2009.07987]
 - Xiao Liu and Yan-Qing Ma, Multiloop corrections for collider processes using auxiliary mass flow, [arXiv:2107.01864]
-- Xiao Liu and Yan-Qing Ma, [arXiv:2201.*****]
+- Xiao Liu and Yan-Qing Ma, [arXiv:2201.11669]
 
 As a by product, this tool also provides a solver [diffeq_solver/DESolver.m] for ordinary differential equations.
 
