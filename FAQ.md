@@ -2,7 +2,7 @@ FAQ
 ===
 
 
-Q: Outpuf of SolveIntegrals or BlackBoxAMFlow is something like {j[fam,...] -> {DESolver`Private`variables[1,1],...},...}
+Q: Output of SolveIntegrals or BlackBoxAMFlow is something like {j[fam,...] -> {DESolver`Private`variables[1,1],...},...}
 -------------------------------------------------------------------------------------------------------------------------
 
 A: Make sure your Mathematica version is 11.3 or higher and IBP reducer has been installed properly.
