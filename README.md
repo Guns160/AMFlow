@@ -6,10 +6,12 @@ This is a proof-of-concept implementation of the auxiliary mass flow method.
 Auxiliary mass flow is a method for numerically evaluating Feynman integrals and phase-space integrations with arbitrary precision in dimensional regularization scheme. By introducing an auxiliary mass parameter to the original integral family, all integrals in this family become combinations of much simpler integrals when the auxiliary parameter approaches the infinity. Then original Feynman integrals are obtained through the analytical continuation from the infinity to 0, which can be realized using numerical differential equation techniques.
 
 It is based on the following publications:
-- Xiao Liu, Yan-Qing Ma and Chen-Yu Wang, A Systematic and Efficient Method to Compute Multi-loop Master Integrals, [arXiv:1711.09572]
-- Xiao Liu, Yan-Qing Ma, Wei Tao and Peng Zhang, Calculation of Feynman loop integration and phase-space integration via auxiliary mass flow, [arXiv:2009.07987]
-- Xiao Liu and Yan-Qing Ma, Multiloop corrections for collider processes using auxiliary mass flow, [arXiv:2107.01864]
-- Xiao Liu and Yan-Qing Ma, [arXiv:2201.11669]
+- Xiao Liu, Yan-Qing Ma and Chen-Yu Wang. A systematic and efficient method to compute multi-loop master integrals. [Phys. Lett. B 779 (2018) 353-357][arXiv: 1711.09572]
+- Xiao Liu, Yan-Qing Ma, Wei Tao and Peng Zhang. Calculation of Feynman loop integration and phase-space integration via auxiliary mass flow. [Chin. Phys. C 44 (2020) 1, 013115][arXiv: 2009.07987]
+- Xiao Liu and Yan-Qing Ma. Multiloop corrections for collider processes using auxiliary mass flow. [Phys. Rev. D 105 (2022) 5, L051503][arXiv: 2107.01864]
+- Xiao Liu and Yan-Qing Ma. AMFlow: a Mathematica package for Feynman integrals computation via Auxiliary Mass Flow. [arXiv: 2201.11669]
+- Zhi-Feng Liu and Yan-Qing Ma. Automatic computation of Feynman integrals containing linear propagators via auxiliary mass flow. [arXiv: 2201.11636]
+- Zhi-Feng Liu and Yan-Qing Ma. Feynman integrals are completely determined by linear algebra. [arXiv: 2201.11637]
 
 As a by product, this tool also provides a solver [diffeq_solver/DESolver.m] for ordinary differential equations.
 
@@ -55,7 +57,7 @@ Several examples are provided to explain the basic usage of this tool:
 
 A folder named "backup" is attached in each example, which contains some outputs during the evaluations serving as benchmarks.
 
-NOTE: the prefactor of each loop integral is (1/(i Pi^(2-eps)))^L, with L the loop number.
+NOTE: the prefactor of each loop integral is (1/(i Pi^(2-eps)))^L, where eps = (4-D)/2 is the dimensional regulator and L is the loop number.
 
 
 Contact
