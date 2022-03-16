@@ -18,9 +18,9 @@ SetReductionOptions
 	
 	"IBPReducer": the reducer used for reduction jobs, can be "FiniteFlow+LiteRed" or "Kira", "FiniteFlow+LiteRed" by default
 
-	"BlackBoxRank": minimal rank for seeding integrals when constructing IBP systems, 3 by default
+	"BlackBoxRank": maximal rank for seeding integrals when constructing IBP systems, 3 by default
 
-	"BlackBoxDot": minimal number of dots for seeding integrals when constructing IBP systems, 0 by default
+	"BlackBoxDot": maximal number of dots for seeding integrals when constructing IBP systems, 0 by default
 
 	"DeleteBlackBoxDirectory": an option indicating whether the temporary working directory should be delete or not after computing jobs, True by default
 
