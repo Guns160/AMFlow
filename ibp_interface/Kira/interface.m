@@ -27,7 +27,7 @@ full = Append[Transpose[bare],values]//Transpose;
 If[MatrixRank[bare]<Length[complete], Print["SPToSTU: insufficient replacement rules for all independent external scalar products."]; Abort[]];
 If[MatrixRank[full]>Length[complete], Print["SPToSTU: inconsistent replacement rules."]; Abort[]];
 Thread[complete -> RowReduce[full][[;;Length[complete], -1]]]
-];
+]/.AMFlowInfo["Numeric"];
 Propagator := AMFlowInfo["Propagator"]/.AMFlowInfo["Conservation"];
 Cut := AMFlowInfo["Cut"];
 IBPRule := AMFlowInfo["Numeric"];
