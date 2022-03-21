@@ -1024,7 +1024,7 @@ SolveIntegrals[jints_, goal_, order_]:=Block[{time1,masters,rules,epslist,$Worki
 Print["SolveIntegrals: started."];
 time1 = AbsoluteTime[];
 {masters, rules} = BlackBoxReduce[jints, {}, CacheDirectory["solveint_reduce"]];
-If[masters==={}, Return[{}]];
+If[masters==={}, Return[Thread[jints -> 0]]];
 
 {epslist, $WorkingPre, $XOrder} = GenerateNumericalConfig[goal, order];
 Print["SolveIntegrals: integrals will be evaluated at "<>ToStringInput[Length[epslist]]<>" eps values" -> epslist];
@@ -1042,7 +1042,7 @@ Chop[Series[#, {ep, 0, leading + order}]&/@jintsvalue//Normal, 10^-$ChopPre]];
 
 time2 = AbsoluteTime[];
 Print[StringTemplate["SolveIntegrals: finished in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
-Thread[Keys[rules] -> N[sol, goal]]
+Join[Thread[Keys[rules] -> N[sol, goal]], Thread[Complement[jints, Keys[rules]] -> 0]]
 ];
 
 
