@@ -110,7 +110,7 @@ AMFAllSolution::usage = "AMFAllSolution[epslist, sysid] evaluates master integra
 CacheDirectory::usage = "CacheDirectory[key] returns the cache directory determined by key.";
 BlackBoxReduce::usage = "BlackBoxReduce[jints, jpreferred, dir] performs black-box reduction.";
 BlackBoxDiffeq::usage = "BlackBoxDiffeq[{jint1, jint2, ...}, vars, dir] construct differential equations with {jint1, jint2,..} as preferred masters.";
-BlackBoxAMFlow::usage = "BlackBoxAMF[{jint1, jint2, ...}, epslist, dir] performs black-box auxiliary mass flow with {jint1, jint2, ...} as preferred masters.";
+BlackBoxAMFlow::usage = "BlackBoxAMFlow[{jint1, jint2, ...}, epslist, dir] performs black-box auxiliary mass flow with {jint1, jint2, ...} as preferred masters.";
 
 
 FitEps::usage = "FitEps[epslist,vlist,leading] fits a Laurant expansion with given interpolations.";
