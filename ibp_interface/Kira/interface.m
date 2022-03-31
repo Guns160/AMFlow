@@ -28,7 +28,7 @@ If[MatrixRank[bare]<Length[complete], Print["SPToSTU: insufficient replacement r
 If[MatrixRank[full]>Length[complete], Print["SPToSTU: inconsistent replacement rules."]; Abort[]];
 Thread[complete -> RowReduce[full][[;;Length[complete], -1]]]
 ]/.AMFlowInfo["Numeric"];
-Propagator := AMFlowInfo["Propagator"]/.AMFlowInfo["Conservation"];
+Propagator := AMFlowInfo["Propagator"]/.AMFlowInfo["Conservation"]/.AMFlowInfo["Numeric"];
 Cut := AMFlowInfo["Cut"];
 IBPRule := AMFlowInfo["Numeric"];
 NThread := AMFlowInfo["NThread"];
