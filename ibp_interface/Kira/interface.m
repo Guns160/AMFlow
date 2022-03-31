@@ -28,7 +28,7 @@ If[MatrixRank[bare]<Length[complete], Print["SPToSTU: insufficient replacement r
 If[MatrixRank[full]>Length[complete], Print["SPToSTU: inconsistent replacement rules."]; Abort[]];
 Thread[complete -> RowReduce[full][[;;Length[complete], -1]]]
 ]/.AMFlowInfo["Numeric"];
-Propagator := AMFlowInfo["Propagator"]/.AMFlowInfo["Conservation"]/.AMFlowInfo["Numeric"];
+Propagator := AMFlowInfo["Propagator"]/.AMFlowInfo["Conservation"];
 Cut := AMFlowInfo["Cut"];
 IBPRule := AMFlowInfo["Numeric"];
 NThread := AMFlowInfo["NThread"];
@@ -48,11 +48,11 @@ group = MaximalGroup[mat];
 Solve[Thread[Keys[SPToSTU]==Values[SPToSTU]][[group]], var][[1]]//Expand];
 
 
-Momentum:=ToSquareAll[Propagator][[1]];
-Mass:=ToSquareAll[Propagator][[2]];
+Momentum:=ToSquareAll[Propagator][[1]]/.AMFlowInfo["Numeric"];
+Mass:=ToSquareAll[Propagator][[2]]/.AMFlowInfo["Numeric"];
 
 
-MassScale:=Join[Variables[Values[SPToSTU]], Complement[Variables[Propagator], Loop, IndepLeg]]//DeleteDuplicates;
+MassScale:=Join[Variables[Values[SPToSTU]], Complement[Join[Variables[Momentum], Variables[Mass]], Loop, IndepLeg]]//DeleteDuplicates;
 
 
 $CTX = $Context;
