@@ -52,7 +52,7 @@ systems = BoundaryNeededSystem[]
 bcinfo = NeededBoundary/@systems
 
 
-(*it can be seen from bcinfo that each boundary integral of the two system is simply an one-loop tadpole, whose result is -Gamma[1-eps]*)
+(*it can be seen from bcinfo that each boundary integral of the two systems is simply an one-loop tadpole, whose result is -Gamma[eps-1]*)
 InputBoundary[systems[[1]], Thread[bcinfo[[1,2]] -> {-Gamma[-1+epslist]}]]
 InputBoundary[systems[[2]], Thread[bcinfo[[2,2]] -> {-Gamma[-1+epslist]}]]
 
