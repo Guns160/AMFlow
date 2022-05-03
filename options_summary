@@ -2,6 +2,8 @@ SetAMFOptions
 	
 	"AMFMode": the mode for introducing eta when performing auxiliary mass flow, can be "MassMode", "PropagatorMode", "BranchMode", "LoopMode" or "AllMode", "MassMode" by default
 	
+	"Ending": the parameter indicating whether manual input of boundary integrals is allowed, can be "Automatic" or "Manual", "Automatic" by default
+
 	"WorkingPre": working precision used when solving differential equations, 100 by default
 
 	"ChopPre": precision to recognize small quantities as 0 during numerical evaluations, 20 by default
