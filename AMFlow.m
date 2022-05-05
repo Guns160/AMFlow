@@ -65,17 +65,22 @@ EvaluateABC::usage = "EvaluateABC[deno] returns ingredients for computation of g
 EvaluateUF::usage = "EvaluateUF[deno] returns graph polynomial U, F0 and mass term.";
 AnalyzeComponent::usage = "AnalyzeComponent[u, f, massterm] gives basic information of the component.";
 AnalyzeTopology::usage = "AnalyzeTopology[{u, f, massterm}, cutpara] gives the basic information of the topology.";
-FactorizeFamily::usage = "FactorizeFamily[deno, intpatts] factorizes the integral family specified by deno.";
+AnalyzeTopSector::usage = "AnalyzeTopSector[topposi] gives the basic information of the topsector.";
 Vacuum::usage = "Vacuum[m,n] returns the results of m-loop n-propagator single-mass vacuum integral.";
+FactorizeFamily::usage = "FactorizeFamily[deno, intpatts] factorizes the integral family specified by deno.";
 
 
-AllPossiblePosition::usage = "AllPossiblePosition[info] gives all possible positions to insert eta.";
-MassMode::usage = "MassMode[allposi] returns possible choice in mass mode.";
-PropagatorMode::usage = "PropagatorMode[allposi] returns possible choice in propagator mode.";
-LoopMode::usage = "LoopMode[allposi] returns possible choice in loop mode.";
-BranchMode::usage = "BranchMode[allposi] returns possible choice in branch mode.";
-AllMode::usage = "AllMode[allposi] returns possible choice in all mode.";
-AMFCandidate::usage = "AMFCandidate[info, modefunc] returns possible choices to insert eta.";
+AllPossibleLoop::usage = "AllPossibleLoop[info0] gives all possible loops to insert eta.";
+AllPossibleBranch::usage = "AllPossibleBranch[info0] gives all possible branches to insert eta.";
+AllPossiblePropagator::usage = "AllPossiblePropagator[info0] gives all possible propagators to insert eta.";
+AllPossibleMassivePropagator::usage = "AllPossibleMassivePropagator[info0] gives all possible massive propagators to insert eta.";
+AllPossiblePosition::usage = "AllPossiblePosition[info0] gives all possible positions to insert eta.";
+AllMode::usage = "AllMode[allposi] returns a possible choice in all mode.";
+LoopMode::usage = "LoopMode[allposi] returns a possible choice in loop mode.";
+BranchMode::usage = "BranchMode[allposi] returns a possible choice in branch mode.";
+PropagatorMode::usage = "PropagatorMode[allposi] returns a possible choice in propagator mode.";
+MassMode::usage = "MassMode[allposi] returns a possible choice in mass mode.";
+AMFCandidate::usage = "AMFCandidate[info0, modefunc] returns a possible choice to insert eta.";
 AMFPosition::usage = "AMFPosition[topposi, modefunc] returns a possible choice to insert eta.";
 
 
@@ -98,13 +103,18 @@ AMFDifferentialEquation::usage = "AMFDifferentialEquation[preferred, sysid] sets
 AMFBoundaryOrder::usage = "AMFBoundaryOrder[sysid] computes the boundary orders.";
 ReduceBoundary::usage = "ReduceBoundary[integrals,border,region] reduces boundary integrals.";
 AMFBoundaryCondition::usage = "AMFBoundaryCondition[sysid] reduces the boundary integrals.";
+AMFDirection::usage = "AMFDirection[sysid, direction] defines direction of analytic continuation.";
 AMFSystem::usage = "AMFSystem[etac,preferred,direction,sysid] sets up a single system.";
-AMFSystemMaster::usage = "AMFSystemMaster[preferred,direction,sysid] sets up a single syetem.";
+
+
+AMFEndingQ::usage = "AMFEndingQ[preferred,mode] judges whether the system is an ending system.";
+AMFSystemMaster::usage = "AMFSystemMaster[preferred,direction,sysid,mode] sets up a single syetem.";
 GetNextSystemID::usage = "GetNextSystemID[] returns id of next system in $AMFDirectory.";
 AMFAllSystem::usage = "AMFAllSystem[preferred] sets up systems of differential equations and boundary conditions.";
-BoundaryNeededSystem::usage = "BoundaryNeededSystem[] gives the id of systems who need boundary input.";
-NeededBoundary::usage = "NeededBoundary[sysid] gives a doublet: amflow info for this system and list of needed integrals.";
-InputBoundary::usage = "InputBoundary[sysid, rep] puts the values of needed integrals, where rep is a list of replacement rules like {j1 -> {a1,a2,...,an}, j2 -> {b1,b2,...,bn}, ...} with a1,...,an the values of j1 on the list of eps-values.";
+AMFSystemTree::usage = "AMFSystemTree[headsysid] generates the tree structure of the systems.";
+AMFEndingSystem::usage = "AMFEndingSystem[headsysid] gives the ending systems of a system tree.";
+AMFGetSystemInfo::usage = "AMFGetSystemInfo[sysid] gives a doublet: global variables and preferred masters.";
+AMFInputBoundary::usage = "AMFInputBoundary[sysid, rep] puts the values of needed integrals, where rep is a list of replacement rules like {j1 -> {a1,a2,...,an}, j2 -> {b1,b2,...,bn}, ...} with a1,...,an the values of j1 on the list of eps-values.";
 AMFSolution::usage = "AMFSolution[sysid] solves current system.";
 AMFAllSolution::usage = "AMFAllSolution[epslist, sysid] evaluates master integrals with given values of eps for the given system.";
 
@@ -201,10 +211,10 @@ Print[MinusString[50]];
 ];
 
 
-Options[SetAMFOptions] = {"AMFMode" -> "MassMode", "Ending" -> "Automatic", "WorkingPre" -> 100, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5};
+Options[SetAMFOptions] = {"AMFMode" -> "MassMode", "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass"}, "WorkingPre" -> 100, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5};
 SetAMFOptions[opt___]:=Block[{},
 If[MemberQ[Keys[{opt}], "AMFMode"], $AMFMode = "AMFMode"/.{opt}];
-If[MemberQ[Keys[{opt}], "Ending"], $Ending = "Ending"/.{opt}];
+If[MemberQ[Keys[{opt}], "EndingScheme"], $EndingScheme = "EndingScheme"/.{opt}];
 If[MemberQ[Keys[{opt}], "WorkingPre"], $WorkingPre = "WorkingPre"/.{opt}];
 If[MemberQ[Keys[{opt}], "ChopPre"], $ChopPre = "ChopPre"/.{opt}];
 If[MemberQ[Keys[{opt}], "XOrder"], $XOrder = "XOrder"/.{opt}];
@@ -397,16 +407,31 @@ vacQ = And@@vactest;
 AnalyzeTopology[{u_,f_,massterm_},cutpara_]:=Module[{components,info},
 components = If[Head[#]===Times, List@@#, {#}]&@Factor[u];
 info = {#, Sequence@@AnalyzeComponent[#, f, massterm]}&/@components;
+info = Select[info, #[[3]]>0&];
 info = Sort[info, #1[[3]]>=#2[[3]]&];
 info = Append[#, Intersection[cutpara, #[[4]]]]&/@info;
 info
 ];
 
 
+AnalyzeTopSector[topposi_]:=Module[{u,f,massterm,cutpara},
+{u, f, massterm} = EvaluateUF[Propagator[[topposi]]];
+cutpara = Pick[FeynmanPara[Length@topposi], Cut[[topposi]], 1];
+AnalyzeTopology[{u, f, massterm}, cutpara]
+];
+
+
+Vacuum[1, 1] := -Gamma[-1 + ep];
+Vacuum[2, 3] := -Gamma[1 - ep]^2*Gamma[ep]*Gamma[-1 + 2*ep]/Gamma[2 - ep];
+Vacuum[3, 4] := Gamma[1 - ep]^3*Gamma[-1 + 2*ep]*Gamma[-2 + 3*ep]/Gamma[2 - ep];
+Vacuum[3, 5] := -Gamma[2 - 3*ep]*Gamma[1 - ep]^4*Gamma[ep]^2*Gamma[-1 + 3*ep]/(Gamma[2 - 2*ep]^2*Gamma[2 - ep]);
+Vacuum[4, 5] := -Gamma[1 - ep]^4*Gamma[-2 + 3*ep]*Gamma[-3 + 4*ep]/Gamma[2 - ep];
+Vacuum[a___] := (Print["Vacuum: undefined single-mass vacuum integral" -> {a}]; Abort[];);
+
+
 FactorizeFamily[denom_, patts_]:=Module[{u,f,massterm,info,index,u0,vacQ,var,mass,mono,tobeloop,mat,x,solved,redef},
 {u, f, massterm} = EvaluateUF[denom];
 info = AnalyzeTopology[{u, f, massterm}, {}];
-info = Select[info, #[[3]]>0&];
 index = PositionIndex[FeynmanPara[Length[denom]]];
 
 Table[
@@ -424,92 +449,75 @@ redef = Thread[Keys[redef] -> (Values[redef]/.Thread[x/@Range[Length[mat]] -> Ke
 ];
 
 
-Vacuum[1, 1] := -Gamma[-1 + ep];
-Vacuum[2, 3] := -Gamma[1 - ep]^2*Gamma[ep]*Gamma[-1 + 2*ep]/Gamma[2 - ep];
-Vacuum[3, 4] := Gamma[1 - ep]^3*Gamma[-1 + 2*ep]*Gamma[-2 + 3*ep]/Gamma[2 - ep];
-Vacuum[3, 5] := -Gamma[2 - 3*ep]*Gamma[1 - ep]^4*Gamma[ep]^2*Gamma[-1 + 3*ep]/(Gamma[2 - 2*ep]^2*Gamma[2 - ep]);
-Vacuum[4, 5] := -Gamma[1 - ep]^4*Gamma[-2 + 3*ep]*Gamma[-3 + 4*ep]/Gamma[2 - ep];
-Vacuum[a___] := (Print["Vacuum: undefined single-mass vacuum integral" -> {a}]; Abort[];);
-
-
 (* ::Subsubsection::Closed:: *)
 (*scheme for eta*)
 
 
-AllPossiblePosition[info_]:=Module[{u,vacQ,loopnum,var,mass,cutvar,subs,findloop,loops,findbranch,branches,getmass,pros,massivepros},
-{u, vacQ, loopnum, var, mass, cutvar} = info;
-
-subs = Times@@@Subsets[var, {loopnum-1}];
+AllPossibleLoop[info0_]:=Module[{u,vacQ,loopnum,var,mass,cutvar,findloop,subs,loops},
+{u, vacQ, loopnum, var, mass, cutvar} = info0;
+(*x1 x2 + x2 x3 + x3 x1 \[Equal] x1 (x2 + x3) + x2 x3 means x2 and x3 are in the same loop*)
 findloop[sub_]:=Sort[Select[If[Head[u]===Plus, List@@u, {u}]/sub, PolynomialQ]];
+subs = Times@@@Subsets[var, {loopnum-1}];
 loops = DeleteDuplicates@Select[findloop/@subs, #=!={}&];
 loops = Select[loops, Intersection[#, cutvar]==={}&];
-loops = Sort[loops, Length@#1<=Length@#2&];
+Sort[loops, Length@#1<=Length@#2&]
+];
 
+
+AllPossibleBranch[info0_]:=Module[{u,vacQ,loopnum,var,mass,cutvar,findbranch,branches},
+{u, vacQ, loopnum, var, mass, cutvar} = info0;
+(*two propgators in the same branch cannot appear in a single monomial of u*)
 findbranch[v_]:=Sort[Complement[var, Variables[Coefficient[u, v, 1]]]];
 branches = DeleteDuplicates[findbranch/@var];
 branches = Select[branches, Intersection[#, cutvar]==={}&];
-branches = Sort[branches, Length@#1<=Length@#2&];
+Sort[branches, Length@#1<=Length@#2&]
+];
 
-pros = Sort[Complement[var, cutvar], Length[findbranch[#1]]>=Length[findbranch[#2]]&];
 
+AllPossiblePropagator[info0_]:=Module[{u,vacQ,loopnum,var,mass,cutvar,branchlength,props},
+{u, vacQ, loopnum, var, mass, cutvar} = info0;
+branchlength[v_]:=Length[Complement[var, Variables[Coefficient[u, v, 1]]]];
+props = Transpose[{Complement[var, cutvar]}];
+Sort[props, branchlength[#1[[1]]]>=branchlength[#2[[1]]]&]
+];
+
+
+AllPossibleMassivePropagator[info0_]:=Module[{u,vacQ,loopnum,var,mass,cutvar,getmass,props,massiveprops,indepQ},
+{u, vacQ, loopnum, var, mass, cutvar} = info0;
 Table[getmass[var[[i]]] = mass[[i]], {i, Length@var}];
-massivepros = Select[pros, getmass[#]=!=0&];
-massivepros = GatherBy[massivepros, getmass];
-massivepros = SortBy[massivepros, MemberQ[Variables[Values[SPToSTU]], getmass[#[[1]]]]&];
-
-{loops, branches, pros, massivepros}
+props = Flatten@AllPossiblePropagator[info0];
+massiveprops = Select[props, getmass[#]=!=0&];
+massiveprops = GatherBy[massiveprops, getmass];
+indepQ[mprops_]:=!MemberQ[Variables[Values[SPToSTU]], getmass[mprops[[1]]]];
+Sort[massiveprops, Boole[indepQ[#1]]>=Boole[indepQ[#2]]&]
 ];
 
 
-MassMode[{loops_,branches_,pros_,massivepros_}]:=Which[
-massivepros=!={}, massivepros[[1]],
-True, PropagatorMode[{loops, branches, pros, massivepros}]];
+AllPossiblePosition[info0_]:={AllPossibleLoop[info0], AllPossibleBranch[info0], AllPossiblePropagator[info0], AllPossibleMassivePropagator[info0]};
 
 
-PropagatorMode[{loops_,branches_,pros_,massivepros_}]:=Which[
-pros=!={}, {pros[[1]]},
-True, Nothing[]];
+AllMode[{loops_,branches_,props_,massiveprops_}]:=If[props=!={}, Join@@props, Nothing[]];
+LoopMode[{loops_,branches_,props_,massiveprops_}]:=If[loops=!={}, loops[[1]], Nothing[]];
+BranchMode[{loops_,branches_,props_,massiveprops_}]:=If[branches=!={}, branches[[1]], Nothing[]];
+PropagatorMode[{loops_,branches_,props_,massiveprops_}]:=If[props=!={}, props[[1]], Nothing[]];
+MassMode[{loops_,branches_,props_,massiveprops_}]:=If[massiveprops=!={}, massiveprops[[1]], Nothing[]];
 
 
-LoopMode[{loops_,branches_,pros_,massivepros_}]:=Which[
-loops=!={}, loops[[1]],
-True, MassMode[{loops, branches, pros, massivepros}]];
-
-
-BranchMode[{loops_,branches_,pros_,massivepros_}]:=Which[
-branches=!={}, branches[[1]],
-True, MassMode[{loops, branches, pros, massivepros}]];
-
-
-AllMode[{loops_,branches_,pros_,massivepros_}]:=Which[
-pros=!={}, pros,
-True, Nothing[]];
-
-
-AMFCandidate[info_, modefunc_]:=Module[{u,vacQ,loopnum,var,mass,cutvar,loops,branches,pros,massivepros},
-{u, vacQ, loopnum, var, mass, cutvar} = info;
-{loops, branches, pros, massivepros} = AllPossiblePosition[info];
-
-Which[
-!(cutvar === {} && vacQ === True), 
-modefunc[{loops, branches, pros, massivepros}],
-
-!(Count[mass,1]===1 && Count[mass,0]===Length@mass-1),
-branches[[1]],
-
-True,
-Nothing[]
-]
+AMFCandidate[info0_, modefunc_]:=Module[{u,vacQ,loopnum,var,mass,cutvar,posi},
+{u, vacQ, loopnum, var, mass, cutvar} = info0;
+posi = AllPossiblePosition[info0];
+Which[!(cutvar==={} && vacQ===True), modefunc[posi],
+!(Count[mass, 1]===1 && Count[mass, 0]===Length@mass-1), BranchMode[posi],
+True, Nothing[]]
 ];
 
 
-AMFPosition[topposi_, modefunc_]:=Module[{u,f,massterm,cutpara,info,candidates,etac},
-If[topposi==={}, Return[{}]];
-{u, f, massterm} = EvaluateUF[Propagator[[topposi]]];
-cutpara = Pick[FeynmanPara[Length[topposi]], Cut[[topposi]], 1];
-info = AnalyzeTopology[{u, f, massterm}, cutpara];
-candidates = AMFCandidate[#, modefunc]&/@info;
+AMFPosition[topposi_, modefunc_]:=Module[{etac,info,candidates},
 etac = ConstantArray[0, Length[Propagator]];
+If[topposi==={}, Return[etac]];
+info = AnalyzeTopSector[topposi];
+candidates = AMFCandidate[#, modefunc]&/@info;
+If[candidates==={}, candidates = AMFCandidate[#, PropagatorMode]&/@info];
 If[candidates=!={}, etac[[topposi]] = etac[[topposi]] - Coefficient[Total[candidates[[1]]], FeynmanPara[Length@topposi]]];
 etac
 ];
@@ -653,17 +661,13 @@ Table[{familyde@families[[i]], DynamicPartition[integrals[#, families[[i]]]&/@Ra
 
 
 (* ::Subsubsection::Closed:: *)
-(*differential equations*)
+(*differential equations & boundary conditions*)
 
 
 SystemDirectory[sysid_]:=FileNameJoin[{$AMFDirectory, ToStringInput[sysid]}];
 
 
 AMFDifferentialEquation[preferred_, sysid_]:=PutFile[BlackBoxDiffeq[preferred, {et}, FileNameJoin[{$AMFDirectory, ToString[sysid]<>"_diffeq"}]], FileNameJoin[{SystemDirectory[sysid], "amflow/diffeq"}]];
-
-
-(* ::Subsubsection::Closed:: *)
-(*boundary conditions*)
 
 
 AMFBoundaryOrder[sysid_]:=Module[{name,template,rule,time},
@@ -750,8 +754,7 @@ Print[StringTemplate["AMFBoundaryCondition: boundary integrals prepared in `1`s.
 ];
 
 
-(* ::Subsubsection::Closed:: *)
-(*set up*)
+AMFDirection[sysid_, direction_]:=PutFile[direction, FileNameJoin[{SystemDirectory[sysid], "amflow/direction"}]];
 
 
 AMFSystem[etac_, preferred_, direction_, sysid_]:=Module[{time1,time2,thisid},
@@ -762,18 +765,15 @@ time1 = AbsoluteTime[];
 SaveGlobalVariables[thisid];
 AMFlowInfo["Propagator"] = Propagator + et*etac;
 WriteGlobalVariables[FileNameJoin[{SystemDirectory[sysid], "config"}]];
-PutFile[{preferred, ConstantArray[1, Length[preferred]], preferred, Identity}, FileNameJoin[{SystemDirectory[sysid], "preferred"}]];
-
+PutFile[preferred, FileNameJoin[{SystemDirectory[sysid], "preferred"}]];
 PrintGlobalVariables[];
 Print[MinusString[15]];
 
-If[AllTrue[etac, #===0&],
-Print["AMFSystem: ending system."];
-PutFile[{}, FileNameJoin[{SystemDirectory[sysid], "subsystem"}]],
+If[AllTrue[etac, #===0&], Print["AMFSystem: ending system."],
 AMFDifferentialEquation[preferred, sysid];
 Print[MinusString[15]];
 AMFBoundaryCondition[sysid];
-PutFile[direction, FileNameJoin[{SystemDirectory[sysid], "amflow/direction"}]]];
+AMFDirection[sysid, direction]];
 LoadGlobalVariables[thisid];
 
 time2 = AbsoluteTime[];
@@ -781,31 +781,59 @@ Print[StringTemplate["AMFSystem: system set up in `1`s."][ToStringInput[Ceiling[
 ];
 
 
-AMFSystemMaster[preferred_, direction_, sysid_]:=Module[{posi,u,f,massterm,cutpara,info,cutcom,etac,prefactor,faminfo,thisid,loop,prop,mas,drop,droploop,jpre,m,n},
-posi = GetTopPosition[preferred];
-{u, f, massterm} = EvaluateUF[Propagator[[posi]]];
-cutpara = Pick[FeynmanPara[Length@posi], Cut[[posi]], 1];
-info = AnalyzeTopology[{u, f, massterm}, cutpara];
-info = Select[info, #[[3]]>0&];
-cutcom = Select[info, SameSetQ[#[[4]], #[[6]]]&];
-etac = AMFPosition[posi, ToExpression[$AMFMode]];
+(* ::Subsubsection::Closed:: *)
+(*iteratively set up & solve*)
 
-If[Length[cutcom]>1, Print["AMFSystemMaster: too many cut components" -> cutcom]; Abort[]];
-If[$Ending =!= "Automatic", AMFSystem[etac, preferred, direction, sysid]; Return[{sysid}]];
-If[!AllTrue[etac, #===0&], AMFSystem[etac, preferred, direction, sysid]; Return[{sysid}]];
-If[Length[cutcom]===1,
+
+AMFEndingQ[preferred_, "Trivial"]:=False;
+AMFSystemMaster[preferred_, direction_, sysid_, "Trivial"]:=Module[{},
+AMFSystem[Table[0, Length[Propagator]], preferred, direction, sysid];
+{sysid}
+];
+
+
+AMFEndingQ[preferred_, "Tradition"]:=AllTrue[AMFPosition[GetTopPosition[preferred], ToExpression[$AMFMode]], #===0&];
+AMFSystemMaster[preferred_, direction_, sysid_, "Tradition"]:=Module[{posi,etac},
+posi = GetTopPosition[preferred];
+etac = AMFPosition[posi, ToExpression[$AMFMode]];
+AMFSystem[etac, preferred, direction, sysid];
+{sysid}
+];
+
+
+AMFEndingQ[preferred_, "Cutkosky"]:=Module[{posi,info,cutcom},
+If[!AMFEndingQ[preferred, "Tradition"], Return[True]];
+posi = GetTopPosition[preferred];
+info = AnalyzeTopSector[posi];
+cutcom = Select[info, SameSetQ[#[[4]], #[[6]]]&];
+Length[cutcom]=!=1
+];
+AMFSystemMaster[preferred_, direction_, sysid_, "Cutkosky"]:=Module[{posi,info,cutcom,thisid,etac,prefactor},
+posi = GetTopPosition[preferred];
+info = AnalyzeTopSector[posi];
+cutcom = Select[info, SameSetQ[#[[4]], #[[6]]]&];
 SaveGlobalVariables[thisid];
 AMFlowInfo["Cut"] = Cut/.{1 -> 0};
 etac = AMFPosition[posi, ToExpression[$AMFMode]];
 AMFSystem[etac, preferred, direction, sysid];
 prefactor = ConstantArray[2 (Pi^(2-ep)*(2Pi)^(2ep-4))^cutcom[[1,3]] (-1)^(cutcom[[1,3]]+1), Length[preferred]];
-PutFile[{preferred, prefactor, preferred, Im}, FileNameJoin[{SystemDirectory[sysid], "preferred"}]];
+PutFile[{preferred, prefactor, preferred, Im}, FileNameJoin[{SystemDirectory[sysid], "preferred_global"}]];
 LoadGlobalVariables[thisid];
-Return[{sysid}]];
+{sysid}
+];
 
-If[AnyTrue[Join@@(FromJ/@preferred), #<0&], Print["AMFSystemMaster: unexpected pattern of single-mass vacuum master integrals" -> preferred]; Abort[]];
+
+AMFEndingQ[preferred_, "SingleMass"]:=Module[{posi,info,cutcom},
+If[!AMFEndingQ[preferred, "Tradition"], Return[True]];
+posi = GetTopPosition[preferred];
+info = AnalyzeTopSector[posi];
+cutcom = Select[info, SameSetQ[#[[4]], #[[6]]]&];
+If[Length[cutcom]=!=0, Return[True]];
+AnyTrue[Join@@(FromJ/@preferred), #<0&]
+];
+AMFSystemMaster[preferred_, direction_, sysid_, "SingleMass"]:=Module[{posi,faminfo,thisid,loop,prop,mas,drop,droploop,jpre,prefactor,m,n,etac},
+posi = GetTopPosition[preferred];
 faminfo = FactorizeFamily[Propagator[[posi]]/.Thread[IndepLeg -> 0], FromJ[#][[posi]]&/@preferred];
-
 Table[
 SaveGlobalVariables[thisid];
 {loop, prop, mas} = faminfo[[i]];
@@ -822,10 +850,17 @@ jpre = ToJ[PadRight[Drop[#, {drop}], Length[Propagator]]]&/@mas;
 prefactor = Simplify[((-1)^(-m-n)*Gamma[2-ep-m]*Gamma[-2+ep+m+n])/(Gamma[2-ep]*Gamma[n])/.{n -> mas[[All, drop]], m -> Total/@mas-mas[[All, drop]]-(Length[loop]-1)*(2-ep)}];
 etac = AMFPosition[GetTopPosition[jpre], ToExpression[$AMFMode]];
 AMFSystem[etac, DeleteDuplicates[jpre], direction, sysid+i-1];
-PutFile[{preferred, prefactor, jpre, Identity}, FileNameJoin[{SystemDirectory[sysid+i-1], "preferred"}]];
+PutFile[{preferred, prefactor, jpre, Identity}, FileNameJoin[{SystemDirectory[sysid+i-1], "preferred_global"}]];
 LoadGlobalVariables[thisid], {i, Length[faminfo]}];
-
 sysid+Range[Length[faminfo]]-1
+];
+
+
+AMFEndingQ[preferred_, schemes_List]:=AllTrue[AMFEndingQ[preferred, #]&/@schemes, TrueQ];
+AMFSystemMaster[preferred_, direction_, sysid_, schemes_List]:=Module[{endingQ,scheme},
+endingQ = AMFEndingQ[preferred, #]&/@schemes;
+scheme = Pick[schemes, endingQ, False][[1]];
+AMFSystemMaster[preferred, direction, sysid, scheme]
 ];
 
 
@@ -836,46 +871,38 @@ AMFAllSystem[preferred_]:=Module[{sysids,thisid,boundary,subsystem},
 If[!MemberQ[{"MassMode", "PropagatorMode", "BranchMode", "LoopMode", "AllMode"}, $AMFMode], 
 Print["AMFAllSystem: undefined AMFMode, use default mode instead."];
 $AMFMode = "AMFMode"/.Options[SetAMFOptions]];
-
 If[preferred==={}, Print["AMFAllSystem: no preferred masters input."]; Abort[]];
-
-sysids = AMFSystemMaster[preferred, "NegIm", GetNextSystemID[]];
+sysids = AMFSystemMaster[preferred, "NegIm", GetNextSystemID[], Append[$EndingScheme, "Trivial"]];
 
 SaveGlobalVariables[thisid];
-Table[
-If[!FileExistsQ@FileNameJoin[{SystemDirectory[sysid], "subsystem"}],
+Table[subsystem = {};
+If[DirectoryQ@FileNameJoin[{SystemDirectory[sysid], "amflow"}],
 ReadGlobalVariables[FileNameJoin[{SystemDirectory[sysid], "config"}]];
 boundary = GetFile[FileNameJoin[{SystemDirectory[sysid], "amflow/all"}]];
-subsystem = {};
 Table[
 AMFlowInfo["Propagator"] = boundary[[i,2,1]];
 AMFlowInfo["Cut"] = boundary[[i,2,2]];
-AppendTo[subsystem, AMFAllSystem[ToJ/@boundary[[i,2,3]]]], {i, Length@boundary}];
-PutFile[subsystem, FileNameJoin[{SystemDirectory[sysid], "subsystem"}]]], {sysid, sysids}];
+AppendTo[subsystem, AMFAllSystem[ToJ/@boundary[[i,2,3]]]], {i, Length@boundary}]];
+PutFile[subsystem, FileNameJoin[{SystemDirectory[sysid], "subsystem"}]], {sysid, sysids}];
 LoadGlobalVariables[thisid];
 
 sysids
 ];
 
 
-(* ::Subsubsection::Closed:: *)
-(*solve*)
-
-
-BoundaryNeededSystem[]:=If[$Ending==="Automatic", {}, If[GetFile[FileNameJoin[{SystemDirectory[#], "subsystem"}]]==={}, #, Nothing[]]&/@Range[GetNextSystemID[]-1]];
-
-
-NeededBoundary[sysid_]:=Module[{thisid,needed,info},
-SaveGlobalVariables[thisid];
-ReadGlobalVariables[FileNameJoin[{SystemDirectory[sysid], "config"}]];
-needed = GetFile[FileNameJoin[{SystemDirectory[sysid], "preferred"}]][[3]];
-info = {# -> AMFlowInfo[#]&/@$KeyWords, needed};
-LoadGlobalVariables[thisid];
-info
+AMFSystemTree[headsysid_]:=Module[{rule},
+rule = {headsysid -> GetFile[FileNameJoin[{SystemDirectory[headsysid], "subsystem"}]]};
+Join[rule, Sequence@@AMFSystemTree/@Flatten[Values[rule]]]
 ];
 
 
-InputBoundary[sysid_, rep_]:=PutFile[rep, FileNameJoin[{SystemDirectory[sysid], "input"}]];
+AMFEndingSystem[headsysid_]:=Keys@Select[AMFSystemTree[headsysid], #[[2]]==={}&];
+
+
+AMFGetSystemInfo[sysid_]:={GetFile[FileNameJoin[{SystemDirectory[sysid], "config"}]], GetFile[FileNameJoin[{SystemDirectory[sysid], "preferred"}]]};
+
+
+AMFInputBoundary[sysid_, rep_]:=PutFile[rep, FileNameJoin[{SystemDirectory[sysid], "input"}]];
 
 
 AMFSolution[sysid_]:=Module[{name,template,rule,time},
@@ -926,9 +953,9 @@ GetFile[FileNameJoin[{SystemDirectory[sysid], "amflow/sol"}]]
 ];
 
 
-AMFAllSolution[eplist_, sysids_]:=Module[{all,preferred,coe,prelocal,op,subsystem,boundary,mivalue,rule,jmis,nbmi,sol,values},
+AMFAllSolution[eplist_, sysids_]:=Module[{all,preferred,subsystem,boundary,mivalue,jmis,rule,nbmi,sol,preglobal,coe,prelocal,op},
 all = Table[
-{preferred, coe, prelocal, op} = GetFile[FileNameJoin[{SystemDirectory[sysid], "preferred"}]];
+preferred = GetFile[FileNameJoin[{SystemDirectory[sysid], "preferred"}]];
 subsystem = GetFile[FileNameJoin[{SystemDirectory[sysid], "subsystem"}]];
 
 Which[
@@ -945,14 +972,16 @@ PutFile[nbmi, FileNameJoin[{SystemDirectory[sysid], "amflow/boundarymi"}]];
 AMFSolution[sysid];
 sol = GetFile[FileNameJoin[{SystemDirectory[sysid], "amflow/sol"}]],
 
-$Ending=!="Automatic", 
-sol = GetFile[FileNameJoin[{SystemDirectory[sysid], "input"}]],
+GetTopPosition[preferred]==={},
+sol = Thread[preferred -> ConstantArray[1, {Length[preferred], Length[eplist]}]],
 
 True, 
-sol = Thread[prelocal -> ConstantArray[1, {Length[prelocal], Length[eplist]}]]];
+sol = GetFile[FileNameJoin[{SystemDirectory[sysid], "input"}]]];
 
-If[!SubsetQ[Keys[sol], prelocal], Print["AMFAllSolution: some boundary integrals have not been solved yet."]; Abort[]];
-Thread[preferred -> SetPrecision[coe/.ep -> eplist, $WorkingPre]*op[prelocal/.sol]], {sysid, sysids}];
+If[!SubsetQ[Keys[sol], preferred], Print["AMFAllSolution: some boundary integrals have not been solved yet."]; Abort[]];
+
+{preglobal, coe, prelocal, op} = If[FileExistsQ[#], GetFile[#], {preferred, ConstantArray[1, Length[preferred]], preferred, Identity}]&[FileNameJoin[{SystemDirectory[sysid], "preferred_global"}]];
+Thread[preglobal -> SetPrecision[Transpose[coe/.ep -> #&/@eplist], $WorkingPre]*op[prelocal/.sol]], {sysid, sysids}];
 
 If[DeleteDuplicates@Flatten[Outer[SameQ, Keys[all], Keys[all], 1]]=!={True}, Print["AMFAllSolution: unmatched systems" -> sysids]; Abort[]];
 Thread[Keys[all[[1]]] -> Times@@Values[all]]
@@ -994,9 +1023,9 @@ res
 ];
 
 
-BlackBoxAMFlow[jpreferred_, epslist_, dir_:Unevaluated[CacheDirectory["amflow"]]]:=Block[{$AMFDirectory,$Ending,sysid,sol,time1,time2},
+BlackBoxAMFlow[jpreferred_, epslist_, dir_:Unevaluated[CacheDirectory["amflow"]]]:=Block[{$AMFDirectory,$EndingScheme,sysid,sol,time1,time2},
 $AMFDirectory = dir;
-$Ending = "Automatic";
+$EndingScheme = {"Tradition", "Cutkosky", "SingleMass"};
 Print["BlackBoxAMFlow: constructing systems."];
 time1 = AbsoluteTime[];
 sysid = AMFAllSystem[jpreferred];

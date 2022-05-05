@@ -54,6 +54,7 @@ Several examples are provided to explain the basic usage of this tool:
 - examples/tt - introduction to automatic evaluations and manual evaluations in case that automatic evaluations cannot give satisfactory results, including options setting, computing with given epsilon values and fitting;
 - examples/sunrise - introduction to usage of differential equations solver, including validations of the results and computations of asymptotic expansions;
 - examples/gaugelink - introduction to automatic evaluations of integrals with gauge link.
+- examples/usr_defined_ending - introduction to user defined ending system and boundary integrals when performing manual computation.
 
 A folder named "backup" is attached in each example, which contains some outputs during the evaluations serving as benchmarks.
 
