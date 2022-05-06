@@ -2,7 +2,7 @@ SetAMFOptions
 	
 	"AMFMode": the mode for introducing eta when performing auxiliary mass flow, can be "MassMode", "PropagatorMode", "BranchMode", "LoopMode" or "AllMode", "MassMode" by default
 	
-	"EndingScheme": a list of any user defined keywords, each of which specifies a different type of ending system, built-in keywords {"Tradition", "Cutkosky", "SingleMass"} by default
+	"EndingScheme": should be a list of any user defined keywords, each of which specifies a different type of ending system, built-in keywords {"Tradition", "Cutkosky", "SingleMass"} by default
 
 	"WorkingPre": working precision used when solving differential equations, 100 by default
 

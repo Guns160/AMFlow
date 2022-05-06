@@ -89,6 +89,7 @@ BranchScale::usage = "BranchScale[branches, patt] returns whether momenta of bra
 FindAllRegion::usage = "FindAllRegion[topposi] gives all possible retions near the infinity.";
 RegionRule::usage = "RegionRule[patt] gives a transformation rule of loop momenta with given pattern.";
 RegionPower::usage = "RegionPower[integrals, region] gives the leading power of integrals in the given region.";
+BoundaryPattern::usage = "BoundaryPattern[regionpowers] generates the real boundary leading powers when solving differential eqautions.";
 FactorSum::usage = "FactorSum[sum] simplifies a summation.";
 SimplifyIntegrand::usage = "SimplifyIntegrand[integrand] simplifies a integrand.";
 BoundaryIntegrands::usage = "BoundaryIntegrands[integrals,border,region] gives boundary integrands corresponding to given integrals in given given with given boundary orders. ";
@@ -561,6 +562,14 @@ beh/@integrals
 ];
 
 
+BoundaryPattern[powers_]:=Block[{group,standard,powers2},
+group = Gather[powers[[All,1]], IntegerQ[Expand[#1-#2]]&];
+Table[standard[group[[i,j]]] = group[[i,1]], {i, Length[group]}, {j, Length[group[[i]]]}];
+powers2 = standard[#[[1]]] -> Expand[# - standard[#[[1]]]]&/@powers;
+#[[1,1]] + Max/@Transpose[#[[All,2]]]&/@GatherBy[powers2, Keys]
+];
+
+
 FactorSum[exp_Plus]:=Module[{gcd},
 gcd = PolynomialGCD@@exp;
 {gcd, Plus@@(Factor[List@@exp/gcd])}
@@ -679,13 +688,16 @@ SetDefaultOptions[];
 SetExpansionOptions[\"ExtraXOrder\" -> `exorder`];
 If[!FileExistsQ[\"diffeq\"], Print[\"error: diffeq not found.\"]; Abort[]];
 {masters, variables, diffeq} = Get[\"diffeq\"];
-powers = Get[\"powers\"];",
+{pattern, powers} = Get[\"bpattern\"];",
 "epsrule = {eps \[Rule] 10^-4};
 deinf = Together[-Power[eta,-2](diffeq[[1]]/.epsrule/.eta -> 1/eta)];
-powers = -powers/.epsrule;
-orders = DetermineBoundaryOrder[deinf, #]&/@powers;
-porders = If[#<0, 0, #]&/@Max/@Transpose[orders];",
-"Put[porders, \"border\"];
+npattern = -pattern/.epsrule;
+orders = DetermineBoundaryOrder[deinf, #]&/@npattern;",
+"border = Table[
+k = Select[Range[Length[pattern]], IntegerQ[pattern[[#, 1]]-powers[[i, 1]]]&][[1]];
+orders[[k]]-(pattern[[k]]-powers[[i]]),  {i, Length[powers]}];
+border = Map[If[#<0,-1,#]&, border, {2}];",
+"Put[border, \"border\"];
 Quit[];"}];
 
 rule = <|"desolver" -> ToStringInput[$DESolverPath], "exorder" -> ToStringInput[$ExtraXOrder]|>;
@@ -723,11 +735,11 @@ coe = Together[Total[f[#[[1]]]*#[[2]]&/@str]/.IBPRule];
 If[coe===0, coe = ConstantArray[0, Length@masters]];
 coe, {j, Length@boundary[[i,2]]}, {k,Length@boundary[[i,2,j]]}];
 
-{prop, cut, FromJ/@masters, table}, {i, Length@boundary}]
+{prop, cut, masters, table}, {i, Length@boundary}]
 ];
 
 
-AMFBoundaryCondition[sysid_]:=Module[{time1,dir,demi,regions,powers,border,reduce,boundaries,time2},
+AMFBoundaryCondition[sysid_]:=Module[{time1,dir,demi,regions,powers,pattern,border,reduce,boundaries,time2},
 Print[StringTemplate["AMFBoundaryCondition: preparing boundary integrals for system `1`."][ToStringInput[sysid]]];
 time1 = AbsoluteTime[];
 
@@ -736,12 +748,13 @@ demi = GetFile[FileNameJoin[{dir, "diffeq"}]][[1]];
 regions = FindAllRegion[GetTopPosition[demi]];
 Print[StringTemplate["AMFBoundaryCondition: `1` possible integration regions near the Infinity."][ToStringInput[Length[regions]]]];
 powers = RegionPower[demi, #]&/@regions;
-PutFile[powers, FileNameJoin[{dir, "powers"}]];
+pattern = BoundaryPattern[powers];
+PutFile[{pattern, powers}, FileNameJoin[{dir, "bpattern"}]];
 border = AMFBoundaryOrder[sysid];
 
 Table[
 Print["AMFBoundaryCondition: region "<>ToStringInput[i] -> Thread[Keys[regions[[i, 1]]] -> (Values[regions[[i,1]]]/.RegionRule[regions[[i,2]]])]];
-reduce[i] = ReduceBoundary[demi, border, regions[[i]]];
+reduce[i] = ReduceBoundary[demi, border[[i]], regions[[i]]];
 PutFile[reduce[i], FileNameJoin[{dir, "r"<>ToStringInput[i]}]];
 Print["AMFBoundaryCondition: region "<>ToStringInput[i]<>" finished."], {i, Length[regions]}];
 
@@ -765,7 +778,7 @@ time1 = AbsoluteTime[];
 SaveGlobalVariables[thisid];
 AMFlowInfo["Propagator"] = Propagator + et*etac;
 WriteGlobalVariables[FileNameJoin[{SystemDirectory[sysid], "config"}]];
-PutFile[preferred, FileNameJoin[{SystemDirectory[sysid], "preferred"}]];
+PutFile[{preferred, Table[1, Length[preferred]], preferred, Identity}, FileNameJoin[{SystemDirectory[sysid], "preferred"}]];
 PrintGlobalVariables[];
 Print[MinusString[15]];
 
@@ -817,7 +830,7 @@ AMFlowInfo["Cut"] = Cut/.{1 -> 0};
 etac = AMFPosition[posi, ToExpression[$AMFMode]];
 AMFSystem[etac, preferred, direction, sysid];
 prefactor = ConstantArray[2 (Pi^(2-ep)*(2Pi)^(2ep-4))^cutcom[[1,3]] (-1)^(cutcom[[1,3]]+1), Length[preferred]];
-PutFile[{preferred, prefactor, preferred, Im}, FileNameJoin[{SystemDirectory[sysid], "preferred_global"}]];
+PutFile[{preferred, prefactor, preferred, Im}, FileNameJoin[{SystemDirectory[sysid], "preferred"}]];
 LoadGlobalVariables[thisid];
 {sysid}
 ];
@@ -850,7 +863,7 @@ jpre = ToJ[PadRight[Drop[#, {drop}], Length[Propagator]]]&/@mas;
 prefactor = Simplify[((-1)^(-m-n)*Gamma[2-ep-m]*Gamma[-2+ep+m+n])/(Gamma[2-ep]*Gamma[n])/.{n -> mas[[All, drop]], m -> Total/@mas-mas[[All, drop]]-(Length[loop]-1)*(2-ep)}];
 etac = AMFPosition[GetTopPosition[jpre], ToExpression[$AMFMode]];
 AMFSystem[etac, DeleteDuplicates[jpre], direction, sysid+i-1];
-PutFile[{preferred, prefactor, jpre, Identity}, FileNameJoin[{SystemDirectory[sysid+i-1], "preferred_global"}]];
+PutFile[{preferred, prefactor, jpre, Identity}, FileNameJoin[{SystemDirectory[sysid+i-1], "preferred"}]];
 LoadGlobalVariables[thisid], {i, Length[faminfo]}];
 sysid+Range[Length[faminfo]]-1
 ];
@@ -882,7 +895,7 @@ boundary = GetFile[FileNameJoin[{SystemDirectory[sysid], "amflow/all"}]];
 Table[
 AMFlowInfo["Propagator"] = boundary[[i,2,1]];
 AMFlowInfo["Cut"] = boundary[[i,2,2]];
-AppendTo[subsystem, AMFAllSystem[ToJ/@boundary[[i,2,3]]]], {i, Length@boundary}]];
+AppendTo[subsystem, AMFAllSystem[boundary[[i,2,3]]]], {i, Length@boundary}]];
 PutFile[subsystem, FileNameJoin[{SystemDirectory[sysid], "subsystem"}]], {sysid, sysids}];
 LoadGlobalVariables[thisid];
 
@@ -899,7 +912,7 @@ Join[rule, Sequence@@AMFSystemTree/@Flatten[Values[rule]]]
 AMFEndingSystem[headsysid_]:=Keys@Select[AMFSystemTree[headsysid], #[[2]]==={}&];
 
 
-AMFGetSystemInfo[sysid_]:={GetFile[FileNameJoin[{SystemDirectory[sysid], "config"}]], GetFile[FileNameJoin[{SystemDirectory[sysid], "preferred"}]]};
+AMFGetSystemInfo[sysid_]:={GetFile[FileNameJoin[{SystemDirectory[sysid], "config"}]], GetFile[FileNameJoin[{SystemDirectory[sysid], "preferred"}]][[3]]};
 
 
 AMFInputBoundary[sysid_, rep_]:=PutFile[rep, FileNameJoin[{SystemDirectory[sysid], "input"}]];
@@ -913,7 +926,8 @@ Get[`desolver`];
 {masters, variables, diffeq} = Get[\"diffeq\"];
 boundary = Get[\"all\"];
 direction = Get[\"direction\"];
-boundaryMI = Get[\"boundarymi\"];",
+boundaryMI = Get[\"boundarymi\"];
+pattern = Get[\"bpattern\"];",
 "sol[n_]:=Module[{epsrule, evaluate, tobcs, bmi, de, bc},
 SetDefaultOptions[];
 SetGlobalOptions[\"WorkingPre\" -> `wkpre`, \"ChopPre\" -> `cppre`];
@@ -926,6 +940,7 @@ bmi = Map[SetPrecision[#, $MinPrecision]&, boundaryMI[[n,2]], {2}];
 de = Together[diffeq[[1]]/.epsrule];
 bc = MapThread[tobcs[#1, evaluate[#2, #3]]&, {boundary[[All,1]], boundary[[All,2,-1]], bmi}];
 bc = Join@@@Transpose[bc];
+bc = MapThread[Join[#1,#2]&, {bc, Transpose[Thread/@Thread[(pattern[[1]]/.epsrule) -> 0]]}];
 AMFlow[de, bc]];",
 "LaunchKernels[`kernel`];
 results = ParallelTable[sol[i], {i, Length[boundaryMI]}, DistributedContexts -> All];
@@ -953,9 +968,9 @@ GetFile[FileNameJoin[{SystemDirectory[sysid], "amflow/sol"}]]
 ];
 
 
-AMFAllSolution[eplist_, sysids_]:=Module[{all,preferred,subsystem,boundary,mivalue,jmis,rule,nbmi,sol,preglobal,coe,prelocal,op},
+AMFAllSolution[eplist_, sysids_]:=Module[{all,preglobal,coe,prelocal,op,subsystem,boundary,mivalue,rule,nbmi,sol},
 all = Table[
-preferred = GetFile[FileNameJoin[{SystemDirectory[sysid], "preferred"}]];
+{preglobal, coe, prelocal, op} = GetFile[FileNameJoin[{SystemDirectory[sysid], "preferred"}]];
 subsystem = GetFile[FileNameJoin[{SystemDirectory[sysid], "subsystem"}]];
 
 Which[
@@ -963,24 +978,20 @@ subsystem =!= {},
 boundary = GetFile[FileNameJoin[{SystemDirectory[sysid], "amflow/all"}]];
 mivalue = {};
 Table[
-jmis = ToJ/@boundary[[i,2,3]];
 rule = AMFAllSolution[eplist, subsystem[[i]]];
-If[jmis=!=Keys[rule], Print["AMFAllSolution: unmatched boundary integrals."]; Abort[]];
+If[Keys[rule]=!=boundary[[i,2,3]], Print["AMFAllSolution: unmatched boundary integrals."]; Abort[]];
 AppendTo[mivalue, Values[rule]], {i, Length@boundary}];
 nbmi = Table[eplist[[i]] -> mivalue[[All,All,i]], {i, Length@eplist}];
 PutFile[nbmi, FileNameJoin[{SystemDirectory[sysid], "amflow/boundarymi"}]];
-AMFSolution[sysid];
-sol = GetFile[FileNameJoin[{SystemDirectory[sysid], "amflow/sol"}]],
+sol = AMFSolution[sysid],
 
-GetTopPosition[preferred]==={},
-sol = Thread[preferred -> ConstantArray[1, {Length[preferred], Length[eplist]}]],
+GetTopPosition[prelocal]==={},
+sol = Thread[prelocal -> ConstantArray[1, {Length[prelocal], Length[eplist]}]],
 
 True, 
 sol = GetFile[FileNameJoin[{SystemDirectory[sysid], "input"}]]];
 
-If[!SubsetQ[Keys[sol], preferred], Print["AMFAllSolution: some boundary integrals have not been solved yet."]; Abort[]];
-
-{preglobal, coe, prelocal, op} = If[FileExistsQ[#], GetFile[#], {preferred, ConstantArray[1, Length[preferred]], preferred, Identity}]&[FileNameJoin[{SystemDirectory[sysid], "preferred_global"}]];
+If[!SubsetQ[Keys[sol], prelocal], Print["AMFAllSolution: some boundary integrals have not been solved yet."]; Abort[]];
 Thread[preglobal -> SetPrecision[Transpose[coe/.ep -> #&/@eplist], $WorkingPre]*op[prelocal/.sol]], {sysid, sysids}];
 
 If[DeleteDuplicates@Flatten[Outer[SameQ, Keys[all], Keys[all], 1]]=!={True}, Print["AMFAllSolution: unmatched systems" -> sysids]; Abort[]];
