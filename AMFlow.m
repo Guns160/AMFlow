@@ -124,8 +124,9 @@ AMFSystemsTree::usage = "AMFSystemsTree[headsysid] generates the tree structure 
 AMFSystemsEnding::usage = "AMFSystemsEnding[headsysid] gives the ending systems of a system tree.";
 
 
-AMFSystemSolution::usage = "AMFSystemSolution[sysid] solves current system.";
-AMFSystemsSolution::usage = "AMFSystemsSolution[sysid, epslist] evaluates preferred master integrals with given values of eps for all subsystems.";
+AMFSystemSolution::usage = "AMFSystemSolution[sysid, epslist] solves the input system and its subsystems and stores the results of locally preferred integrals.";
+AMFSystemCombineSolution::usage = "AMFSystemCombineSolution[sysids] combines locally preferred integrals results to obtain globally preferred integrals.";
+AMFSystemsSolution::usage = "AMFSystemsSolution[sysids, epslist] solves systems iteratively and return the resutls of globally preferred integrals.";
 
 
 CacheDirectory::usage = "CacheDirectory[key] returns the cache directory determined by key.";
@@ -159,6 +160,7 @@ $CTX = $Context;
 $Current = DirectoryName[$InputFileName];
 $DESolverPath = FileNameJoin[{$Current, "diffeq_solver", "DESolver.m"}];
 $WolframPath = FileNameJoin[{$InstallationDirectory, "Executables", "wolfram"}];
+$MaxExtraPrecision = Infinity;
 
 
 Family := AMFlowInfo["Family"];
@@ -220,11 +222,12 @@ Print[MinusString[50]];
 ];
 
 
-Options[SetAMFOptions] = {"AMFMode" -> "MassMode", "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass"}, "Prescription" -> Automatic, "WorkingPre" -> 100, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5};
+Options[SetAMFOptions] = {"AMFMode" -> "MassMode", "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass"}, "Prescription" -> Automatic, "D0" -> 4, "WorkingPre" -> 100, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5};
 SetAMFOptions[opt___]:=Block[{},
 If[MemberQ[Keys[{opt}], "AMFMode"], $AMFMode = "AMFMode"/.{opt}];
 If[MemberQ[Keys[{opt}], "EndingScheme"], $EndingScheme = "EndingScheme"/.{opt}];
 If[MemberQ[Keys[{opt}], "Prescription"], $Prescription = "Prescription"/.{opt}];
+If[MemberQ[Keys[{opt}], "D0"], $D0 = "D0"/.{opt}];
 If[MemberQ[Keys[{opt}], "WorkingPre"], $WorkingPre = "WorkingPre"/.{opt}];
 If[MemberQ[Keys[{opt}], "ChopPre"], $ChopPre = "ChopPre"/.{opt}];
 If[MemberQ[Keys[{opt}], "XOrder"], $XOrder = "XOrder"/.{opt}];
@@ -711,7 +714,7 @@ coe, {j, Length@boundary[[i,2]]}, {k,Length@boundary[[i,2,j]]}];
 
 
 (* ::Subsubsection::Closed:: *)
-(*file structure*)
+(*file structures*)
 
 
 AMFSystemDirectory[sysid_]:=FileNameJoin[{$AMFDirectory, ToStringInput[sysid]}];
@@ -731,6 +734,7 @@ AMFSystemPath["Boundary"] = "boundary";
 AMFSystemPath["Direction"] = "direction";
 AMFSystemPath["BoundaryMI"] = "boundarymi";
 AMFSystemPath["Solution"] = "solution";
+AMFSystemPath["EpsList"] = "epslist";
 AMFSystemPath[a___]:=(Print["AMFSystemPath: undefined keyword" -> {a}]; Abort[];);
 
 
@@ -824,9 +828,9 @@ Print[StringTemplate["AMFSystemBoundaryCondition: `1` possible integration regio
 SaveGlobalVariables[thisid];
 DefineGlobalVariables[AMFSystemRead[sysid, "Config"]];
 boundaries = Table[
-Print["AMFSystemBoundaryCondition: region "<>ToStringInput[i] -> ExplicitRetionRule[regions[[i]]]];
+Print[StringTemplate["AMFSystemBoundaryCondition: region `1` with transformation `2`."][ToStringInput[i], ToStringInput[ExplicitRetionRule[regions[[i]]]]]];
 reduce = ReduceBoundary[demi, border[[i]], regions[[i]]];
-Print["AMFSystemBoundaryCondition: region "<>ToStringInput[i]<>" finished."];
+Print[StringTemplate["AMFSystemBoundaryCondition: region `1` finished."][ToStringInput[i]]];
 reduce, {i, Length[regions]}];
 boundaries = Join@@Table[{powers[[i]], boundaries[[i, j]]}, {i, Length@powers}, {j, Length@boundaries[[i]]}];
 boundaries = Select[boundaries, #[[2,3]]=!={}&];
@@ -990,9 +994,30 @@ AMFSystemsEnding[headsysid_]:=Keys@Select[AMFSystemsTree[headsysid], #[[2]]==={}
 (*solve*)
 
 
-AMFSystemSolution[sysid_]:=Module[{time1,template,rule,name,time2},
+AMFSystemSolution[sysid_, epslist_]:=Module[{time1,preferred,subsystem,boundarymi,template,rule,name,time2},
 Print[StringTemplate["AMFSystemSolution: solving system `1`."][ToStringInput[sysid]]];
 time1 = AbsoluteTime[];
+
+preferred = AMFSystemRead[sysid, "Preferred"];
+subsystem = AMFSystemRead[sysid, "SubSystem"];
+AMFSystemWrite[sysid, "EpsList", epslist];
+
+If[subsystem==={} && GetTopPosition[preferred]==={}, 
+Print[StringTemplate["AMFSystemSolution: boundary integrals of system `1` are trivial."][ToStringInput[sysid]]];
+AMFSystemWrite[sysid, "Solution", Thread[preferred -> ConstantArray[1, {Length[preferred], Length[epslist]}]]]];
+
+If[subsystem==={} && GetTopPosition[preferred]=!={},
+Print[StringTemplate["AMFSystemSolution: boundary integrals of system `1` should be input by hand using AMFSystemWrite[`1`, \"Solution\", sol]."][ToStringInput[sysid]]]];
+
+If[subsystem=!={},
+Print[StringTemplate["AMFSystemSolution: boundary integrals of system `1` will be obtained from solutions of subsystems."][ToStringInput[sysid]]];
+Print[StringTemplate["AMFSystemSolution: subsystems of system `1` are `2`."][ToStringInput[sysid], ToStringInput[subsystem]]];
+boundarymi = {};
+Table[Print[StringTemplate["AMFSystemSolution: now dealing with subsystems `1` of system `2`."][ToStringInput[subsystem[[i]]], ToStringInput[sysid]]];
+AppendTo[boundarymi, AMFSystemsSolution[subsystem[[i]], epslist]];
+Print[StringTemplate["AMFSystemSolution: subsystems `1` of system `2` done."][ToStringInput[subsystem[[i]]], ToStringInput[sysid]]], {i, Length@subsystem}];
+AMFSystemWrite[sysid, "BoundaryMI", boundarymi];
+
 template = StringToTemplate[{
 "If[$FrontEnd===Null,$InputFileName,NotebookFileName[]]//DirectoryName//SetDirectory;
 Get[`desolver`];",
@@ -1000,6 +1025,7 @@ Get[`desolver`];",
 diffeq = Get[`diffeq`];
 boundary = Get[`boundary`];
 direction = Get[`direction`];
+epslist = Get[`epslist`];
 boundaryMI = Get[`boundarymi`];
 {regions, powers, pattern} = Get[`bpattern`];",
 "sol[n_]:=Module[{epsrule, evaluate, tobcs, bmi, de, bc},
@@ -1009,15 +1035,15 @@ SetExpansionOptions[\"XOrder\" -> `xorder`, \"ExtraXOrder\" -> `exorder`, \"Lear
 SetRunningOptions[\"RunDirection\" -> direction];
 evaluate[tab_,list_]:=Map[#.list&,tab/.epsrule,{2}];
 tobcs[beh_,tab_]:=MapThread[Thread[#1-Range[0,Length@#2-1]->#2]& ,{beh/.epsrule,tab}];
-epsrule = {eps -> boundaryMI[[n,1]]};
-bmi = Map[SetPrecision[#, $MinPrecision]&, boundaryMI[[n,2]], {2}];
+epsrule = {eps -> epslist[[n]]};
+bmi = Map[N[#, $MinPrecision]&, Values[boundaryMI][[All,All,n]], {2}];
 de = Together[diffeq/.epsrule];
 bc = MapThread[tobcs[#1, evaluate[#2, #3]]&, {boundary[[All,1]], boundary[[All,2,-1]], bmi}];
 bc = Join@@@Transpose[bc];
 bc = MapThread[Join[#1,#2]&, {bc, Transpose[Thread/@Thread[(pattern/.epsrule) -> 0]]}];
 AMFlow[de, bc]];",
 "LaunchKernels[`kernel`];
-results = ParallelTable[sol[i], {i, Length[boundaryMI]}, DistributedContexts -> All];
+results = ParallelTable[sol[i], {i, Length[epslist]}, DistributedContexts -> All];
 CloseKernels[];",
 "Put[Thread[masters -> Transpose[results]], `solution`];",
 "Quit[];"}];
@@ -1028,6 +1054,7 @@ rule = <|
 "diffeq" -> ToStringInput[AMFSystemPath["Diffeq"]],
 "boundary" -> ToStringInput[AMFSystemPath["Boundary"]],
 "direction" -> ToStringInput[AMFSystemPath["Direction"]],
+"epslist" -> ToStringInput[AMFSystemPath["EpsList"]],
 "boundarymi" -> ToStringInput[AMFSystemPath["BoundaryMI"]],
 "bpattern" -> ToStringInput[AMFSystemPath["BPattern"]],
 "wkpre" -> ToStringInput[$WorkingPre],
@@ -1042,36 +1069,29 @@ rule = <|
 
 name = AMFSystemPathTo[sysid, "Solution"];
 FileTemplateApply[template, rule, name<>".wl"];
-RunCommand[{$WolframPath, "-noprompt", "-script", name<>".wl"}, "log"->name<>".log"];
+RunCommand[{$WolframPath, "-noprompt", "-script", name<>".wl"}, "log"->name<>".log"]];
+
 time2 = AbsoluteTime[];
 Print[StringTemplate["AMFSystemSolution: system `1` solved in `2`s."][ToStringInput[sysid], ToStringInput[Ceiling[time2-time1]]]];
 ];
 
 
-AMFSystemsSolution[sysids_, eplist_]:=Module[{all,preferred,global,coe,local,op,subsystem,boundarymi,rule,sol},
+AMFSystemCombineSolution[sysids_]:=Module[{all,global,coe,local,op,sol,epslist},
 all = Table[
-preferred = AMFSystemRead[sysid, "Preferred"];
 {global, coe, local, op} = AMFSystemRead[sysid, "GlobalPreferred"];
-subsystem = AMFSystemRead[sysid, "SubSystem"];
-
-Which[
-GetTopPosition[preferred]==={}, 
-AMFSystemWrite[sysid, "Solution", Thread[preferred -> ConstantArray[1, {Length[preferred], Length[eplist]}]]],
-subsystem =!= {},
-boundarymi = {};
-Table[
-rule = AMFSystemsSolution[subsystem[[i]], eplist];
-AppendTo[boundarymi, Values[rule]], {i, Length@subsystem}];
-boundarymi = Table[eplist[[i]] -> boundarymi[[All, All, i]], {i, Length@eplist}];
-AMFSystemWrite[sysid, "BoundaryMI", boundarymi];
-AMFSystemSolution[sysid]];
-
 sol = AMFSystemRead[sysid, "Solution"];
-If[!SubsetQ[Keys[sol], local], Print["AMFSystemsSolution: some boundary integrals have not been solved yet."]; Abort[]];
-Thread[global -> SetPrecision[Transpose[coe/.ep -> #&/@eplist]*op[local/.sol], $WorkingPre]], {sysid, sysids}];
+epslist = AMFSystemRead[sysid, "EpsList"];
+If[!SubsetQ[Keys[sol], local], Print["AMFSystemCombineSolution: some boundary integrals have not been solved yet in this system" -> sysid]; Abort[]];
+Thread[global -> Transpose[coe/.ep -> #&/@epslist]*op[local/.sol]], {sysid, sysids}];
+If[SameQ@@Keys[all]=!=True, Print["AMFSystemCombineSolution: unmatched systems" -> sysids]; Abort[]];
+Thread[Keys[all][[1]] -> Times@@Values[all]]
+];
 
-If[DeleteDuplicates@Flatten[Outer[SameQ, Keys[all], Keys[all], 1]]=!={True}, Print["AMFSystemsSolution: unmatched systems" -> sysids]; Abort[]];
-Thread[Keys[all[[1]]] -> Times@@Values[all]]
+
+AMFSystemsSolution[sysids_, epslist_]:=Block[{},
+Table[Print[MinusString[30]];
+AMFSystemSolution[sysid, epslist], {sysid, sysids}];
+AMFSystemCombineSolution[sysids]
 ];
 
 
@@ -1080,7 +1100,7 @@ Thread[Keys[all[[1]]] -> Times@@Values[all]]
 
 
 (* ::Subsubsection::Closed:: *)
-(*basic*)
+(*basic usage*)
 
 
 CacheDirectory[key_]:=FileNameJoin[{If[$FrontEnd===Null, $InputFileName, NotebookFileName[]]//DirectoryName, "cache", ToStringInput[Family]<>"_"<>key}];
@@ -1113,6 +1133,7 @@ res
 BlackBoxAMFlow[jpreferred_, epslist_, dir_:Unevaluated[CacheDirectory["amflow"]]]:=Block[{$AMFDirectory,$EndingScheme,sysids,sol,time1,time2},
 $AMFDirectory = dir;
 $EndingScheme = "EndingScheme"/.Options[SetAMFOptions];
+Print["BlackBoxAMFlow: please note that the option value of \"EndingScheme\" will not affect this function at all."];
 Print["BlackBoxAMFlow: constructing systems."];
 time1 = AbsoluteTime[];
 sysids = AMFSystemsSetup[jpreferred];
@@ -1130,34 +1151,36 @@ sol
 
 
 (* ::Subsubsection::Closed:: *)
-(*automatic computation*)
+(*applications*)
 
 
 FitEps[epslist_, vlist_, leading_]:=Fit[Transpose[{epslist, vlist}], Power[ep, leading+Range[0, Length@epslist-1]], ep];
 
 
 GenerateNumericalConfig[goal_, order_]:=Block[{number,eps0,epslist,singlepre,workpre,xorder},
-number = Ceiling[5*order/2+2*Length[Loop]];
-eps0 = Power[10, -Length[Loop]/2-goal/(order+1)];
-eps0 = Rationalize[SetPrecision[eps0, MachinePrecision], eps0/100];
+number = Ceiling[5/2*order+2*Length[Loop]];
+eps0 = Power[10, -1/2*Length[Loop]-goal*(order+1)^-1];
+eps0 = Rationalize[N[eps0, MachinePrecision], eps0/100];
 If[number>100, Print["GenerateNumericalConfig: the given order is too large to evaluate."]; Abort[]];
-epslist = eps0 + Range[number] * eps0/100;
-singlepre = Max[Ceiling[(number+2*Length[Loop])*(Length[Loop]/2+goal/(order+1))], 30];
+epslist = eps0+Range[number]*eps0/100;
+singlepre = Max[Ceiling[(number+2*Length[Loop])*(1/2*Length[Loop]+goal*(order+1)^-1)], 30];
 workpre = 2*singlepre;
 xorder = 4*singlepre;
 {epslist, workpre, xorder}
 ];
 
 
-SolveIntegrals[jints_, goal_, order_]:=Block[{time1,masters,rules,epslist,$WorkingPre,$XOrder,sol,time2},
+SolveIntegrals[jints_, goal_, order_]:=Block[{time1,masters,rules,epslist0,epslist,$WorkingPre,$XOrder,sol,time2},
+Print["SolveIntegrals: please note that the option value of \"WorkingPre\" and \"XOrder\" will not affect this function at all."];
 Print["SolveIntegrals: started."];
 time1 = AbsoluteTime[];
 {masters, rules} = BlackBoxReduce[jints, {}, CacheDirectory["solveint_reduce"]];
 If[masters==={}, Return[Thread[jints -> 0]]];
 
-{epslist, $WorkingPre, $XOrder} = GenerateNumericalConfig[goal, order];
-Print["SolveIntegrals: integrals will be evaluated at "<>ToStringInput[Length[epslist]]<>" eps values" -> epslist];
-Print["SolveIntegrals: working precision and truncated order" -> {$WorkingPre, $XOrder}];
+{epslist0, $WorkingPre, $XOrder} = GenerateNumericalConfig[goal, order];
+epslist = epslist0 + 1/2 * (4-$D0);
+Print[StringTemplate["SolveIntegrals: integrals will be evaluated at `1` different eps values `2`."][ToStringInput[Length[epslist]], ToStringInput[epslist]]];
+Print[StringTemplate["SolveIntegrals: working precision is `1` and truncated order is `2`."][ToStringInput[$WorkingPre], ToStringInput[$XOrder]]];
 
 sol = BlackBoxAMFlow[masters, epslist, CacheDirectory["solveint_amflow"]];
 If[!SubsetQ[Keys[sol], masters], Print["SolveIntegrals: some master integrals have not been solved yet."]; Abort[]];
@@ -1166,12 +1189,12 @@ sol = Transpose[masters/.sol];
 sol = Block[{$MinPrecision = $WorkingPre, $MaxPrecision = $WorkingPre, leading, jintsvalue},
 leading = -2*Length[Loop];
 jintsvalue = Transpose@Table[(Values[rules]/.ep -> epslist[[i]]) . sol[[i]], {i, Length[epslist]}];
-jintsvalue = FitEps[epslist, #, leading]&/@jintsvalue;
+jintsvalue = FitEps[epslist0, #, leading]&/@jintsvalue;
 Chop[Series[#, {ep, 0, leading + order}]&/@jintsvalue//Normal, 10^-$ChopPre]];
 
 time2 = AbsoluteTime[];
 Print[StringTemplate["SolveIntegrals: finished in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
-Join[Thread[Keys[rules] -> SetPrecision[sol, goal]], Thread[Complement[jints, Keys[rules]] -> 0]]
+Join[Thread[Keys[rules] -> N[sol, goal]], Thread[Complement[jints, Keys[rules]] -> 0]]
 ];
 
 
@@ -1218,7 +1241,8 @@ Print[StringTemplate["ExpandGaugeX: integrals expanded in `1`s."][ToStringInput[
 ];
 
 
-SolveIntegralsGaugeLink[jints_, goal_, order_]:=Block[{time1,time2,symbol,posi,dir,master,table,extra,masterde,vars,diffeq,epslist,$WorkingPre,$XOrder,min,sol,fit},
+SolveIntegralsGaugeLink[jints_, goal_, order_]:=Block[{time1,symbol,posi,dir,master,table,extra,masterde,vars,diffeq,epslist0,$WorkingPre,$XOrder,epslist,min,sol,fit,time2},
+Print["SolveIntegralsGaugeLink: please note that the option value of \"WorkingPre\" and \"XOrder\" will not affect this function at all."];
 Print["SolveIntegralsGaugeLink: started."];
 time1 = AbsoluteTime[];
 symbol = Symbol[ToStringInput[Family]<>"x"];
@@ -1241,9 +1265,10 @@ PutFile[{master, Thread[Keys[table] -> extra/@Keys[table]*Values[table]]}, FileN
 PutFile[{masterde, vars, diffeq}, FileNameJoin[{dir, "diffeq"}]];
 If[!SubsetQ[masterde, master], Print["SolveIntegralsGaugeLink: some master integrals are not included in the differential equations."]; Abort[]];
 
-{epslist, $WorkingPre, $XOrder} = GenerateNumericalConfig[goal, order];
-Print["SolveIntegralsGaugeLink: integrals will be evaluated at "<>ToStringInput[Length[epslist]]<>" eps values" -> epslist];
-Print["SolveIntegralsGaugeLink: working precision and truncated order" -> {$WorkingPre, $XOrder}];
+{epslist0, $WorkingPre, $XOrder} = GenerateNumericalConfig[goal, order];
+epslist = epslist0 + 1/2 * (4-$D0);
+Print[StringTemplate["SolveIntegralsGaugeLink: integrals will be evaluated at `1` different eps values `2`."][ToStringInput[Length[epslist]], ToStringInput[epslist]]];
+Print[StringTemplate["SolveIntegralsGaugeLink: working precision is `1` and truncated order is `2`."][ToStringInput[$WorkingPre], ToStringInput[$XOrder]]];
 
 min = Block[{factors, zero, rationscale, polelist}, 
 factors = FactorList[Times@@(diffeq/.ep -> epslist[[1]]//Denominator//Flatten)][[2;;,1]];
@@ -1252,24 +1277,24 @@ rationscale = Power[10, -20];
 polelist = Rationalize[Join@@(zero/@factors), rationscale];
 Rationalize[Select[polelist, #=!=0&]//Abs, rationscale]//Min];
 
-AMFlowInfo["Propagator"] = Propagator/.symbol -> min/10;
+AMFlowInfo["Propagator"] = Propagator/.symbol -> 1/10*min;
 sol = BlackBoxAMFlow[masterde, epslist, CacheDirectory["solveint_gauge_amflow"]];
 If[!SubsetQ[Keys[sol], masterde], Print["SolveIntegralsGaugeLink: some master integrals have not been solved yet."]; Abort[]];
 sol = Thread[epslist -> Transpose[masterde/.sol]];
-PutFile[{symbol -> min/10, sol}, FileNameJoin[{dir, "boundary"}]];
+PutFile[{symbol -> 1/10*min, sol}, FileNameJoin[{dir, "boundary"}]];
 LoadGlobalVariables[symbol];
 
 ExpandGaugeX[dir];
 sol = GetFile[FileNameJoin[{dir, "solution"}]];
 fit = Block[{$MinPrecision = $WorkingPre, $MaxPrecision = $WorkingPre, leading, jintsvalue},
 leading = -2*Length[Loop];
-jintsvalue = FitEps[epslist, #, leading]&/@Values[sol];
+jintsvalue = FitEps[epslist0, #, leading]&/@Values[sol];
 Chop[Series[#, {ep, 0, leading + order}]&/@jintsvalue//Normal, 10^-$ChopPre]];
 
 time2 = AbsoluteTime[];
 Print[StringTemplate["SolveIntegralsGaugeLink: finished in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
 If[$DeleteBlackBoxDirectory===True, DeleteDir[dir]];
-Thread[Keys[sol] -> SetPrecision[fit, goal]]
+Join[Thread[Keys[sol] -> N[fit, goal]], Thread[Complement[jints, Keys[sol]] -> 0]]
 ];
 
 

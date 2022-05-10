@@ -56,6 +56,7 @@ Several examples are provided to explain the basic usage of this tool:
 - examples/gaugelink - introduction to automatic evaluations of integrals with gauge link.
 - examples/usr_defined_ending - introduction to user defined ending systems and boundary integrals when performing manual computation.
 - examples/prescription - introduction to redefinition of Feynman prescription.
+- examples/randomD0 - introduction to automatic evaluations in any space-time dimension.
 
 A folder named "backup" is attached in each example, which contains some outputs during the evaluations serving as benchmarks.
 

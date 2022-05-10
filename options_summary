@@ -6,6 +6,8 @@ SetAMFOptions
 
 	"Prescription": can be used to define Feynman prescription for each loop integration, Automatic by default
 
+	"D0": can be any rational number D0, after setting this, 'SolveIntegrals' will compute at D = D0-2eps, 4 by default
+
 	"WorkingPre": working precision used when solving differential equations, 100 by default
 
 	"ChopPre": precision to recognize small quantities as 0 during numerical evaluations, 20 by default

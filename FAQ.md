@@ -24,8 +24,8 @@ A: This may be solved by increasing "ExtraXOrder" (20 by default) through e.g.
 before running SolveIntegrals or BlackBoxAMFlow.
 
 
-Q: SolveIntegrals or BlackBoxAMFlow gets stuck at "AMFAllSolution: solving system xx."
---------------------------------------------------------------------------------------
+Q: SolveIntegrals or BlackBoxAMFlow gets stuck at "AMFSystemSolution: solving system xx."
+-----------------------------------------------------------------------------------------
 
 A: This may be solved by resetting "LearnXOrder" (if it has been modified) as a negative integer through e.g.
 		SetAMFOptions["LearnXOrder" -> -1];

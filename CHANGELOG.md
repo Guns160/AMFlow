@@ -21,3 +21,6 @@ Optimizations and new features
  - Users can now define Feynman prescription for each loop by, e.g.,
  		SetAMFOptions["Prescription" -> {1,-1, ...}];
    see examples/prescription/run.wl for more details.
+ - Users can now compute epsilon-expansion of integrals with any D = D0-2eps using 'SolveIntegrals' after setting
+ 		SetAMFOptions["D0" -> D0];
+   see examples/randomD0/run.wl for more details.

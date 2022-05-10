@@ -129,6 +129,9 @@ SetRunningOptions@@Options[SetRunningOptions];
 ];
 
 
+$MaxExtraPrecision = Infinity;
+
+
 (* ::Subsection::Closed:: *)
 (*basic*)
 
