@@ -2,7 +2,9 @@ SetAMFOptions
 	
 	"AMFMode": the mode for introducing eta when performing auxiliary mass flow, can be "MassMode", "PropagatorMode", "BranchMode", "LoopMode" or "AllMode", "MassMode" by default
 	
-	"EndingScheme": should be a list of any user defined keywords, each of which specifies a different type of ending system, built-in keywords {"Tradition", "Cutkosky", "SingleMass"} by default
+	"EndingScheme": can be used to specify ending schemes, {"Tradition", "Cutkosky", "SingleMass"} by default
+
+	"Prescription": can be used to define Feynman prescription for each loop integration, Automatic by default
 
 	"WorkingPre": working precision used when solving differential equations, 100 by default
 

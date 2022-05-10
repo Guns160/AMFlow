@@ -55,10 +55,11 @@ Several examples are provided to explain the basic usage of this tool:
 - examples/sunrise - introduction to usage of differential equations solver, including validations of the results and computations of asymptotic expansions;
 - examples/gaugelink - introduction to automatic evaluations of integrals with gauge link.
 - examples/usr_defined_ending - introduction to user defined ending systems and boundary integrals when performing manual computation.
+- examples/prescription - introduction to redefinition of Feynman prescription.
 
 A folder named "backup" is attached in each example, which contains some outputs during the evaluations serving as benchmarks.
 
-NOTE: the prefactor of each loop integral is (1/(i Pi^(2-eps)))^L, where eps = (4-D)/2 is the dimensional regulator and L is the loop number.
+NOTE: the prefactor of each loop integral is (1/(i Pi^(2-eps)))^L, where eps = (4-D)/2 is the dimensional regulator and L is the loop number. For definition of phase-space integrations, please see at https://gitlab.com/multiloop-pku/amflow/-/issues/1.
 
 
 Contact
