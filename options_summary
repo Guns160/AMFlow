@@ -40,6 +40,8 @@ SetReducerOptions ("FiniteFlow+LiteRed" used)
 
 	"MaxDegree": maximal degree of polynomials that can be reconstructed, 1000 by default
 
+	"EMSymmetry": symmetries of external momenta when preparing the topology, True by default
+
 SetReducerOptions ("Kira" used)
 
 	"IntegralOrder": internal integral order to use in kira, can be 0,1,...8, 5 by default

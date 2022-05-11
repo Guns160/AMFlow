@@ -24,3 +24,5 @@ Optimizations and new features
  - Users can now compute epsilon-expansion of integrals with any D = D0-2eps using 'SolveIntegrals' after setting
  		SetAMFOptions["D0" -> D0];
    see examples/randomD0/run.wl for more details.
+ - Users can now turn off the symmetries of external momenta when using "FiniteFlow+LiteRed" by 
+ 		SetReducerOptions["EMSymmetry" -> False];

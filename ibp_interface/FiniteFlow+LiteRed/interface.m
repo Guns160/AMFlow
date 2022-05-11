@@ -81,7 +81,7 @@ Propagators = ((mp2[#])&/@LoopMomenta+Mass)/. MomentumConservation/.Replacements
 LIBPFamilyLite[`fam`, Propagators, Internal, External, MomentumConservation, Replacements, Invariants];
 NewBasis[`fam`,LIBPToLiteRed[Propagators],LIBPLoopMomenta[`fam`],GenerateIBP->True];
 AnalyzeSectors[`fam`,`topsec`,CutDs->`cut`];
-LIBPFindSymmetries[`fam`,EMs->True];"
+LIBPFindSymmetries[`fam`,EMs->`emsym`];"
 }];
 
 rule = Module[{mm,mmp,mmp2,sprule,momrule,momcon,rep,inv,mom,mass,number,toprule},
@@ -109,7 +109,8 @@ number = MassScale;
 "number" -> ToStringInput[number],
 "fam" -> ToStringInput[Family],
 "topsec" -> ToStringInput[TopSector],
-"cut" -> ToStringInput[Cut]
+"cut" -> ToStringInput[Cut],
+"emsym" -> ToStringInput[$EMSymmetry]
 |>
 ];
 
@@ -353,12 +354,13 @@ Print["LiteRed.m" -> FileExistsQ[FileNameJoin[{$LiteRedPath, "LiteRed.m"}]]];
 ];
 
 
-Options[SetReducerOptions] = {"ExcludeLevel" -> 0, "CriticalMasters" -> 1000, "MaxPrime" -> 200, "MaxDegree" -> 1000};
+Options[SetReducerOptions] = {"ExcludeLevel" -> 0, "CriticalMasters" -> 1000, "MaxPrime" -> 200, "MaxDegree" -> 1000, "EMSymmetry" -> True};
 SetReducerOptions[opt___]:=Block[{},
 If[MemberQ[Keys[{opt}], "ExcludeLevel"], $ExcludeLevel = "ExcludeLevel"/.{opt}];
 If[MemberQ[Keys[{opt}], "CriticalMasters"], $CriticalMasters = "CriticalMasters"/.{opt}];
 If[MemberQ[Keys[{opt}], "MaxPrime"], $MaxPrime = "MaxPrime"/.{opt}];
 If[MemberQ[Keys[{opt}], "MaxDegree"], $MaxDegree = "MaxDegree"/.{opt}];
+If[MemberQ[Keys[{opt}], "EMSymmetry"], $EMSymmetry = "EMSymmetry"/.{opt}];
 
 PrintOptions[SetReducerOptions, $CTX];
 ];
