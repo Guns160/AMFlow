@@ -28,6 +28,8 @@ SetReductionOptions
 
 	"BlackBoxDot": maximal number of dots for seeding integrals when constructing IBP systems, 0 by default
 
+	"ComplexMode": whether we allow the reducer to deal with complex numbers or not, False by default 
+
 	"DeleteBlackBoxDirectory": an option indicating whether the temporary working directory should be delete or not after computing jobs, True by default
 
 SetReducerOptions ("FiniteFlow+LiteRed" used)

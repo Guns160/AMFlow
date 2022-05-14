@@ -1,6 +1,6 @@
 (* ::Package:: *)
 
-(* ::Subsubsection::Closed:: *)
+(* ::Subsubsection:: *)
 (*begin*)
 
 
@@ -37,7 +37,8 @@ Thread[complete -> RowReduce[full][[;;Length[complete], -1]]]
 ];
 Propagator := AMFlowInfo["Propagator"]/.AMFlowInfo["Conservation"];
 Cut := AMFlowInfo["Cut"];
-IBPRule := AMFlowInfo["Numeric"];
+IBPRule := If[!TrueQ[ComplexMode], AMFlowInfo["Numeric"], Select[AMFlowInfo["Numeric"], Im[#[[2]]]===0&]];
+CompensateRule := Complement[AMFlowInfo["Numeric"], IBPRule];
 NThread := AMFlowInfo["NThread"];
 
 
@@ -366,7 +367,7 @@ PrintOptions[SetReducerOptions, $CTX];
 ];
 
 
-IBPSystem[top_,rank_,dot_,preferred_,dir_]:=Module[{time},
+IBPSystem[top_,rank_,dot_,preferred_,complexmode_,dir_]:=Module[{time},
 CheckCompleteness[];
 $ReductionDirectory = dir;
 DeleteDir[dir];
@@ -374,6 +375,7 @@ CreateDir[dir];
 TopSector = top;
 IBPRank = rank;
 IBPDot = dot;
+ComplexMode = complexmode;
 TopologyTemplate[dir];
 IBPTemplate[preferred, dir];
 Print[StringTemplate["IBPSystem: generating ibp system with rank `1` and dot `2`."][ToStringInput[IBPRank], ToStringInput[IBPDot]]];
@@ -391,7 +393,7 @@ Print[StringTemplate["AnalyticReduction: reducing `1` target integrals."][ToStri
 time = RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "reductionAna.wl"}]}, "log" -> FileNameJoin[{dir, "reductionAna.log"}]];
 res = GetFile[FileNameJoin[{$ReductionDirectory, "results/table"}]];
 Print[StringTemplate["AnalyticReduction: target integrals reduced to `1` master integrals in `2`s."][ToStringInput[Length[res[[1]]]], ToStringInput[Ceiling[time]]]];
-res
+{res[[1]], Thread[Keys[res[[2]]] -> (Values[res[[2]]]/.CompensateRule)]}
 ];
 
 
@@ -404,7 +406,7 @@ Print[StringTemplate["DifferentialEquation: constructing differential equations 
 time = RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "reductionDe.wl"}]}, "log" -> FileNameJoin[{dir, "reductionDe.log"}]];
 res = GetFile[FileNameJoin[{$ReductionDirectory, "results/diffeq"}]];
 Print[StringTemplate["DifferentialEquation: differential equations constructed with `1` master integrals in `2`s."][ToStringInput[Length[res[[1]]]], ToStringInput[Ceiling[time]]]];
-res
+{res[[1]], res[[2]], res[[3]]/.CompensateRule}
 ];
 
 

@@ -25,7 +25,7 @@ AMFlowInfo["NThread"] = 4;
 (*values of masters are also included*)
 integrals = {j[box1,2,0,1,0], j[box1,-2,1,1,2], j[box1,1,2,2,1]};
 precision = 40;
-order = 2;
+order = 3;
 sol1 = SolveIntegrals[integrals, precision, order];
 Put[sol1, FileNameJoin[{current, "sol1"}]];
 

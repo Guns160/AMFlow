@@ -52,6 +52,7 @@ Several examples are provided to explain the basic usage of this tool:
  - examples/automatic_loop - introduction to automatic evaluation of Feynman loop integrals;
  - examples/automatic_phasespace - introduction to automatic evaluation of phase-space integrations using reverse unitarity;
  - examples/automatic_vs_manual - introduction to automatic evaluation, and also manual evaluation in case that the automatic evaluation cannot give satisfactory results, including options setting, computing with given spacetime dimension values and fitting;
+ - examples/complex_kinematics - introduction to automatic evaluation at complex kinematic points;
  - examples/differential_equation_solver - introduction to usage of differential equations solver, including validation of the results and computation of asymptotic expansions;
  - examples/feynman_prescription - introduction to redefinition of Feynman prescription;
  - examples/linear_propagator - introduction to automatic evaluation of integrals with linear propagators;

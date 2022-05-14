@@ -26,3 +26,6 @@ Optimizations and new features
    see examples/spacetime_dimension/run.wl for more details.
  - Users can now turn off the symmetries of external momenta when using "FiniteFlow+LiteRed" by 
  		SetReducerOptions["EMSymmetry" -> False];
+ - Users can now evaluate integrals at complex kinematic points by 
+ 		SetReductionOptions["ComplexMode" -> True];
+   see examples/complex_kinematics/run.wl for more details.

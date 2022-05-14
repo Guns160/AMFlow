@@ -9,7 +9,7 @@ BeginPackage["AMFlow`"];
 
 (*ibp-interface functions, should be defined in ibp_interface/REDUCER/interface.m*)
 SetReducerOptions::usage = "SetReducerOptions[opt] sets options for current ibp reducer.";
-IBPSystem::usage = "IBPSystem[top,rank,dot,preferred,dir] sets up ibp system, nothing returned.";
+IBPSystem::usage = "IBPSystem[top,rank,dot,preferred,complexmode,dir] sets up ibp system, nothing returned.";
 AnalyticReduction::usage = "AnalyticReduction[target] reduces target integrals, a doublet {masters, rules} is returned.";
 DifferentialEquation::usage = "DifferentialEquation[inv] sets up the differential equations of master integrals with respect to invariants, a triplet {master, inv, diffeq} is returned.";
 
@@ -239,11 +239,12 @@ PrintOptions[SetAMFOptions, $CTX];
 ];
 
 
-Options[SetReductionOptions] = {"IBPReducer" -> "FiniteFlow+LiteRed", "BlackBoxRank" -> 3, "BlackBoxDot" -> 0, "DeleteBlackBoxDirectory" -> True};
+Options[SetReductionOptions] = {"IBPReducer" -> "FiniteFlow+LiteRed", "BlackBoxRank" -> 3, "BlackBoxDot" -> 0, "ComplexMode" -> False, "DeleteBlackBoxDirectory" -> True};
 SetReductionOptions[opt___]:=Block[{},
 If[MemberQ[Keys[{opt}], "IBPReducer"], $IBPReducer = "IBPReducer"/.{opt}];
 If[MemberQ[Keys[{opt}], "BlackBoxRank"], $BlackBoxRank = "BlackBoxRank"/.{opt}];
 If[MemberQ[Keys[{opt}], "BlackBoxDot"], $BlackBoxDot = "BlackBoxDot"/.{opt}];
+If[MemberQ[Keys[{opt}], "ComplexMode"], $ComplexMode = "ComplexMode"/.{opt}];
 If[MemberQ[Keys[{opt}], "DeleteBlackBoxDirectory"], $DeleteBlackBoxDirectory = "DeleteBlackBoxDirectory"/.{opt}];
 
 PrintOptions[SetReductionOptions, $CTX];
@@ -1111,7 +1112,7 @@ If[jints === {}, Return[{{}, {}}]];
 top = GetTopSector[Join[jints, jpreferred]];
 rank = Max[$BlackBoxRank, JRank/@Join[jints, jpreferred]];
 dot = Max[$BlackBoxDot, JDot/@Join[jints, jpreferred]];
-IBPSystem[top, rank, dot, jpreferred, dir];
+IBPSystem[top, rank, dot, jpreferred, $ComplexMode, dir];
 res = AnalyticReduction[jints];
 If[$DeleteBlackBoxDirectory===True, DeleteDir[dir]];
 res
@@ -1123,7 +1124,7 @@ If[jpreferred === {}, Print["BlackBoxDiffeq: no preferred masters input."]; Abor
 top = GetTopSector[jpreferred];
 rank = Max[$BlackBoxRank, JRank/@jpreferred];
 dot = Max[$BlackBoxDot, JDot/@jpreferred+1];
-IBPSystem[top, rank, dot, jpreferred, dir];
+IBPSystem[top, rank, dot, jpreferred, $ComplexMode, dir];
 res = DifferentialEquation[vars];
 If[$DeleteBlackBoxDirectory===True, DeleteDir[dir]];
 res

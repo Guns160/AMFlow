@@ -27,10 +27,11 @@ full = Append[Transpose[bare],values]//Transpose;
 If[MatrixRank[bare]<Length[complete], Print["SPToSTU: insufficient replacement rules for all independent external scalar products."]; Abort[]];
 If[MatrixRank[full]>Length[complete], Print["SPToSTU: inconsistent replacement rules."]; Abort[]];
 Thread[complete -> RowReduce[full][[;;Length[complete], -1]]]
-]/.AMFlowInfo["Numeric"];
+]/.IBPRule;
 Propagator := AMFlowInfo["Propagator"]/.AMFlowInfo["Conservation"];
 Cut := AMFlowInfo["Cut"];
-IBPRule := AMFlowInfo["Numeric"];
+IBPRule := If[!TrueQ[ComplexMode], AMFlowInfo["Numeric"], Select[AMFlowInfo["Numeric"], Im[#[[2]]]===0&]];
+CompensateRule := Complement[AMFlowInfo["Numeric"], IBPRule];
 NThread := AMFlowInfo["NThread"];
 
 
@@ -48,8 +49,8 @@ group = MaximalGroup[mat];
 Solve[Thread[Keys[SPToSTU]==Values[SPToSTU]][[group]], var][[1]]//Expand];
 
 
-Momentum:=ToSquareAll[Propagator][[1]]/.AMFlowInfo["Numeric"];
-Mass:=ToSquareAll[Propagator][[2]]/.AMFlowInfo["Numeric"];
+Momentum:=ToSquareAll[Propagator][[1]]/.IBPRule;
+Mass:=ToSquareAll[Propagator][[2]]/.IBPRule;
 
 
 MassScale:=Join[Variables[Values[SPToSTU]], Complement[Join[Variables[Momentum], Variables[Mass]], Loop, IndepLeg]]//DeleteDuplicates;
@@ -381,7 +382,7 @@ PrintOptions[SetReducerOptions, $CTX];
 ];
 
 
-IBPSystem[top_,rank_,dot_,preferred_,dir_]:=Block[{time, $ReductionMode = "Masters", file, str},
+IBPSystem[top_,rank_,dot_,preferred_,complexmode_,dir_]:=Block[{time, $ReductionMode = "Masters", file, str},
 CheckCompleteness[];
 $ReductionDirectory = dir;
 DeleteDir[dir];
@@ -389,6 +390,7 @@ CreateDir[dir];
 TopSector = top;
 IBPRank = rank;
 IBPDot = dot;
+ComplexMode = complexmode;
 Config[dir];
 ReductionJob[dir];
 Preferred[preferred, dir];
@@ -427,7 +429,7 @@ If[rule === {}, Return[{masters, Thread[masters -> IdentityMatrix[Length[masters
 {col, mat} = CoefficientArrays[Values[rule], masters]//Normal;
 If[AnyTrue[col, #=!=0&], Print["AnalyticReduction: wrong reduction results from Kira."]; Abort[]];
 mat = Join[mat/.Symbol["d"] -> 4-2ep, IdentityMatrix[Length@masters]];
-{masters, Thread[Join[Keys[rule], masters] -> mat]}
+{masters, Thread[Join[Keys[rule], masters] -> (mat/.CompensateRule)]}
 ];
 
 
@@ -455,7 +457,7 @@ Table[diffeq[[i]] = diffeq[[i,perm,perm]],{i,Length@diffeq}];
 Put[{sortmasters, vars, diffeq}, FileNameJoin[{$ReductionDirectory, "results", "diffeq"}]];
 time2 = AbsoluteTime[];
 Print[StringTemplate["DifferentialEquation: differential equations constructed with `1` master integrals in `2`s."][ToStringInput[Length[sortmasters]], ToStringInput[Ceiling[time2-time1]]]];
-{sortmasters, vars, diffeq}
+{sortmasters, vars, diffeq/.CompensateRule}
 ];
 
 
