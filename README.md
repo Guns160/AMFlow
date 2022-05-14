@@ -1,9 +1,9 @@
 AMFlow
 ======
 
-This is a proof-of-concept implementation of the auxiliary mass flow method. 
+This is a proof-of-concept implementation of the auxiliary mass flow method, which can evaluate Feynman loop integrals and/or phase-space integrations, with arbitrary number of loops and external legs, in arbitrary spacetime dimension, at arbitrary kinematic point, to arbitrary precision. The only input for this implementation is the integration-by-parts reduction table for relevant integrals. 
 
-Auxiliary mass flow is a method for numerically evaluating Feynman integrals and phase-space integrations with arbitrary precision in dimensional regularization scheme. By introducing an auxiliary mass parameter to the original integral family, all integrals in this family become combinations of much simpler integrals when the auxiliary parameter approaches the infinity. Then original Feynman integrals are obtained through the analytical continuation from the infinity to 0, which can be realized using numerical differential equation techniques.
+The auxiliary mass flow method computes integrals by: 1) introducing an auxiliary mass parameter to some of the propagator denominators to obtain an auxiliary family, 2) setting up closed differential equations for the master integrals in this family with respect to the auxiliary parameter, taking advantage of integration-by-parts reduction, 3) and solving the differential equations numberically with boundary conditions chosen at the infinity, where all integrals become linear combinations of simpler ones. These simpler boundary integrals also have similar structures and can be again evaluated using this method. Therefore, zero-input of boundary conditions can be realized with the iterative applications of this method.
 
 It is based on the following publications:
 - Xiao Liu, Yan-Qing Ma and Chen-Yu Wang. A systematic and efficient method to compute multi-loop master integrals. [Phys. Lett. B 779 (2018) 353-357][arXiv: 1711.09572]
@@ -13,17 +13,17 @@ It is based on the following publications:
 - Zhi-Feng Liu and Yan-Qing Ma. Automatic computation of Feynman integrals containing linear propagators via auxiliary mass flow. [Phys. Rev. D 105 (2022) 7, 074003][arXiv: 2201.11636]
 - Zhi-Feng Liu and Yan-Qing Ma. Feynman integrals are completely determined by linear algebra. [arXiv: 2201.11637]
 
-As a by product, this tool also provides a solver [diffeq_solver/DESolver.m] for ordinary differential equations.
+As a by product, this tool also provides a solver [diffeq_solver/DESolver.m] for ordinary differential equations with user-provided differential equations and boundary conditions.
 
 
 Dependencies
 ============
 
-In general, this tool depends on external programs to do integral reductions. Currently only interfaces to FiniteFlow+LiteRed and Kira are provided. But interface to any other program can be added freely by users according to their own requirements. (If you just want to use the differential equations solver in this tool, then no external package is needed.)
+In general, this tool depends on external programs to do integration-by-parts reductions. Currently only interfaces to FiniteFlow+LiteRed and Kira are provided. But interface to any other program can be added freely by users according to their own requirements. (If one just wants to use the differential equations solver in this tool, then no external package is needed.)
 
 #### FiniteFlow+LiteRed
 
-If you prefer to use FiniteFlow+LiteRed as a reducer, you should first install the following packages:
+If one prefers to use FiniteFlow+LiteRed as a reducer, one should first install the following packages:
 - FiniteFlow (https://github.com/peraro/finiteflow/);
 - LiteIBP.m (https://github.com/peraro/finiteflow-mathtools/);
 - LiteRed v1.83 or later (https://www.inp.nsk.su/~lee/programs/LiteRed/).
@@ -36,7 +36,7 @@ Then reset variables in ibp_interface/FiniteFlow/install.m:
 
 #### Kira
 
-If you prefer to use Kira as a reducer, you should first install:
+If one prefers to use Kira as a reducer, one should first install:
 - Kira v2.2 or later (https://kira.hepforge.org/);
 - Fermat (http://home.bway.net/lewis/).
 
@@ -49,18 +49,18 @@ Usage
 =====
 
 Several examples are provided to explain the basic usage of this tool:
-- examples/box - introduction to automatic evaluations of Feynman loop integrals;
-- examples/higgs_RR - introduction to automatic evaluations of phase-space integrations using reverse unitarity;
-- examples/tt - introduction to automatic evaluations and manual evaluations in case that automatic evaluations cannot give satisfactory results, including options setting, computing with given epsilon values and fitting;
-- examples/sunrise - introduction to usage of differential equations solver, including validations of the results and computations of asymptotic expansions;
-- examples/gaugelink - introduction to automatic evaluations of integrals with gauge link.
-- examples/usr_defined_ending - introduction to user defined ending systems and boundary integrals when performing manual computation.
-- examples/prescription - introduction to redefinition of Feynman prescription.
-- examples/randomD0 - introduction to automatic evaluations in any space-time dimension.
+ - examples/automatic_loop - introduction to automatic evaluation of Feynman loop integrals;
+ - examples/automatic_phasespace - introduction to automatic evaluation of phase-space integrations using reverse unitarity;
+ - examples/automatic_vs_manual - introduction to automatic evaluation, and also manual evaluation in case that the automatic evaluation cannot give satisfactory results, including options setting, computing with given spacetime dimension values and fitting;
+ - examples/differential_equation_solver - introduction to usage of differential equations solver, including validation of the results and computation of asymptotic expansions;
+ - examples/feynman_prescription - introduction to redefinition of Feynman prescription;
+ - examples/linear_propagator - introduction to automatic evaluation of integrals with linear propagators;
+ - examples/spacetime_dimension - introduction to automatic evaluation with arbitrary spacetime dimension;
+ - examples/user_defined_ending - introduction to user defined ending systems and boundary integrals when performing manual computation.
 
 A folder named "backup" is attached in each example, which contains some outputs during the evaluations serving as benchmarks.
 
-NOTE: the prefactor of each loop integral is (1/(i Pi^(2-eps)))^L, where eps = (4-D)/2 is the dimensional regulator and L is the loop number. For definition of phase-space integrations, please see at https://gitlab.com/multiloop-pku/amflow/-/issues/1.
+NOTE for prefactor: $1/(i \pi^{D/2})$ for each loop and $\delta_+(p^2-m^2)/(2 \pi)^{D-1}$ for each integrated final state particle, where $D = D_0-2\epsilon$ with $D_0 = 4$ by default is the spacetime dimension and $p (m)$ is the momentum (mass) of the corresponding particle. Please see also https://gitlab.com/multiloop-pku/amflow/-/issues/1 for clarification.
 
 
 Contact

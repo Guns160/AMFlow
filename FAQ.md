@@ -8,8 +8,8 @@ Q: Output of SolveIntegrals or BlackBoxAMFlow is something like {j[fam,...] -> {
 A: Make sure your Mathematica version is 11.3 or higher and IBP reducer has been installed properly.
 
 
-Q: Error reported: "SolveIntegrals: some master integrals have not been solved yet." or "AMFAllSolution: some boundary integrals have not been solved yet."
------------------------------------------------------------------------------------------------------------------------------------------------------------
+Q: Error reported: "SolveIntegrals: some master integrals have not been solved yet." or "AMFSystemCombineSolution: some boundary integrals have not been solved yet in this system -> xx."
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 A: This may be solved by increasing "BlackBoxRank" (3 by default) and "BlackBoxDot" (0 by default) through e.g.
 		SetReductionOptions["BlackBoxRank" -> 4, "BlackBoxDot" -> 1];
