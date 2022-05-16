@@ -48,16 +48,16 @@ Then reset variables in ibp_interface/Kira/install.m:
 Usage
 =====
 
-Several examples are provided to explain the basic usage of this tool:
- - examples/automatic_loop - introduction to automatic evaluation of Feynman loop integrals;
- - examples/automatic_phasespace - introduction to automatic evaluation of phase-space integrations using reverse unitarity;
- - examples/automatic_vs_manual - introduction to automatic evaluation, and also manual evaluation in case that the automatic evaluation cannot give satisfactory results, including options setting, computing with given spacetime dimension values and fitting;
- - examples/complex_kinematics - introduction to automatic evaluation at complex kinematic points;
- - examples/differential_equation_solver - introduction to usage of differential equations solver, including validation of the results and computation of asymptotic expansions;
- - examples/feynman_prescription - introduction to redefinition of Feynman prescription;
- - examples/linear_propagator - introduction to automatic evaluation of integrals with linear propagators;
- - examples/spacetime_dimension - introduction to automatic evaluation with arbitrary spacetime dimension;
- - examples/user_defined_ending - introduction to user defined ending systems and boundary integrals when performing manual computation.
+Several examples are provided to explain the basic usage of this tool, in examples/
+ - automatic_loop - introduction to automatic evaluation of Feynman loop integrals;
+ - automatic_phasespace - introduction to automatic evaluation of phase-space integrations using reverse unitarity;
+ - automatic_vs_manual - introduction to automatic evaluation, and also manual evaluation in case that the automatic evaluation cannot give satisfactory results, including options setting, computing with given spacetime dimension values and fitting;
+ - complex_kinematics - introduction to automatic evaluation at complex kinematic points;
+ - differential_equation_solver - introduction to usage of differential equations solver, including validation of the results and computation of asymptotic expansions;
+ - feynman_prescription - introduction to redefinition of Feynman prescription;
+ - linear_propagator - introduction to automatic evaluation of integrals with linear propagators;
+ - spacetime_dimension - introduction to automatic evaluation with arbitrary spacetime dimension;
+ - user_defined_ending - introduction to user defined ending systems and boundary integrals when performing manual computation.
 
 A folder named "backup" is attached in each example, which contains some outputs during the evaluations serving as benchmarks.
 
