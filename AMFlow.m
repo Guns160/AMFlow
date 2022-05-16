@@ -68,6 +68,8 @@ AnalyzeTopology::usage = "AnalyzeTopology[{u, f, massterm}, cutpara] gives the b
 AnalyzeTopSector::usage = "AnalyzeTopSector[topposi] gives the basic information of the topsector.";
 Vacuum::usage = "Vacuum[m,n] returns the results of m-loop n-propagator single-mass vacuum integral.";
 FactorizeFamily::usage = "FactorizeFamily[deno, intpatts] factorizes the integral family specified by deno.";
+PrescriptionOf::usage = "PrescriptionOf[loop] returns the prescription of loop momentum, will be one of 1, -1, or 0.";
+PrescriptionOfBranch::usage = "PrescriptionOfBranch[branch] returns the prespription of the branch.";
 
 
 AllPossibleLoop::usage = "AllPossibleLoop[info0] gives all possible loops to insert eta.";
@@ -463,6 +465,20 @@ redef = Thread[Keys[redef] -> (Values[redef]/.Thread[x/@Range[Length[mat]] -> Ke
 ];
 
 
+PrescriptionOf[loop_]:=If[Head[$Prescription]===List && Length[$Prescription]===Length[Loop] && SubsetQ[{-1, 0, 1}, $Prescription] && MemberQ[Loop, loop], Pick[$Prescription, Loop, loop][[1]], 1];
+
+
+PrescriptionOfBranch[branch_]:=Module[{loops,pres},
+loops = Variables[branch];
+pres = PrescriptionOf/@loops;
+If[AllTrue[pres, #===0&], Return[0]];
+pres = Select[pres, #=!=0&];
+If[AllTrue[pres, #===1&], Return[1]];
+If[AllTrue[pres, #===-1&], Return[-1]];
+$Failed
+];
+
+
 (* ::Subsubsection::Closed:: *)
 (*scheme for eta*)
 
@@ -547,17 +563,20 @@ BranchToLoop[candidate_]:=If[Det@#===0, $Failed, Thread[Loop->Inverse[#] . Loop]
 BranchScale[branch_, scale_]:=Table[If[And@@(FreeQ[branch[[i]], #]&/@Pick[Loop, scale, 1]), 0, 1], {i, Length@branch}];
 
 
-FindAllRegion[topposi_]:=Module[{branch0,branch,cutbranch,cutposi,trans,patt,regions},
+FindAllRegion[topposi_]:=Module[{branch0,branch,pres,cutbranch,cutposi,trans,patt,regions},
 branch0 = ToSquareAll[Propagator][[1]]/.Thread[IndepLeg -> 0];
 branch = DeleteDuplicates[branch0[[topposi]]];
+pres = PrescriptionOfBranch/@branch;
+If[MemberQ[pres, $Failed], Print["FindAllRegion: these branches have undefined prescription" -> Pick[branch, pres, $Failed]]; Abort[]];
 cutbranch = Pick[branch0, Cut, 1];
 cutposi = Flatten@Table[Position[Expand[branch-cutbranch[[i]]], 0], {i, Length@cutbranch}];
-trans = Select[BranchToLoop/@Subsets[branch, {Length@Loop}], #=!=$Failed&];
+trans = Select[BranchToLoop/@Tuples[branch, Length@Loop], #=!=$Failed&];
 patt = Tuples[{0, 1}, Length@Loop];
 regions = Join@@Table[{trans[[i]], patt[[j]], BranchScale[branch/.trans[[i]], patt[[j]]]}, {i, Length@trans}, {j, Length@patt}];
-regions = GatherBy[regions, Last][[All, 1]];
-regions = Select[regions, AllTrue[#[[-1, cutposi]], #===0&]&][[All, ;;2]];
-regions
+regions = Select[regions, AllTrue[#[[-1, cutposi]], #===0&]&];
+regions = GatherBy[regions, Last][[All, All, ;;2]];
+regions = Select[#, PrescriptionOfBranch/@Expand[branch/.#[[1]]]===pres&]&/@regions;
+regions[[All,1]]
 ];
 
 
@@ -842,15 +861,15 @@ Print[StringTemplate["AMFSystemBoundaryCondition: boundary integrals for system 
 ];
 
 
-AMFSystemDirection[sysid_]:=Module[{thisid,direction,loop,prop},
+AMFSystemDirection[sysid_]:=Module[{thisid,prop,branch,pres,direction},
 SaveGlobalVariables[thisid];
 DefineGlobalVariables[AMFSystemRead[sysid, "Config"]];
-direction = Which[
-Head[$Prescription]===List && Length[$Prescription]===Length[Loop] && SubsetQ[{-1, 0, 1}, $Prescription],
-loop = Pick[Loop, $Prescription, -1];
 prop = Select[Propagator, !FreeQ[#, et]&];
-If[Intersection[Variables[prop], loop]=!={}, "Im", "NegIm"],
-True, "NegIm"];
+branch = ToSquareAll[prop][[1]]/.Thread[IndepLeg -> 0];
+branch = Total[Variables[branch]];
+pres = PrescriptionOfBranch[branch];
+If[pres===$Failed, Print["AMFSystemDirection: cannot define a self-consistent direction for continuation."]; Abort[]];
+direction = If[pres===-1, "Im", "NegIm"];
 AMFSystemWrite[sysid, "Direction", direction];
 LoadGlobalVariables[thisid];
 Print[StringTemplate["AMFSystemDirection: direction of continuation for system `1` is `2`."][ToStringInput[sysid], ToStringInput[direction]]];
