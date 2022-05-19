@@ -9,14 +9,13 @@ Get[FileNameJoin[{current, "..", "..", "AMFlow.m"}]];
 SetReductionOptions["IBPReducer" -> "Kira"];
 
 
-(*configuration of box*)
+(*configuration of the integral family*)
 AMFlowInfo["Family"] = box1;
 AMFlowInfo["Loop"] = {l};
 AMFlowInfo["Leg"] = {p1, p2, p3, p4};
 AMFlowInfo["Conservation"] = {p4 -> -p1-p2-p3};
 AMFlowInfo["Replacement"] = {p1^2 -> 0, p2^2 -> 0, p3^2 -> 0, p4^2 -> 0, (p1+p2)^2 -> s, (p1+p3)^2 -> t};
 AMFlowInfo["Propagator"] = {l^2, (l+p1)^2, (l+p1+p2)^2, (l+p1+p2+p4)^2};
-AMFlowInfo["Cut"] = {0, 0, 0, 0};
 AMFlowInfo["Numeric"] = {s -> 100, t -> -1};
 AMFlowInfo["NThread"] = 4;
 
@@ -92,10 +91,6 @@ final = Thread[Keys[rules] -> Chop@N[Normal@Series[exp, {eps, 0, leading+epsorde
 Put[final, FileNameJoin[{current, "final_Tradition"}]];
 
 
-(*delete the working directory*)
-DeleteDir[$AMFDirectory]
-
-
 (*next we try to define a new ending scheme named "usr", which will have an additional ending at one-loop massless bubble integrals*)
 (*two functions should be defined for this scheme: AMFSystemEndingQ[masters_, "usr"] and AMFSystemSetupMaster[sysid_, masters_, "usr"]*)
 SetAMFOptions["EndingScheme" -> {"usr"}];
@@ -151,7 +146,7 @@ AMFSystemRead[3, "Preferred"]
 sol = AMFSystemsSolution[sysids, epslist];
 
 
-(*fit the expansion of master integrals and obtain final results for target integrals*)
+(*fit the expansion of target integrals*)
 leading = -2;
 values = Transpose@MapThread[(Values[rules]/.eps->#1) . #2&, {epslist, Transpose[masters/.sol]}];
 exp = FitEps[epslist, #, leading]&/@values;
@@ -160,10 +155,6 @@ final2 = Thread[Keys[rules] -> Chop@N[Normal@Series[exp, {eps, 0, leading+epsord
 
 (*save the results*)
 Put[final2, FileNameJoin[{current, "final_usr"}]];
-
-
-(*delete the working directory*)
-DeleteDir[$AMFDirectory]
 
 
 Quit[];

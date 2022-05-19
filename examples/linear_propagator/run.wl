@@ -16,13 +16,12 @@ AMFlowInfo["Leg"] = {n};
 AMFlowInfo["Conservation"] = {};
 AMFlowInfo["Replacement"] = {n^2 -> -1};
 AMFlowInfo["Propagator"] = {l1^2, l2^2, l3^2, 1 + l1*n, 1/2 + l1*n + l2*n + l3*n, l1^2 + 2*l1*l2 + l2^2, l1^2 + 2*l1*l3 + l3^2, l2^2 + 2*l2*l3 + l3^2, -1 + l2^2 + 2*l2*n};
-AMFlowInfo["Cut"] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
 AMFlowInfo["Numeric"] = {};
 AMFlowInfo["NThread"] = 4;
 
 
-(*evaluate given integrals with given precision goal up to given eps order*)
-(*values of masters are also included*)
+(*SolveIntegralsGaugeLink: computes given integrals with given precision goal up to given eps order*)
+(*returned is a list of replacement rules like {j1 \[Rule] v1, j2 \[Rule] v2, ...}, where j1, j2, ... are integrals and v1, v2, ... are their results*)
 integrals = {j[gauge, 1,1,1,1,1,-1,0,0,0], j[gauge, 1,1,1,1,1,0,-1,0,0], j[gauge, 1,1,1,1,1,0,0,-1,0], j[gauge, 1,1,1,1,1,0,0,0,-1]};
 precision = 20;
 order = 10;

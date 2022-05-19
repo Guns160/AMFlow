@@ -6,9 +6,7 @@ Get[FileNameJoin[{current, "..", "..", "AMFlow.m"}]];
 
 
 (*set ibp reducer, could be "FiniteFlow+LiteRed" or "Kira"*)
-(*if "FiniteFlow+LiteRed" is used, then it would be better to turn off the symmetry among external momenta for this example*)
 SetReductionOptions["IBPReducer" -> "Kira"];
-(*SetReducerOptions["EMSymmetry" -> False];*)
 
 
 (*configuration of the integral family*)
@@ -17,34 +15,33 @@ AMFlowInfo["Loop"] = {l1, l2, q};
 AMFlowInfo["Leg"] = {p1, p2};
 AMFlowInfo["Conservation"] = {};
 AMFlowInfo["Replacement"] = {p1^2 -> 0, p2^2 -> 0, (p1+p2)^2 -> s};
-AMFlowInfo["Propagator"] = {l1^2, (l1+p1)^2, (l1+p1+p2)^2, (l1+q)^2, l2^2, (l2-p2)^2, (l2-p2-p1)^2, (l2-q)^2, q^2-msq, (p1+p2-q)^2-msq, (l1-l2)^2, (p1-q)^2};
-AMFlowInfo["Cut"] = {0,0,0,0,0,0,0,0,1,1,0,0};
-AMFlowInfo["Numeric"] = {s -> 10, msq -> 1};
+AMFlowInfo["Propagator"] = {l1^2, (l1+p1)^2, (l1+p1+p2)^2, (l1+q)^2, l2^2, (l2-p2)^2, (l2-p2-p1)^2, (l2-q)^2, q^2-msq, (p1+p2-q)^2-m2sq, (l1-l2)^2, (p1-q)^2};
+AMFlowInfo["Numeric"] = {s -> 10, msq -> 1, m2sq -> 2/5};
 AMFlowInfo["NThread"] = 4;
 
 
-(*"Prescription" \[Rule] Automatic, by default, which means all propgators has i0+ prescription*)
-(*"Prescription" can be a list with equal length to AMFlowInfo["Loop"], and the elements can be -1, 1, or 0 *)
-(*by setting "Prescription" to {1, -1, 0}, propagators containing l1 will have i0+ prescription, propagators containing l2 will have i0- prescription and propgators containing only q will have no prescription at all*)
+(*define phase-space integration by inserting "Prescription" and "Cut"*)
+(*AMFlowInfo["Prescription"] should be a list with the same length as AMFlowInfo["Loop"], each element being 1, -1 or 0 specifying the Feynman prescription of the corresponding loop, where 1 means +i0, -1 means -i0 and 0 means no prescription at all*)
+(*AMFlowInfo["Cut"] should be a list with the same length as AMFlowInfo["Propagator"], each element being 1 or 0 specifying whether the corresponding propagator is on cut or not*)
+AMFlowInfo["Prescription"] = {1, -1, 0};
+AMFlowInfo["Cut"] = {0,0,0,0,0,0,0,0,1,1,0,0};
+
+
 (*"LoopMode" is usually needed in these problems to identify propgators with different prescription*)
-SetAMFOptions["Prescription" -> {1, -1, 0}, "AMFMode" -> "LoopMode"];
+SetAMFOptions["AMFMode" -> "LoopMode"];
 
 
-(*evaluate given integrals with given precision goal up to given eps order*)
-(*values of masters are also included*)
-integrals = {j[loopxloop,1,0,1,1,1,0,1,1,1,1,0,0]};
+(*SolveIntegrals: computes given integrals with given precision goal up to given eps order*)
+(*returned is a list of replacement rules like {j1 \[Rule] v1, j2 \[Rule] v2, ...}, where j1, j2, ... are integrals and v1, v2, ... are their results*)
+integrals = {j[loopxloop,0,1,1,1,1,0,1,1,1,1,0,0]};
 precision = 20;
-order = 6;
+order = 8;
 sol1 = SolveIntegrals[integrals, precision, order];
 Put[sol1, FileNameJoin[{current, "sol1"}]];
 
 
 (*evaluate again with totally opposite prescription*)
-SetAMFOptions["Prescription" -> {-1, 1, 0}]
-
-
-(*evaluate given integrals with given precision goal up to given eps order*)
-(*values of masters are also included*)
+AMFlowInfo["Prescription"] = {-1, 1, 0};
 sol2 = SolveIntegrals[integrals, precision, order];
 Put[sol2, FileNameJoin[{current, "sol2"}]];
 

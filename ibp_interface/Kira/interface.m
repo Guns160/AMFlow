@@ -29,7 +29,7 @@ If[MatrixRank[full]>Length[complete], Print["SPToSTU: inconsistent replacement r
 Thread[complete -> RowReduce[full][[;;Length[complete], -1]]]
 ]/.IBPRule;
 Propagator := AMFlowInfo["Propagator"]/.AMFlowInfo["Conservation"];
-Cut := AMFlowInfo["Cut"];
+Cut := If[Head[AMFlowInfo["Cut"]]===List, AMFlowInfo["Cut"], ConstantArray[0, Length[Propagator]]];
 IBPRule := If[!TrueQ[ComplexMode], AMFlowInfo["Numeric"], Select[AMFlowInfo["Numeric"], Im[#[[2]]]===0&]];
 CompensateRule := Complement[AMFlowInfo["Numeric"], IBPRule];
 NThread := AMFlowInfo["NThread"];

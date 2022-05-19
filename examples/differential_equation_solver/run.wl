@@ -11,12 +11,11 @@ SetReductionOptions["IBPReducer" -> "Kira"];
 
 (*configuration of the integral family*)
 AMFlowInfo["Family"] = sunrise;
-AMFlowInfo["Loop"] = {l1,l2};
+AMFlowInfo["Loop"] = {l1, l2};
 AMFlowInfo["Leg"] = {p};
 AMFlowInfo["Conservation"] = {};
 AMFlowInfo["Replacement"] = {p^2 -> s};
 AMFlowInfo["Propagator"] = {l1^2-msq, l2^2, (l1+l2+p)^2, (l1-p)^2, (l2-p)^2};
-AMFlowInfo["Cut"] = {0, 0, 0, 0, 0};
 AMFlowInfo["Numeric"] = {msq -> 1};
 AMFlowInfo["NThread"] = 4;
 
@@ -42,7 +41,7 @@ sol1 = BlackBoxAMFlow[masters, epslist];
 Put[sol1, FileNameJoin[{current, "sol1"}]];
 
 
-(*compute at another point*)
+(*compute at another point which can be used to perform self-consistency check*)
 AMFlowInfo["Numeric"] = {s -> 1/10, msq -> 1};
 epslist = {10^-4};
 sol2 = BlackBoxAMFlow[masters, epslist];

@@ -4,8 +4,6 @@ SetAMFOptions
 	
 	"EndingScheme": can be used to specify ending schemes, {"Tradition", "Cutkosky", "SingleMass"} by default
 
-	"Prescription": can be used to define Feynman prescription for each loop integration, Automatic by default
-
 	"D0": can be any rational number D0, after setting this, 'SolveIntegrals' will compute at D = D0-2eps, 4 by default
 
 	"WorkingPre": working precision used when solving differential equations, 100 by default
@@ -28,9 +26,9 @@ SetReductionOptions
 
 	"BlackBoxDot": maximal number of dots for seeding integrals when constructing IBP systems, 0 by default
 
-	"ComplexMode": whether we allow the reducer to deal with complex numbers or not, False by default 
+	"ComplexMode": whether we allow the reducer to deal with complex numbers or not, True by default 
 
-	"DeleteBlackBoxDirectory": an option indicating whether the temporary working directory should be delete or not after computing jobs, True by default
+	"DeleteBlackBoxDirectory": an option indicating whether the temporary working directory should be delete or not after computing jobs, False by default
 
 SetReducerOptions ("FiniteFlow+LiteRed" used)
 
@@ -42,7 +40,7 @@ SetReducerOptions ("FiniteFlow+LiteRed" used)
 
 	"MaxDegree": maximal degree of polynomials that can be reconstructed, 1000 by default
 
-	"EMSymmetry": symmetries of external momenta when preparing the topology, True by default
+	"EMSymmetry": symmetries of external momenta when preparing the topology, False by default
 
 SetReducerOptions ("Kira" used)
 

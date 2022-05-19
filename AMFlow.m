@@ -15,9 +15,11 @@ DifferentialEquation::usage = "DifferentialEquation[inv] sets up the differentia
 
 
 AMFlowInfo::usage = "AMFlowInfo[key] returns the global object associated with key used during auxiliary mass flow.";
-ExtractGlobalVariables::usage = "ExtractGlobalVariables[] extracts current global variables.";
+DefinedKeyWords::usage = "DefinedKeyWords[] returns currently defined keywords of AMFlowInfo.";
+ExtractGlobalVariables::usage = "ExtractGlobalVariables[] extracts currently defined global variables.";
 DefineGlobalVariables::usage = "DefineGlobalVariables[config] defines global variables from config.";
-SaveGlobalVariables::usage = "SaveGlobalVariables[n] saves current global variables with id=n.";
+UnsetGlobalVariables::usage = "UnsetGlobalVariables[keys] unsets global variables with keys.";
+SaveGlobalVariables::usage = "SaveGlobalVariables[n] saves currently defined global variables with id=n.";
 LoadGlobalVariables::usage = "LoadGlobalVariables[n] loads global variables with id=n.";
 PrintGlobalVariables::usage = "PrintGlobalVariables[] prints current global variables.";
 InitializePackage::usage = "InitializePackage[] initializes the package.";
@@ -99,7 +101,7 @@ BoundaryIntegrands::usage = "BoundaryIntegrands[integrals,border,region] gives b
 ApartRationals::usage = "ApartRationals[rationls] performs partial fraction to a list of rational functions.";
 LaportaIntegrals::usage = "LaportaIntegrals[term] transforms a term into Larporta's notation.";
 BoundaryIntegrals::usage = "BoundaryIntegrals[completede, integrands] generates boundary integrals.";
-ReduceBoundary::usage = "ReduceBoundary[integrals,border,region] reduces boundary integrals.";
+ReduceBoundary::usage = "ReduceBoundary[integrals,border,region,dir] reduces boundary integrals.";
 
 
 $AMFDirectory::usage = "directory for auxiliary mass flow.";
@@ -132,12 +134,12 @@ AMFSystemsSolution::usage = "AMFSystemsSolution[sysids, epslist] solves systems 
 
 
 CacheDirectory::usage = "CacheDirectory[key] returns the cache directory determined by key.";
-BlackBoxReduce::usage = "BlackBoxReduce[jints, jpreferred, dir] performs black-box reduction.";
-BlackBoxDiffeq::usage = "BlackBoxDiffeq[{jint1, jint2, ...}, vars, dir] construct differential equations with {jint1, jint2,..} as preferred masters.";
-BlackBoxAMFlow::usage = "BlackBoxAMFlow[{jint1, jint2, ...}, epslist, dir] performs black-box auxiliary mass flow with {jint1, jint2, ...} as preferred masters.";
+BlackBoxReduce::usage = "BlackBoxReduce[jints, jpreferred, dir] performs black-box reduction from jints to jpreferred.";
+BlackBoxDiffeq::usage = "BlackBoxDiffeq[jpreferred, vars, dir] constructs differential equations with jpreferred as preferred masters.";
+BlackBoxAMFlow::usage = "BlackBoxAMFlow[jints, epslist, dir] computes jints using black-box auxiliary mass flow.";
 
 
-FitEps::usage = "FitEps[epslist,vlist,leading] fits a Laurant expansion with given interpolations.";
+FitEps::usage = "FitEps[epslist, vlist, leading] fits a Laurant expansion with given interpolations.";
 GenerateNumericalConfig::usage = "GenerateNumericalConfig[goal, order] generates a triplet {epslist, workingpre, xorder} for automatic evaluations.";
 SolveIntegrals::usage = "SolveIntegrals[jints, goal, order] solves given integrals with given precision goal up to given eps order.";
 ExpandGaugeX::usage = "ExpandGaugeX[dir] computes the asymptotic expansion of integrals near gaugex=0, where dir is the working directory.";
@@ -162,6 +164,7 @@ $CTX = $Context;
 $Current = DirectoryName[$InputFileName];
 $DESolverPath = FileNameJoin[{$Current, "diffeq_solver", "DESolver.m"}];
 $WolframPath = FileNameJoin[{$InstallationDirectory, "Executables", "wolfram"}];
+$AMFlowInfoKeyWords = {"Family", "Loop", "Leg", "Conservation", "Replacement", "Propagator", "Numeric", "NThread", "Prescription", "Cut"};
 $MaxExtraPrecision = Infinity;
 
 
@@ -180,22 +183,19 @@ If[MatrixRank[full]>Length[complete], Print["SPToSTU: inconsistent replacement r
 Thread[complete -> RowReduce[full][[;;Length[complete], -1]]]
 ];
 Propagator := AMFlowInfo["Propagator"]/.AMFlowInfo["Conservation"];
-Cut := AMFlowInfo["Cut"];
 IBPRule := AMFlowInfo["Numeric"];
 NThread := AMFlowInfo["NThread"];
+Prescription := AMFlowInfo["Prescription"];
+Cut := AMFlowInfo["Cut"];
 
 
-$AMFlowInfoKeyWords = {"Family", "Loop", "Leg", "Conservation", "Replacement", "Propagator", "Cut", "Numeric", "NThread"};
-
-
-ExtractGlobalVariables[]:=# -> AMFlowInfo[#]&/@$AMFlowInfoKeyWords;
-DefineGlobalVariables[config_]:=(AMFlowInfo[#[[1]]] = #[[2]])&/@config;
-
-
+DefinedKeyWords[]:=Select[$AMFlowInfoKeyWords, Head[AMFlowInfo[#]]=!=AMFlowInfo&];
+ExtractGlobalVariables[]:=# -> AMFlowInfo[#]&/@DefinedKeyWords[];
+DefineGlobalVariables[config_]:=Block[{}, UnsetGlobalVariables[]; (AMFlowInfo[#[[1]]] = #[[2]])&/@config];
+UnsetGlobalVariables[keys_]:=Unset[AMFlowInfo[#]]&/@Intersection[keys, DefinedKeyWords[]];
+UnsetGlobalVariables[]:=UnsetGlobalVariables[$AMFlowInfoKeyWords];
 SaveGlobalVariables[n_]:=($Global[n] = ExtractGlobalVariables[]);
 LoadGlobalVariables[n_]:=DefineGlobalVariables[$Global[n]];
-
-
 PrintGlobalVariables[]:=Print/@ExtractGlobalVariables[];
 
 
@@ -210,25 +210,26 @@ SetAMFOptions@@Options[SetAMFOptions];
 SetReductionOptions@@Options[SetReductionOptions];
 Print[MinusString[50]];
 Print[
-"To start, you need to define:
+"To start evaluating a family of loop integrals, you need to define:
  - AMFlowInfo[\"Family\"] as the name of the family (should be a symbol)
  - AMFlowInfo[\"Loop\"] as a list of loop momenta like {l1, l2}
  - AMFlowInfo[\"Leg\"] as a list of external legs like {p1, p2, p3}
  - AMFlowInfo[\"Conservation\"] as a replacement rule of momentum conservation like {p3 -> -p1-p2}
  - AMFlowInfo[\"Replacement\"] as a list of complete replacement rules for scalar products among external legs like {p1^2 -> 0, p2^2 -> 0, p3^2 -> s} 
  - AMFlowInfo[\"Propagator\"] as a list of complete inverse propagators like {l1^2-msq, l2^2, (l1+l2+p1)^2, ...}
- - AMFlowInfo[\"Cut\"] as a list of cut information like {1, 1, 1, 0, 0, 0, 0}, where '0' means uncut propagators and '1' means cut propagators
  - AMFlowInfo[\"Numeric\"] as a list of replacement rules for involved mass scales like {s -> 100, msq -> 1}
- - AMFlowInfo[\"NThread\"] as the number of threads in use"];
+ - AMFlowInfo[\"NThread\"] as the number of threads in use
+For phase-space integrations, you also need to define:
+ - AMFlowInfo[\"Prescription\"] as a list with the same length as AMFlowInfo[\"Loop\"], each element being 1, -1 or 0 specifying the Feynman prescription of the corresponding loop, where 1 means +i0, -1 means -i0 and 0 means no prescription at all
+ - AMFlowInfo[\"Cut\"] as a list with the same length as AMFlowInfo[\"Propagator\"], each element being 1 or 0 specifying whether the corresponding propagator is on cut or not"];
 Print[MinusString[50]];
 ];
 
 
-Options[SetAMFOptions] = {"AMFMode" -> "MassMode", "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass"}, "Prescription" -> Automatic, "D0" -> 4, "WorkingPre" -> 100, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5};
+Options[SetAMFOptions] = {"AMFMode" -> "MassMode", "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass"}, "D0" -> 4, "WorkingPre" -> 100, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5};
 SetAMFOptions[opt___]:=Block[{},
 If[MemberQ[Keys[{opt}], "AMFMode"], $AMFMode = "AMFMode"/.{opt}];
 If[MemberQ[Keys[{opt}], "EndingScheme"], $EndingScheme = "EndingScheme"/.{opt}];
-If[MemberQ[Keys[{opt}], "Prescription"], $Prescription = "Prescription"/.{opt}];
 If[MemberQ[Keys[{opt}], "D0"], $D0 = "D0"/.{opt}];
 If[MemberQ[Keys[{opt}], "WorkingPre"], $WorkingPre = "WorkingPre"/.{opt}];
 If[MemberQ[Keys[{opt}], "ChopPre"], $ChopPre = "ChopPre"/.{opt}];
@@ -241,7 +242,7 @@ PrintOptions[SetAMFOptions, $CTX];
 ];
 
 
-Options[SetReductionOptions] = {"IBPReducer" -> "FiniteFlow+LiteRed", "BlackBoxRank" -> 3, "BlackBoxDot" -> 0, "ComplexMode" -> False, "DeleteBlackBoxDirectory" -> True};
+Options[SetReductionOptions] = {"IBPReducer" -> "FiniteFlow+LiteRed", "BlackBoxRank" -> 3, "BlackBoxDot" -> 0, "ComplexMode" -> True, "DeleteBlackBoxDirectory" -> False};
 SetReductionOptions[opt___]:=Block[{},
 If[MemberQ[Keys[{opt}], "IBPReducer"], $IBPReducer = "IBPReducer"/.{opt}];
 If[MemberQ[Keys[{opt}], "BlackBoxRank"], $BlackBoxRank = "BlackBoxRank"/.{opt}];
@@ -432,7 +433,7 @@ info
 
 AnalyzeTopSector[topposi_]:=Module[{u,f,massterm,cutpara},
 {u, f, massterm} = EvaluateUF[Propagator[[topposi]]];
-cutpara = Pick[FeynmanPara[Length@topposi], Cut[[topposi]], 1];
+cutpara = If[Head[Cut]===List, Pick[FeynmanPara[Length@topposi], Cut[[topposi]], 1], {}];
 AnalyzeTopology[{u, f, massterm}, cutpara]
 ];
 
@@ -465,12 +466,11 @@ redef = Thread[Keys[redef] -> (Values[redef]/.Thread[x/@Range[Length[mat]] -> Ke
 ];
 
 
-PrescriptionOf[loop_]:=If[Head[$Prescription]===List && Length[$Prescription]===Length[Loop] && SubsetQ[{-1, 0, 1}, $Prescription] && MemberQ[Loop, loop], Pick[$Prescription, Loop, loop][[1]], 1];
+PrescriptionOf[loop_]:=If[Head[Prescription]===List, Pick[Prescription, Loop, loop][[1]], 1];
 
 
-PrescriptionOfBranch[branch_]:=Module[{loops,pres},
-loops = Variables[branch];
-pres = PrescriptionOf/@loops;
+PrescriptionOfBranch[branch_]:=Module[{pres},
+pres = PrescriptionOf/@Variables[branch];
 If[AllTrue[pres, #===0&], Return[0]];
 pres = Select[pres, #=!=0&];
 If[AllTrue[pres, #===1&], Return[1]];
@@ -567,8 +567,8 @@ FindAllRegion[topposi_]:=Module[{branch0,branch,pres,cutbranch,cutposi,trans,pat
 branch0 = ToSquareAll[Propagator][[1]]/.Thread[IndepLeg -> 0];
 branch = DeleteDuplicates[branch0[[topposi]]];
 pres = PrescriptionOfBranch/@branch;
-If[MemberQ[pres, $Failed], Print["FindAllRegion: these branches have undefined prescription" -> Pick[branch, pres, $Failed]]; Abort[]];
-cutbranch = Pick[branch0, Cut, 1];
+If[MemberQ[pres, $Failed], Print["FindAllRegion: these branches have conflict prescriptions" -> Pick[branch, pres, $Failed]]; Abort[]];
+cutbranch = If[Head[Cut]===List, Pick[branch0, Cut, 1], {}];
 cutposi = Flatten@Table[Position[Expand[branch-cutbranch[[i]]], 0], {i, Length@cutbranch}];
 trans = Select[BranchToLoop/@Tuples[branch, Length@Loop], #=!=$Failed&];
 patt = Tuples[{0, 1}, Length@Loop];
@@ -576,6 +576,7 @@ regions = Join@@Table[{trans[[i]], patt[[j]], BranchScale[branch/.trans[[i]], pa
 regions = Select[regions, AllTrue[#[[-1, cutposi]], #===0&]&];
 regions = GatherBy[regions, Last][[All, All, ;;2]];
 regions = Select[#, PrescriptionOfBranch/@Expand[branch/.#[[1]]]===pres&]&/@regions;
+If[AnyTrue[regions, #==={}&], Print["FindAllRegion: some regions are prohibited by prescriptions."]; Abort[]];
 regions[[All,1]]
 ];
 
@@ -586,7 +587,7 @@ RegionRule[patt_]:=Thread[Loop->Power[et, patt/2]Loop];
 ExplicitRetionRule[region_]:=Thread[Keys[region[[1]]] -> (Values[region[[1]]]/.RegionRule[region[[2]]])];
 
 
-RegionPower[integrals_, region_]:=Module[{trans, scale, fullde, factor, powers, p, behavior, beh},
+RegionPower[integrals_, region_]:=Module[{trans,scale,fullde,factor,powers,p,behavior,beh},
 {trans, scale} = region;
 fullde = Expand[Propagator/.trans/.RegionRule[scale]];
 factor = If[FreeQ[#, et], 1, et]&/@fullde;
@@ -625,7 +626,7 @@ BoundaryIntegrands[integrals_,border_,region_]:=Module[{trans,scale,fullde,facto
 {trans, scale} = region;
 fullde = Expand[Propagator/.trans/.RegionRule[scale]];
 factor = If[FreeQ[#,et], 1, et]&/@fullde;
-fullde = Expand[fullde/factor]/.SPToSTU/.Thread[SPList->SPListSymbol];
+fullde = Expand[fullde*factor^-1]/.SPToSTU/.Thread[SPList->SPListSymbol];
 expde = Coefficient[fullde, et, 0];
 completede = ToComplete[expde[[GetTopPosition[integrals]]]];
 sptoD = SPListRule[completede];
@@ -696,36 +697,38 @@ families = DeleteDuplicates[Join@@integrands2[[All, All, 1]]];
 integrals[i_, fam_]:={};
 Table[integrals[i, integrands2[[i, j, 1]]] = integrands2[[i, j, 2]], {i, Length@integrands2}, {j, Length@integrands2[[i]]}];
 
-Table[{familyde@families[[i]], DynamicPartition[integrals[#, families[[i]]]&/@Range[Length@integrands2], partition]}, {i, Length@families}]
+Table[{#[[1]]^2+#[[2]]&@ToSquareAll[familyde@families[[i]]], DynamicPartition[integrals[#, families[[i]]]&/@Range[Length@integrands2], partition]}, {i, Length@families}]
 ];
 
 
-ReduceBoundary[integrals_, border_, region_]:=Module[{boundary,prop,allintegrals,cutde,cut,thisid,masters,rules,f,table,str,coe},
+ReduceBoundary[integrals_, border_, region_, dir_]:=Module[{powers,boundary,prop,allintegrals,thisid,cutde,cut,config,masters,rules,f,table,str,coe},
+powers = RegionPower[integrals, region];
 boundary = BoundaryIntegrals@@BoundaryIntegrands[integrals, border, region];
 Table[
 prop = boundary[[i, 1]];
 allintegrals = DeleteDuplicates[Keys/@Flatten[boundary[[i,2]],2]];
+
+SaveGlobalVariables[thisid];
+If[Head[Cut]===List,
 cutde = Pick[Propagator/.region[[1]], Cut, 1];
 cut = If[MemberQ[Expand[#-cutde]/.SPToSTU, 0], 1, 0]&/@prop;
 If[Count[cut, 1]=!=Count[Cut, 1], Print["ReduceBoundary: eta may have been inserted to cut denominators."]; Abort[]];
-
-SaveGlobalVariables[thisid];
+AMFlowInfo["Cut"] = cut];
 AMFlowInfo["Propagator"] = prop;
-AMFlowInfo["Cut"] = cut;
-{masters, rules} = BlackBoxReduce[ToJ/@allintegrals, {}, FileNameJoin[{$AMFDirectory, "bc_reduce"}]];
+config = ExtractGlobalVariables[];
+{masters, rules} = BlackBoxReduce[ToJ/@allintegrals, {}, dir];
 LoadGlobalVariables[thisid];
 
+If[masters==={}, Nothing[],
 ClearAll[f];
 f[___]:=ConstantArray[0, Length@masters];
 Table[f[FromJ@rules[[k, 1]]] = rules[[k, 2]], {k, Length@rules}];
-
 table = Table[
 str = boundary[[i, 2, j, k]];
 coe = Together[Total[f[#[[1]]]*#[[2]]&/@str]/.IBPRule];
 If[coe===0, coe = ConstantArray[0, Length@masters]];
 coe, {j, Length@boundary[[i,2]]}, {k,Length@boundary[[i,2,j]]}];
-
-{prop, cut, masters, table}, {i, Length@boundary}]
+{powers, config, masters, table}], {i, Length@boundary}]
 ];
 
 
@@ -746,10 +749,12 @@ AMFSystemPath["Config"] = "config";
 AMFSystemPath["Preferred"] = "preferred";
 AMFSystemPath["GlobalPreferred"] = "globalpreferred";
 AMFSystemPath["SubSystem"] = "subsystem";
+AMFSystemPath["DiffeqSetup"] = "diffeqsetup";
 AMFSystemPath["Masters"] = "masters";
 AMFSystemPath["Diffeq"] = "diffeq";
 AMFSystemPath["BPattern"] = "bpattern";
 AMFSystemPath["BOrder"] = "border";
+AMFSystemPath["BoundaryReduce"] = "boundaryreduce";
 AMFSystemPath["Boundary"] = "boundary";
 AMFSystemPath["Direction"] = "direction";
 AMFSystemPath["BoundaryMI"] = "boundarymi";
@@ -781,7 +786,7 @@ Print[StringTemplate["AMFSystemDifferentialEquation: preparing differential equa
 time1 = AbsoluteTime[];
 SaveGlobalVariables[thisid];
 DefineGlobalVariables[AMFSystemRead[sysid, "Config"]];
-res = BlackBoxDiffeq[AMFSystemRead[sysid, "Preferred"], {et}, FileNameJoin[{$AMFDirectory, ToString[sysid]<>"_diffeq"}]];
+res = BlackBoxDiffeq[AMFSystemRead[sysid, "Preferred"], {et}, AMFSystemPathTo[sysid, "DiffeqSetup"]];
 AMFSystemWrite[sysid, "Masters", res[[1]]];
 AMFSystemWrite[sysid, "Diffeq", res[[3, 1]]];
 LoadGlobalVariables[thisid];
@@ -847,13 +852,11 @@ Print[StringTemplate["AMFSystemBoundaryCondition: `1` possible integration regio
 
 SaveGlobalVariables[thisid];
 DefineGlobalVariables[AMFSystemRead[sysid, "Config"]];
-boundaries = Table[
+boundaries = Join@@Table[
 Print[StringTemplate["AMFSystemBoundaryCondition: region `1` with transformation `2`."][ToStringInput[i], ToStringInput[ExplicitRetionRule[regions[[i]]]]]];
-reduce = ReduceBoundary[demi, border[[i]], regions[[i]]];
+reduce = ReduceBoundary[demi, border[[i]], regions[[i]], AMFSystemPathTo[sysid, "BoundaryReduce"]];
 Print[StringTemplate["AMFSystemBoundaryCondition: region `1` finished."][ToStringInput[i]]];
 reduce, {i, Length[regions]}];
-boundaries = Join@@Table[{powers[[i]], boundaries[[i, j]]}, {i, Length@powers}, {j, Length@boundaries[[i]]}];
-boundaries = Select[boundaries, #[[2,3]]=!={}&];
 AMFSystemWrite[sysid, "Boundary", boundaries];
 LoadGlobalVariables[thisid];
 time2 = AbsoluteTime[];
@@ -944,7 +947,7 @@ posi = GetTopPosition[preferred];
 info = AnalyzeTopSector[posi];
 cutcom = Select[info, SameSetQ[#[[4]], #[[6]]]&];
 SaveGlobalVariables[thisid];
-AMFlowInfo["Cut"] = Cut/.{1 -> 0};
+UnsetGlobalVariables[{"Prescription", "Cut"}];
 prefactor = ConstantArray[2 (Pi^(2-ep)*(2Pi)^(2ep-4))^cutcom[[1,3]] (-1)^(cutcom[[1,3]]+1), Length[preferred]];
 etac = AMFPosition[posi, ToExpression[$AMFMode]];
 AMFSystemSetup[sysid, preferred, etac];
@@ -963,12 +966,12 @@ droploop = ToSquare[prop[[drop]]][[1]];
 AMFlowInfo["Loop"] = Select[loop, #=!=droploop&];
 AMFlowInfo["Leg"] = {droploop};
 AMFlowInfo["Conservation"] = {};
-AMFlowInfo["Replacement"] = {droploop^2 -> 1};
+AMFlowInfo["Replacement"] = {droploop^2 -> -1};
 AMFlowInfo["Propagator"] = ToCompleteExplicit[Drop[prop, {drop}]];
-AMFlowInfo["Cut"] = Table[0, Length[Propagator]];
 AMFlowInfo["Numeric"] = {};
+UnsetGlobalVariables[{"Prescription", "Cut"}];
 jpre = ToJ[PadRight[Drop[#, {drop}], Length[Propagator]]]&/@mas;
-prefactor = Simplify[((-1)^(-m-n)*Gamma[2-ep-m]*Gamma[-2+ep+m+n])/(Gamma[2-ep]*Gamma[n])/.{n -> mas[[All, drop]], m -> Total/@mas-mas[[All, drop]]-(Length[loop]-1)*(2-ep)}];
+prefactor = Simplify[((-1)^(-n)*Gamma[2-ep-m]*Gamma[-2+ep+m+n])/(Gamma[2-ep]*Gamma[n])/.{n -> mas[[All, drop]], m -> Total/@mas-mas[[All, drop]]-(Length[loop]-1)*(2-ep)}];
 etac = AMFPosition[GetTopPosition[jpre], ToExpression[$AMFMode]];
 AMFSystemSetup[sysid+i-1, DeleteDuplicates[jpre], etac];
 AMFSystemWrite[sysid+i-1, "GlobalPreferred", {preferred, prefactor, jpre, Identity}];
@@ -988,12 +991,10 @@ sysids = AMFSystemSetupMaster[AMFSystemNextID[], preferred, Append[$EndingScheme
 SaveGlobalVariables[thisid];
 Table[subsystem = {};
 If[FileExistsQ[AMFSystemPathTo[sysid, "Masters"]],
-DefineGlobalVariables[AMFSystemRead[sysid, "Config"]];
 boundary = AMFSystemRead[sysid, "Boundary"];
 Table[
-AMFlowInfo["Propagator"] = boundary[[i,2,1]];
-AMFlowInfo["Cut"] = boundary[[i,2,2]];
-AppendTo[subsystem, AMFSystemsSetup[boundary[[i,2,3]]]], {i, Length@boundary}]];
+DefineGlobalVariables[boundary[[i, 2]]];
+AppendTo[subsystem, AMFSystemsSetup[boundary[[i, 3]]]], {i, Length@boundary}]];
 AMFSystemWrite[sysid, "SubSystem", subsystem], {sysid, sysids}];
 LoadGlobalVariables[thisid];
 
@@ -1058,7 +1059,7 @@ tobcs[beh_,tab_]:=MapThread[Thread[#1-Range[0,Length@#2-1]->#2]& ,{beh/.epsrule,
 epsrule = {eps -> epslist[[n]]};
 bmi = Map[N[#, $MinPrecision]&, Values[boundaryMI][[All,All,n]], {2}];
 de = Together[diffeq/.epsrule];
-bc = MapThread[tobcs[#1, evaluate[#2, #3]]&, {boundary[[All,1]], boundary[[All,2,-1]], bmi}];
+bc = MapThread[tobcs[#1, evaluate[#2, #3]]&, {boundary[[All,1]], boundary[[All,-1]], bmi}];
 bc = Join@@@Transpose[bc];
 bc = MapThread[Join[#1,#2]&, {bc, Transpose[Thread/@Thread[(pattern/.epsrule) -> 0]]}];
 AMFlow[de, bc]];",
@@ -1126,46 +1127,72 @@ AMFSystemCombineSolution[sysids]
 CacheDirectory[key_]:=FileNameJoin[{If[$FrontEnd===Null, $InputFileName, NotebookFileName[]]//DirectoryName, "cache", ToStringInput[Family]<>"_"<>key}];
 
 
-BlackBoxReduce[jints_, jpreferred_, dir_:Unevaluated[CacheDirectory["reduce"]]]:=Block[{top,rank,dot,res},
+BlackBoxReduce[jints_, jpreferred_, dir_:Unevaluated[CacheDirectory["reduce"]]]:=Block[{dir0,top,rank,dot,res},
 If[jints === {}, Return[{{}, {}}]];
+dir0 = Evaluate[dir];
 top = GetTopSector[Join[jints, jpreferred]];
 rank = Max[$BlackBoxRank, JRank/@Join[jints, jpreferred]];
 dot = Max[$BlackBoxDot, JDot/@Join[jints, jpreferred]];
-IBPSystem[top, rank, dot, jpreferred, $ComplexMode, dir];
+IBPSystem[top, rank, dot, jpreferred, $ComplexMode, dir0];
 res = AnalyticReduction[jints];
-If[$DeleteBlackBoxDirectory===True, DeleteDir[dir]];
+If[$DeleteBlackBoxDirectory===True, DeleteDir[dir0]];
 res
 ];
 
 
-BlackBoxDiffeq[jpreferred_, vars_, dir_:Unevaluated[CacheDirectory["diffeq"]]]:=Block[{top,rank,dot,res},
+BlackBoxDiffeq[jpreferred_, vars_, dir_:Unevaluated[CacheDirectory["diffeq"]]]:=Block[{dir0,top,rank,dot,res},
 If[jpreferred === {}, Print["BlackBoxDiffeq: no preferred masters input."]; Abort[]];
+dir0 = Evaluate[dir];
 top = GetTopSector[jpreferred];
 rank = Max[$BlackBoxRank, JRank/@jpreferred];
 dot = Max[$BlackBoxDot, JDot/@jpreferred+1];
-IBPSystem[top, rank, dot, jpreferred, $ComplexMode, dir];
+IBPSystem[top, rank, dot, jpreferred, $ComplexMode, dir0];
 res = DifferentialEquation[vars];
-If[$DeleteBlackBoxDirectory===True, DeleteDir[dir]];
+If[$DeleteBlackBoxDirectory===True, DeleteDir[dir0]];
 res
 ];
 
 
-BlackBoxAMFlow[jpreferred_, epslist_, dir_:Unevaluated[CacheDirectory["amflow"]]]:=Block[{$AMFDirectory,$EndingScheme,sysids,sol,time1,time2},
-$AMFDirectory = dir;
-$EndingScheme = "EndingScheme"/.Options[SetAMFOptions];
+BlackBoxAMFlow[jints_, epslist_, dir_:Unevaluated[CacheDirectory["amflow"]]]:=Block[{times,dir0,$AMFDirectory,$reddir,$EndingScheme,time1,masters,rules,time2,sol,sysids,zeroints,timef},
 Print["BlackBoxAMFlow: please note that the option value of \"EndingScheme\" will not affect this function at all."];
-Print["BlackBoxAMFlow: constructing systems."];
-time1 = AbsoluteTime[];
-sysids = AMFSystemsSetup[jpreferred];
-time2 = AbsoluteTime[];
-Print[StringTemplate["BlackBoxAMFlow: systems constructed in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
+Print["BlackBoxAMFlow: started."];
+times = AbsoluteTime[];
+dir0 = Evaluate[dir];
+$AMFDirectory = FileNameJoin[{dir0, "AMFSystems"}];
+$reddir = FileNameJoin[{dir0, "Reduction"}];
+$EndingScheme = "EndingScheme"/.Options[SetAMFOptions];
 
-Print["BlackBoxAMFlow: solving systems."];
+Print["BlackBoxAMFlow: reducing target integrals."];
+time1 = AbsoluteTime[];
+{masters, rules} = BlackBoxReduce[jints, {}, $reddir];
+time2 = AbsoluteTime[];
+Print[StringTemplate["BlackBoxAMFlow: target integrals reduced in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
+
+If[masters==={}, Print["BlackBoxAMFlow: trivial target integrals."];  sol = {},
+
+Print["BlackBoxAMFlow: constructing amflow systems."];
+time1 = AbsoluteTime[];
+sysids = AMFSystemsSetup[masters];
+time2 = AbsoluteTime[];
+Print[StringTemplate["BlackBoxAMFlow: amflow systems constructed in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
+
+Print["BlackBoxAMFlow: solving amflow systems."];
 time1 = AbsoluteTime[];
 sol = AMFSystemsSolution[sysids, epslist];
 time2 = AbsoluteTime[];
-Print[StringTemplate["BlackBoxAMFlow: systems solved in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
-If[$DeleteBlackBoxDirectory===True, DeleteDir[$AMFDirectory]];
+Print[StringTemplate["BlackBoxAMFlow: amflow systems solved in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
+
+If[!SubsetQ[Keys[sol], masters], Print["BlackBoxAMFlow: some master integrals have not been solved yet."]; Abort[]];
+sol = Transpose[masters/.sol];
+sol = Transpose@Table[(Values[rules]/.ep -> epslist[[i]]) . sol[[i]], {i, Length[epslist]}];
+sol = Thread[Keys[rules] -> sol]];
+
+zeroints = Complement[jints, Keys[rules]];
+sol = Join[sol, Thread[zeroints -> ConstantArray[0, {Length[zeroints], Length[epslist]}]]];
+If[$DeleteBlackBoxDirectory===True, DeleteDir[dir0]];
+timef = AbsoluteTime[];
+Print[StringTemplate["BlackBoxAMFlow: finished in `1`s."][ToStringInput[Ceiling[timef-times]]]];
+
 sol
 ];
 
@@ -1190,31 +1217,25 @@ xorder = 4*singlepre;
 ];
 
 
-SolveIntegrals[jints_, goal_, order_]:=Block[{time1,masters,rules,epslist0,epslist,$WorkingPre,$XOrder,sol,time2},
+SolveIntegrals[jints_, goal_, order_]:=Block[{time1,epslist0,$WorkingPre,$XOrder,epslist,sol,time2},
 Print["SolveIntegrals: please note that the option value of \"WorkingPre\" and \"XOrder\" will not affect this function at all."];
 Print["SolveIntegrals: started."];
 time1 = AbsoluteTime[];
-{masters, rules} = BlackBoxReduce[jints, {}, CacheDirectory["solveint_reduce"]];
-If[masters==={}, Return[Thread[jints -> 0]]];
-
 {epslist0, $WorkingPre, $XOrder} = GenerateNumericalConfig[goal, order];
 epslist = epslist0 + 1/2 * (4-$D0);
 Print[StringTemplate["SolveIntegrals: integrals will be evaluated at `1` different eps values `2`."][ToStringInput[Length[epslist]], ToStringInput[epslist]]];
 Print[StringTemplate["SolveIntegrals: working precision is `1` and truncated order is `2`."][ToStringInput[$WorkingPre], ToStringInput[$XOrder]]];
 
-sol = BlackBoxAMFlow[masters, epslist, CacheDirectory["solveint_amflow"]];
-If[!SubsetQ[Keys[sol], masters], Print["SolveIntegrals: some master integrals have not been solved yet."]; Abort[]];
-sol = Transpose[masters/.sol];
+sol = BlackBoxAMFlow[jints, epslist, CacheDirectory["solveint_amflow"]];
 
-sol = Block[{$MinPrecision = $WorkingPre, $MaxPrecision = $WorkingPre, leading, jintsvalue},
+sol = Thread[Keys[sol] -> N[#, goal]]&@Block[{$MinPrecision = $WorkingPre, $MaxPrecision = $WorkingPre, leading, tmp},
 leading = -2*Length[Loop];
-jintsvalue = Transpose@Table[(Values[rules]/.ep -> epslist[[i]]) . sol[[i]], {i, Length[epslist]}];
-jintsvalue = FitEps[epslist0, #, leading]&/@jintsvalue;
-Chop[Series[#, {ep, 0, leading + order}]&/@jintsvalue//Normal, 10^-$ChopPre]];
+tmp = FitEps[epslist0, #, leading]&/@Values[sol];
+Chop[Normal@Series[tmp, {ep, 0, leading + order}], 10^-$ChopPre]];
 
 time2 = AbsoluteTime[];
 Print[StringTemplate["SolveIntegrals: finished in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
-Join[Thread[Keys[rules] -> N[sol, goal]], Thread[Complement[jints, Keys[rules]] -> 0]]
+sol
 ];
 
 
