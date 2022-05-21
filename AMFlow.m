@@ -1090,7 +1090,9 @@ rule = <|
 
 name = AMFSystemPathTo[sysid, "Solution"];
 FileTemplateApply[template, rule, name<>".wl"];
+Print[StringTemplate["AMFSystemSolution: all subsystems of system `1` done, solving differential equations."][ToStringInput[sysid]]];
 RunCommand[{$WolframPath, "-noprompt", "-script", name<>".wl"}, "log"->name<>".log"]];
+Print[StringTemplate["AMFSystemSolution: differential equations of system `1` solved."][ToStringInput[sysid]]];
 
 time2 = AbsoluteTime[];
 Print[StringTemplate["AMFSystemSolution: system `1` solved in `2`s."][ToStringInput[sysid], ToStringInput[Ceiling[time2-time1]]]];
@@ -1153,18 +1155,17 @@ res
 ];
 
 
-BlackBoxAMFlow[jints_, epslist_, dir_:Unevaluated[CacheDirectory["amflow"]]]:=Block[{times,dir0,$AMFDirectory,$reddir,$EndingScheme,time1,masters,rules,time2,sol,sysids,zeroints,timef},
+BlackBoxAMFlow[jints_, epslist_, dir_:Unevaluated[CacheDirectory["amflow"]]]:=Block[{times,dir0,$AMFDirectory,$EndingScheme,time1,masters,rules,time2,sol,sysids,zeroints,timef},
 Print["BlackBoxAMFlow: please note that the option value of \"EndingScheme\" will not affect this function at all."];
 Print["BlackBoxAMFlow: started."];
 times = AbsoluteTime[];
 dir0 = Evaluate[dir];
-$AMFDirectory = FileNameJoin[{dir0, "AMFSystems"}];
-$reddir = FileNameJoin[{dir0, "Reduction"}];
+$AMFDirectory = dir0;
 $EndingScheme = "EndingScheme"/.Options[SetAMFOptions];
 
 Print["BlackBoxAMFlow: reducing target integrals."];
 time1 = AbsoluteTime[];
-{masters, rules} = BlackBoxReduce[jints, {}, $reddir];
+{masters, rules} = BlackBoxReduce[jints, {}, FileNameJoin[{dir0, "0"}]];
 time2 = AbsoluteTime[];
 Print[StringTemplate["BlackBoxAMFlow: target integrals reduced in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
 
