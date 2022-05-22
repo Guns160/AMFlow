@@ -383,20 +383,12 @@ invT = Together[invT0 . invT];
 ];
 
 
-NormalizeDiagonal[mat_]:=Block[{blocks,T,invT,B,eigens,NormalEigen,normal,u,jor,invu,rows,cols},
+NormalizeDiagonal[mat_]:=Block[{blocks,T,invT,B,normal,u,jor,invu,rows,cols},
 blocks = AnalyzeBlock[mat];
 T = invT = B = ConstantArray[0,Dimensions@mat];
 
-eigens = DeleteDuplicates@Flatten@Table[
-{T[[ints,ints]],invT[[ints,ints]],B[[ints,ints]]} = ToFuchsian[mat[[ints,ints]]];
-Eigenvalues[Together[B[[ints,ints]]*eta]/.eta -> 0], {ints, blocks}];
-eigens = Gather[eigens, IntegerQ[#1-#2]&];
-
-(*added 8/May/2022 by Xiao Liu*)
-(*comment: we only need to remove the resonance*)
-Table[NormalEigen[eigens[[i,j]]] = {eigens[[i,1]], eigens[[i,j]]-eigens[[i,1]]}, {i, Length[eigens]}, {j, Length[eigens[[i]]]}];
-
 Table[
+{T[[ints,ints]], invT[[ints,ints]], B[[ints,ints]]} = ToFuchsian[mat[[ints,ints]]];
 normal = NormalizeEigen[B[[ints,ints]]];
 T[[ints,ints]] = Together[T[[ints,ints]] . normal[[1]]];
 invT[[ints,ints]] = Together[normal[[2]] . invT[[ints,ints]]];
