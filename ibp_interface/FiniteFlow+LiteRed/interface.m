@@ -16,7 +16,7 @@ $LiteRedPath::usage = "path to LiteRed.m.";
 Begin["`Private`"];
 
 
-$WolframPath = FileNameJoin[{$InstallationDirectory, "Executables", "wolfram"}];
+$WolframPath = First[$CommandLine];
 $Current = DirectoryName[$InputFileName];
 $CTX = $Context;
 

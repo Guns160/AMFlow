@@ -163,8 +163,7 @@ et = Symbol["Global`eta"];
 $CTX = $Context;
 $Current = DirectoryName[$InputFileName];
 $DESolverPath = FileNameJoin[{$Current, "diffeq_solver", "DESolver.m"}];
-$WolframPath = Which[$OperatingSystem==="Windows", FileNameJoin[{$InstallationDirectory, "wolfram.exe"}],
-True, FileNameJoin[{$InstallationDirectory, "Executables", "wolfram"}]];
+$WolframPath = First[$CommandLine];
 $AMFlowInfoKeyWords = {"Family", "Loop", "Leg", "Conservation", "Replacement", "Propagator", "Numeric", "NThread", "Prescription", "Cut"};
 $MaxExtraPrecision = Infinity;
 
