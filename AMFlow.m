@@ -163,7 +163,8 @@ et = Symbol["Global`eta"];
 $CTX = $Context;
 $Current = DirectoryName[$InputFileName];
 $DESolverPath = FileNameJoin[{$Current, "diffeq_solver", "DESolver.m"}];
-$WolframPath = FileNameJoin[{$InstallationDirectory, "Executables", "wolfram"}];
+$WolframPath = Which[$OperatingSystem==="Windows", FileNameJoin[{$InstallationDirectory, "wolfram.exe"}],
+True, FileNameJoin[{$InstallationDirectory, "Executables", "wolfram"}]];
 $AMFlowInfoKeyWords = {"Family", "Loop", "Leg", "Conservation", "Replacement", "Propagator", "Numeric", "NThread", "Prescription", "Cut"};
 $MaxExtraPrecision = Infinity;
 
@@ -1165,7 +1166,7 @@ $EndingScheme = "EndingScheme"/.Options[SetAMFOptions];
 
 Print["BlackBoxAMFlow: reducing target integrals."];
 time1 = AbsoluteTime[];
-{masters, rules} = BlackBoxReduce[jints, {}, FileNameJoin[{dir0, "0"}]];
+{masters, rules} = BlackBoxReduce[jints, {}, AMFSystemDirectory[0]];
 time2 = AbsoluteTime[];
 Print[StringTemplate["BlackBoxAMFlow: target integrals reduced in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
 
@@ -1190,7 +1191,7 @@ sol = Thread[Keys[rules] -> sol]];
 
 zeroints = Complement[jints, Keys[rules]];
 sol = Join[sol, Thread[zeroints -> ConstantArray[0, {Length[zeroints], Length[epslist]}]]];
-If[$DeleteBlackBoxDirectory===True, DeleteDir[dir0]];
+If[$DeleteBlackBoxDirectory===True, DeleteDir[$AMFDirectory]];
 timef = AbsoluteTime[];
 Print[StringTemplate["BlackBoxAMFlow: finished in `1`s."][ToStringInput[Ceiling[timef-times]]]];
 
