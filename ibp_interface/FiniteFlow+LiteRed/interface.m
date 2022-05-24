@@ -128,11 +128,11 @@ IBPParameter:=Select[Prepend[MassScale, Symbol["eps"]], !MemberQ[Keys[IBPRule],#
 
 IBPTemplate[preferred_, dir_]:=Module[{template,exints,rule},
 template = StringToTemplate[{
-"AppendTo[$Path,\"`litered`\"];
-AppendTo[$Path,\"`liteibp`\"];
-AppendTo[$Path,\"`ff`\"];
-AppendTo[$Path,\"`sup`\"];
-AppendTo[$LibraryPath,\"`fflib`\"];
+"AppendTo[$Path, `litered`];
+AppendTo[$Path, `liteibp`];
+AppendTo[$Path, `ff`];
+AppendTo[$Path, `sup`];
+AppendTo[$LibraryPath, `fflib`];
 If[$FrontEnd===Null,$InputFileName,NotebookFileName[]]//DirectoryName//SetDirectory;
 <<LiteIBP.m;
 <<sup.m;
@@ -162,11 +162,11 @@ Export[\"ibps/ints_`fam`_exints.mx\",LIBPIntegralsIn[exints],\"MX\"];",
 exints = Table[Symbol["ex"][i] -> preferred[[i]],{i,Length@preferred}];
 
 rule = <|
-"litered" -> $LiteRedPath,
-"liteibp" -> $LiteIBPPath,
-"ff" -> $FFPath,
-"fflib" -> $FFLibraryPath,
-"sup" -> $Current,
+"litered" -> ToStringInput[$LiteRedPath],
+"liteibp" -> ToStringInput[$LiteIBPPath],
+"ff" -> ToStringInput[$FFPath],
+"fflib" -> ToStringInput[$FFLibraryPath],
+"sup" -> ToStringInput[$Current],
 "ibprank" -> ToStringInput[IBPRank],
 "ibpdot" -> ToStringInput[IBPDot],
 "fam" -> ToStringInput[Family],
@@ -185,11 +185,11 @@ FileTemplateApply[template, rule, FileNameJoin[{dir, "ibp.wl"}]];
 
 
 BasicCode[]:={
-"AppendTo[$Path,\"`litered`\"];
-AppendTo[$Path,\"`liteibp`\"];
-AppendTo[$Path,\"`ff`\"];
-AppendTo[$Path,\"`sup`\"];
-AppendTo[$LibraryPath,\"`fflib`\"];
+"AppendTo[$Path, `litered`];
+AppendTo[$Path, `liteibp`];
+AppendTo[$Path, `ff`];
+AppendTo[$Path, `sup`];
+AppendTo[$LibraryPath, `fflib`];
 If[$FrontEnd===Null,$InputFileName,NotebookFileName[]]//DirectoryName//SetDirectory;
 If[FileExistsQ[\"trivial\"], Put[{{}, {}}, \"results/table\"]; Abort[]];
 If[!DirectoryQ[\"ibps\"], Abort[]];
@@ -246,11 +246,11 @@ Put[{mastersexpr, rule}, \"results/table\"];"
 };
 template = StringToTemplate[Join[BasicCode[], extra, QuitCode[]]];
 rule = <|
-"litered" -> $LiteRedPath,
-"liteibp" -> $LiteIBPPath,
-"ff" -> $FFPath,
-"fflib" -> $FFLibraryPath,
-"sup" -> $Current,
+"litered" -> ToStringInput[$LiteRedPath],
+"liteibp" -> ToStringInput[$LiteIBPPath],
+"ff" -> ToStringInput[$FFPath],
+"fflib" -> ToStringInput[$FFLibraryPath],
+"sup" -> ToStringInput[$Current],
 "fam" -> ToStringInput[Family],
 "s" -> ToStringInput[IBPRank],
 "d" -> ToStringInput[IBPDot],
@@ -321,11 +321,11 @@ Put[{mastersexpr,invariants,deall},\"results/diffeq\"];"
 };
 template = StringToTemplate[Join[BasicCode[], CheckCode[], extra, QuitCode[]]];
 rule = <|
-"litered" -> $LiteRedPath,
-"liteibp" -> $LiteIBPPath,
-"ff" -> $FFPath,
-"fflib" -> $FFLibraryPath,
-"sup" -> $Current,
+"litered" -> ToStringInput[$LiteRedPath],
+"liteibp" -> ToStringInput[$LiteIBPPath],
+"ff" -> ToStringInput[$FFPath],
+"fflib" -> ToStringInput[$FFLibraryPath],
+"sup" -> ToStringInput[$Current],
 "fam" -> ToStringInput[Family],
 "s" -> ToStringInput[IBPRank],
 "d" -> ToStringInput[IBPDot],
