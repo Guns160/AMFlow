@@ -30,7 +30,7 @@ If one prefers to use FiniteFlow+LiteRed as a reducer, one should first install 
 
 Then reset variables in ibp_interface/FiniteFlow/install.m:
 - $FFPath, as path to [FiniteFlow.m], e.g., "/home/abc/finiteflow-master/mathlink";
-- $FFLibraryPath, as path to [fflowmlink.so], e.g., "/home/abc/finiteflow-master";
+- $FFLibraryPath, as path to [fflowmlink.so] in Linux or [fflowmlink.dylib] in MacOS, e.g., "/home/abc/finiteflow-master";
 - $LiteIBPPath, as path to [LiteIBP.m], e.g., "/home/abc/finiteflow-mathtools-master/packages";
 - $LiteRedPath, as path to [LiteRed.m], e.g., "/home/abc/LiteRed".
 
