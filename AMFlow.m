@@ -1091,8 +1091,8 @@ rule = <|
 name = AMFSystemPathTo[sysid, "Solution"];
 FileTemplateApply[template, rule, name<>".wl"];
 Print[StringTemplate["AMFSystemSolution: all subsystems of system `1` done, solving differential equations."][ToStringInput[sysid]]];
-RunCommand[{$WolframPath, "-noprompt", "-script", name<>".wl"}, "log"->name<>".log"]];
-Print[StringTemplate["AMFSystemSolution: differential equations of system `1` solved."][ToStringInput[sysid]]];
+RunCommand[{$WolframPath, "-noprompt", "-script", name<>".wl"}, "log"->name<>".log"];
+Print[StringTemplate["AMFSystemSolution: differential equations of system `1` solved."][ToStringInput[sysid]]]];
 
 time2 = AbsoluteTime[];
 Print[StringTemplate["AMFSystemSolution: system `1` solved in `2`s."][ToStringInput[sysid], ToStringInput[Ceiling[time2-time1]]]];
@@ -1227,7 +1227,7 @@ epslist = epslist0 + 1/2 * (4-$D0);
 Print[StringTemplate["SolveIntegrals: integrals will be evaluated at `1` different eps values `2`."][ToStringInput[Length[epslist]], ToStringInput[epslist]]];
 Print[StringTemplate["SolveIntegrals: working precision is `1` and truncated order is `2`."][ToStringInput[$WorkingPre], ToStringInput[$XOrder]]];
 
-sol = BlackBoxAMFlow[jints, epslist, CacheDirectory["solveint_amflow"]];
+sol = BlackBoxAMFlow[jints, epslist];
 
 sol = Thread[Keys[sol] -> N[#, goal]]&@Block[{$MinPrecision = $WorkingPre, $MaxPrecision = $WorkingPre, leading, tmp},
 leading = -2*Length[Loop];

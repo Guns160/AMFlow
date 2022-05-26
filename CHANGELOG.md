@@ -23,7 +23,8 @@ New features
 
 Other changes
 -------------
- - Default value of "DeleteBlackBoxDirectory" in SetReductionOptions changed to False.
  - Optimized the organization of temporary files.
  - Optimized the generation of boundary integrals.
+ - Optimized the support for MacOS.
+ - Changed the default value of "DeleteBlackBoxDirectory" in SetReductionOptions to False.
  - Changed the names of many internal functions.

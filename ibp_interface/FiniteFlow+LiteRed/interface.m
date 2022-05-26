@@ -349,7 +349,7 @@ FileTemplateApply[template, rule, FileNameJoin[{dir, "reductionDe.wl"}]];
 CheckDep[]:=Module[{},
 Print["CheckDep: dependencies of current reducer:"];
 Print["FiniteFlow.m" -> FileExistsQ[FileNameJoin[{$FFPath, "FiniteFlow.m"}]]];
-Print["fflowmlink.so" -> FileExistsQ[FileNameJoin[{$FFLibraryPath, "fflowmlink.so"}]]];
+Print["fflowmlink.so or fflowmlink.dylib" -> AnyTrue[FileExistsQ[FileNameJoin[{$FFLibraryPath, #}]]&/@{"fflowmlink.so", "fflowmlink.dylib"}, TrueQ]];
 Print["LiteIBP.m" -> FileExistsQ[FileNameJoin[{$LiteIBPPath, "LiteIBP.m"}]]];
 Print["LiteRed.m" -> FileExistsQ[FileNameJoin[{$LiteRedPath, "LiteRed.m"}]]];
 ];
