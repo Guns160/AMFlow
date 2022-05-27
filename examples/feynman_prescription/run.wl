@@ -27,10 +27,6 @@ AMFlowInfo["Prescription"] = {1, -1, 0};
 AMFlowInfo["Cut"] = {0,0,0,0,0,0,0,0,1,1,0,0};
 
 
-(*"LoopMode" is usually needed in these problems to identify propgators with different prescription*)
-SetAMFOptions["AMFMode" -> "LoopMode"];
-
-
 (*SolveIntegrals: computes given integrals with given precision goal up to given eps order*)
 (*returned is a list of replacement rules like {j1 \[Rule] v1, j2 \[Rule] v2, ...}, where j1, j2, ... are integrals and v1, v2, ... are their results*)
 integrals = {j[loopxloop,0,1,1,1,1,0,1,1,1,1,0,0]};
