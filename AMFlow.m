@@ -66,25 +66,29 @@ FeynmanPara::usage = "FeynmanPara[n] returns {x1, x2, ..., xn}.";
 EvaluateABC::usage = "EvaluateABC[deno] returns ingredients for computation of graph polynomial.";
 EvaluateUF::usage = "EvaluateUF[deno] returns graph polynomial U, F0 and mass term.";
 AnalyzeComponent::usage = "AnalyzeComponent[u, f, massterm] gives basic information of the component.";
-AnalyzeTopology::usage = "AnalyzeTopology[{u, f, massterm}, cutpara] gives the basic information of the topology.";
+AnalyzeTopology::usage = "AnalyzeTopology[{u, f, massterm}, {cutpara, presrule}] gives the basic information of the topology.";
+FactorizeFamily::usage = "FactorizeFamily[deno, intpatts] factorizes the integral family specified by deno.";
+PrescriptionOfLoop::usage = "PrescriptionOfLoop[loop] returns the prescription of loop momentum, will be one of 1, -1, or 0.";
+PrescriptionOf::usage = "PrescriptionOf[prop] returns the prespription of the propagator.";
 AnalyzeTopSector::usage = "AnalyzeTopSector[topposi] gives the basic information of the topsector.";
 Vacuum::usage = "Vacuum[m,n] returns the results of m-loop n-propagator single-mass vacuum integral.";
-FactorizeFamily::usage = "FactorizeFamily[deno, intpatts] factorizes the integral family specified by deno.";
-PrescriptionOf::usage = "PrescriptionOf[loop] returns the prescription of loop momentum, will be one of 1, -1, or 0.";
-PrescriptionOfBranch::usage = "PrescriptionOfBranch[branch] returns the prespription of the branch.";
 
 
 AllPossibleLoop::usage = "AllPossibleLoop[info0] gives all possible loops to insert eta.";
 AllPossibleBranch::usage = "AllPossibleBranch[info0] gives all possible branches to insert eta.";
 AllPossiblePropagator::usage = "AllPossiblePropagator[info0] gives all possible propagators to insert eta.";
 AllPossibleMassivePropagator::usage = "AllPossibleMassivePropagator[info0] gives all possible massive propagators to insert eta.";
+AllPossiblePrescription::usage = "AllPossiblePrescription[info0] gives all possible propagators gathered by prescription to insert eta.";
 AllPossiblePosition::usage = "AllPossiblePosition[info0] gives all possible positions to insert eta.";
 AllMode::usage = "AllMode[allposi] returns a possible choice in all mode.";
 LoopMode::usage = "LoopMode[allposi] returns a possible choice in loop mode.";
 BranchMode::usage = "BranchMode[allposi] returns a possible choice in branch mode.";
 PropagatorMode::usage = "PropagatorMode[allposi] returns a possible choice in propagator mode.";
 MassMode::usage = "MassMode[allposi] returns a possible choice in mass mode.";
-AMFCandidate::usage = "AMFCandidate[info0, modefunc] returns a possible choice to insert eta.";
+PrescriptionMode::usage = "PrescriptionMode[allposi] returns a possible choice in prescription mode.";
+AMFCandidateComponent::usage = "AMFCandidateComponent[info0, modefunc] returns a possible choice to insert eta.";
+AMFCandidate::usage = "AMFCandidate[info, modefunc] returns a possible choice to insert eta.";
+AutomaticMode::usage = "AutomaticMode represents the internal preference of the modes to insert eta.";
 AMFPosition::usage = "AMFPosition[topposi, modefunc] returns a possible choice to insert eta.";
 
 
@@ -104,7 +108,7 @@ BoundaryIntegrals::usage = "BoundaryIntegrals[completede, integrands] generates 
 ReduceBoundary::usage = "ReduceBoundary[integrals,border,region,dir] reduces boundary integrals.";
 
 
-$AMFDirectory::usage = "directory for auxiliary mass flow.";
+$AMFDirectory::usage = "$AMFDirectory represents the working directory for auxiliary mass flow.";
 AMFSystemDirectory::usage = "AMFSystemDirectory[sysid] returns the working directory for system with sysid.";
 AMFSystemNextID::usage = "AMFSystemNextID[] returns id of next system in $AMFDirectory.";
 AMFSystemPathTo::usage = "AMFSystemPathTo[sysid, keyword] returns the file path corresponding to the keyword for the system.";
@@ -226,7 +230,7 @@ Print[MinusString[50]];
 ];
 
 
-Options[SetAMFOptions] = {"AMFMode" -> "MassMode", "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass"}, "D0" -> 4, "WorkingPre" -> 100, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5};
+Options[SetAMFOptions] = {"AMFMode" -> "AutomaticMode", "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass"}, "D0" -> 4, "WorkingPre" -> 100, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5};
 SetAMFOptions[opt___]:=Block[{},
 If[MemberQ[Keys[{opt}], "AMFMode"], $AMFMode = "AMFMode"/.{opt}];
 If[MemberQ[Keys[{opt}], "EndingScheme"], $EndingScheme = "EndingScheme"/.{opt}];
@@ -421,34 +425,20 @@ vacQ = And@@vactest;
 ];
 
 
-AnalyzeTopology[{u_,f_,massterm_},cutpara_]:=Module[{components,info},
+AnalyzeTopology[{u_,f_,massterm_}, {cutpara_, presrule_}]:=Module[{components,info},
 components = If[Head[#]===Times, List@@#, {#}]&@Factor[u];
 info = {#, Sequence@@AnalyzeComponent[#, f, massterm]}&/@components;
 info = Select[info, #[[3]]>0&];
 info = Sort[info, #1[[3]]>=#2[[3]]&];
 info = Append[#, Intersection[cutpara, #[[4]]]]&/@info;
+info = Append[#, #[[4]]/.presrule]&/@info;
 info
 ];
 
 
-AnalyzeTopSector[topposi_]:=Module[{u,f,massterm,cutpara},
-{u, f, massterm} = EvaluateUF[Propagator[[topposi]]];
-cutpara = If[Head[Cut]===List, Pick[FeynmanPara[Length@topposi], Cut[[topposi]], 1], {}];
-AnalyzeTopology[{u, f, massterm}, cutpara]
-];
-
-
-Vacuum[1, 1] := -Gamma[-1 + ep];
-Vacuum[2, 3] := -Gamma[1 - ep]^2*Gamma[ep]*Gamma[-1 + 2*ep]/Gamma[2 - ep];
-Vacuum[3, 4] := Gamma[1 - ep]^3*Gamma[-1 + 2*ep]*Gamma[-2 + 3*ep]/Gamma[2 - ep];
-Vacuum[3, 5] := -Gamma[2 - 3*ep]*Gamma[1 - ep]^4*Gamma[ep]^2*Gamma[-1 + 3*ep]/(Gamma[2 - 2*ep]^2*Gamma[2 - ep]);
-Vacuum[4, 5] := -Gamma[1 - ep]^4*Gamma[-2 + 3*ep]*Gamma[-3 + 4*ep]/Gamma[2 - ep];
-Vacuum[a___] := (Print["Vacuum: undefined single-mass vacuum integral" -> {a}]; Abort[];);
-
-
 FactorizeFamily[denom_, patts_]:=Module[{u,f,massterm,info,index,u0,vacQ,var,mass,mono,tobeloop,mat,x,solved,redef},
 {u, f, massterm} = EvaluateUF[denom];
-info = AnalyzeTopology[{u, f, massterm}, {}];
+info = AnalyzeTopology[{u, f, massterm}, {{}, {}}];
 index = PositionIndex[FeynmanPara[Length[denom]]];
 
 Table[
@@ -466,11 +456,11 @@ redef = Thread[Keys[redef] -> (Values[redef]/.Thread[x/@Range[Length[mat]] -> Ke
 ];
 
 
-PrescriptionOf[loop_]:=If[Head[Prescription]===List, Pick[Prescription, Loop, loop][[1]], 1];
+PrescriptionOfLoop[loop_]:=If[Head[Prescription]===List, Pick[Prescription, Loop, loop][[1]], 1];
 
 
-PrescriptionOfBranch[branch_]:=Module[{pres},
-pres = PrescriptionOf/@Variables[branch];
+PrescriptionOf[prop_]:=Module[{pres},
+pres = PrescriptionOfLoop/@Intersection[Variables[prop], Loop];
 If[AllTrue[pres, #===0&], Return[0]];
 pres = Select[pres, #=!=0&];
 If[AllTrue[pres, #===1&], Return[1]];
@@ -479,14 +469,32 @@ $Failed
 ];
 
 
+AnalyzeTopSector[topposi_]:=Module[{u,f,massterm,cutpara,pres,presrule},
+{u, f, massterm} = EvaluateUF[Propagator[[topposi]]];
+cutpara = If[Head[Cut]===List, Pick[FeynmanPara[Length@topposi], Cut[[topposi]], 1], {}];
+pres = PrescriptionOf/@Propagator[[topposi]];
+If[MemberQ[pres, $Failed], Print["AnalyzeTopSector: these propagators have conflict prescriptions" -> Pick[Propagator[[topposi]], pres, $Failed]]; Abort[]];
+presrule = Thread[FeynmanPara[Length@topposi] -> pres];
+AnalyzeTopology[{u, f, massterm}, {cutpara, presrule}]
+];
+
+
+Vacuum[1, 1] := -Gamma[-1 + ep];
+Vacuum[2, 3] := -Gamma[1 - ep]^2*Gamma[ep]*Gamma[-1 + 2*ep]/Gamma[2 - ep];
+Vacuum[3, 4] := Gamma[1 - ep]^3*Gamma[-1 + 2*ep]*Gamma[-2 + 3*ep]/Gamma[2 - ep];
+Vacuum[3, 5] := -Gamma[2 - 3*ep]*Gamma[1 - ep]^4*Gamma[ep]^2*Gamma[-1 + 3*ep]/(Gamma[2 - 2*ep]^2*Gamma[2 - ep]);
+Vacuum[4, 5] := -Gamma[1 - ep]^4*Gamma[-2 + 3*ep]*Gamma[-3 + 4*ep]/Gamma[2 - ep];
+Vacuum[a___] := (Print["Vacuum: undefined single-mass vacuum integral" -> {a}]; Abort[];);
+
+
 (* ::Subsubsection::Closed:: *)
 (*scheme for eta*)
 
 
-AllPossibleLoop[info0_]:=Module[{u,vacQ,loopnum,var,mass,cutvar,findloop,subs,loops},
-{u, vacQ, loopnum, var, mass, cutvar} = info0;
+AllPossibleLoop[info0_]:=Module[{u,vacQ,loopnum,var,mass,cutvar,pres,findloop,subs,loops},
+{u, vacQ, loopnum, var, mass, cutvar, pres} = info0;
 (*x1 x2 + x2 x3 + x3 x1 \[Equal] x1 (x2 + x3) + x2 x3 means x2 and x3 are in the same loop*)
-findloop[sub_]:=Sort[Select[If[Head[u]===Plus, List@@u, {u}]/sub, PolynomialQ]];
+findloop[sub_]:=Sort[Select[If[Head[u]===Plus, List@@u, {u}]*sub^-1, PolynomialQ]];
 subs = Times@@@Subsets[var, {loopnum-1}];
 loops = DeleteDuplicates@Select[findloop/@subs, #=!={}&];
 loops = Select[loops, Intersection[#, cutvar]==={}&];
@@ -494,8 +502,8 @@ Sort[loops, Length@#1<=Length@#2&]
 ];
 
 
-AllPossibleBranch[info0_]:=Module[{u,vacQ,loopnum,var,mass,cutvar,findbranch,branches},
-{u, vacQ, loopnum, var, mass, cutvar} = info0;
+AllPossibleBranch[info0_]:=Module[{u,vacQ,loopnum,var,mass,cutvar,pres,findbranch,branches},
+{u, vacQ, loopnum, var, mass, cutvar, pres} = info0;
 (*two propgators in the same branch cannot appear in a single monomial of u*)
 findbranch[v_]:=Sort[Complement[var, Variables[Coefficient[u, v, 1]]]];
 branches = DeleteDuplicates[findbranch/@var];
@@ -504,16 +512,16 @@ Sort[branches, Length@#1<=Length@#2&]
 ];
 
 
-AllPossiblePropagator[info0_]:=Module[{u,vacQ,loopnum,var,mass,cutvar,branchlength,props},
-{u, vacQ, loopnum, var, mass, cutvar} = info0;
+AllPossiblePropagator[info0_]:=Module[{u,vacQ,loopnum,var,mass,cutvar,pres,branchlength,props},
+{u, vacQ, loopnum, var, mass, cutvar, pres} = info0;
 branchlength[v_]:=Length[Complement[var, Variables[Coefficient[u, v, 1]]]];
 props = Transpose[{Complement[var, cutvar]}];
 Sort[props, branchlength[#1[[1]]]>=branchlength[#2[[1]]]&]
 ];
 
 
-AllPossibleMassivePropagator[info0_]:=Module[{u,vacQ,loopnum,var,mass,cutvar,getmass,props,massiveprops,indepQ},
-{u, vacQ, loopnum, var, mass, cutvar} = info0;
+AllPossibleMassivePropagator[info0_]:=Module[{u,vacQ,loopnum,var,mass,cutvar,pres,getmass,props,massiveprops,indepQ},
+{u, vacQ, loopnum, var, mass, cutvar, pres} = info0;
 Table[getmass[var[[i]]] = mass[[i]], {i, Length@var}];
 props = Flatten@AllPossiblePropagator[info0];
 massiveprops = Select[props, getmass[#]=!=0&];
@@ -523,18 +531,26 @@ Sort[massiveprops, Boole[indepQ[#1]]>=Boole[indepQ[#2]]&]
 ];
 
 
-AllPossiblePosition[info0_]:={AllPossibleLoop[info0], AllPossibleBranch[info0], AllPossiblePropagator[info0], AllPossibleMassivePropagator[info0]};
+AllPossiblePrescription[info0_]:=Module[{u,vacQ,loopnum,var,mass,cutvar,pres,props},
+{u, vacQ, loopnum, var, mass, cutvar, pres} = info0;
+props = Pick[var, pres, -1];
+Transpose[{Complement[props, cutvar]}]
+];
 
 
-AllMode[{loops_,branches_,props_,massiveprops_}]:=If[props=!={}, Join@@props, Nothing[]];
-LoopMode[{loops_,branches_,props_,massiveprops_}]:=If[loops=!={}, loops[[1]], Nothing[]];
-BranchMode[{loops_,branches_,props_,massiveprops_}]:=If[branches=!={}, branches[[1]], Nothing[]];
-PropagatorMode[{loops_,branches_,props_,massiveprops_}]:=If[props=!={}, props[[1]], Nothing[]];
-MassMode[{loops_,branches_,props_,massiveprops_}]:=If[massiveprops=!={}, massiveprops[[1]], Nothing[]];
+AllPossiblePosition[info0_]:={AllPossibleLoop[info0], AllPossibleBranch[info0], AllPossiblePropagator[info0], AllPossibleMassivePropagator[info0], AllPossiblePrescription[info0]};
 
 
-AMFCandidate[info0_, modefunc_]:=Module[{u,vacQ,loopnum,var,mass,cutvar,posi},
-{u, vacQ, loopnum, var, mass, cutvar} = info0;
+AllMode[{loops_,branches_,props_,massiveprops_,presprops_}]:=If[props=!={}, Join@@props, Nothing[]];
+LoopMode[{loops_,branches_,props_,massiveprops_,presprops_}]:=If[loops=!={}, loops[[1]], Nothing[]];
+BranchMode[{loops_,branches_,props_,massiveprops_,presprops_}]:=If[branches=!={}, branches[[1]], Nothing[]];
+PropagatorMode[{loops_,branches_,props_,massiveprops_,presprops_}]:=If[props=!={}, props[[1]], Nothing[]];
+MassMode[{loops_,branches_,props_,massiveprops_,presprops_}]:=If[massiveprops=!={}, massiveprops[[1]], Nothing[]];
+PrescriptionMode[{loops_,branches_,props_,massiveprops_,presprops_}]:=If[presprops=!={}, Join@@presprops, Nothing[]];
+
+
+AMFCandidateComponent[info0_, modefunc_]:=Module[{u,vacQ,loopnum,var,mass,cutvar,pres,posi},
+{u, vacQ, loopnum, var, mass, cutvar, pres} = info0;
 posi = AllPossiblePosition[info0];
 Which[!(cutvar==={} && vacQ===True), modefunc[posi],
 !(Count[mass, 1]===1 && Count[mass, 0]===Length@mass-1), BranchMode[posi],
@@ -542,13 +558,25 @@ True, Nothing[]]
 ];
 
 
-AMFPosition[topposi_, modefunc_]:=Module[{etac,info,candidates},
+AMFCandidate[info_, modefunc_]:=Module[{candidates},
+candidates = AMFCandidateComponent[#, modefunc]&/@info;
+If[modefunc===PrescriptionMode || candidates==={}, candidates = Join@@candidates, candidates = candidates[[1]]];
+candidates
+];
+AMFCandidate[info_, AutomaticMode]:=Module[{candidates},
+candidates = AMFCandidate[info, #]&/@{PrescriptionMode, MassMode, PropagatorMode};
+candidates = Select[candidates, #=!={}&];
+If[candidates==={}, {}, candidates[[1]]]
+];
+
+
+AMFPosition[topposi_, modefunc_]:=Module[{etac,pres,info,candidates,etaposi},
 etac = ConstantArray[0, Length[Propagator]];
 If[topposi==={}, Return[etac]];
 info = AnalyzeTopSector[topposi];
-candidates = AMFCandidate[#, modefunc]&/@info;
-If[candidates==={}, candidates = AMFCandidate[#, PropagatorMode]&/@info];
-If[candidates=!={}, etac[[topposi]] = etac[[topposi]] - Coefficient[Total[candidates[[1]]], FeynmanPara[Length@topposi]]];
+candidates = AMFCandidate[info, modefunc];
+If[candidates==={} && modefunc=!=AutomaticMode, candidates = AMFCandidate[info, AutomaticMode]];
+etac[[topposi]] = etac[[topposi]] - Coefficient[Total[candidates], FeynmanPara[Length@topposi]];
 etac
 ];
 
@@ -563,11 +591,9 @@ BranchToLoop[candidate_]:=If[Det@#===0, $Failed, Thread[Loop->Inverse[#] . Loop]
 BranchScale[branch_, scale_]:=Table[If[And@@(FreeQ[branch[[i]], #]&/@Pick[Loop, scale, 1]), 0, 1], {i, Length@branch}];
 
 
-FindAllRegion[topposi_]:=Module[{branch0,branch,pres,cutbranch,cutposi,trans,patt,regions},
+FindAllRegion[topposi_]:=Module[{branch0,branch,cutbranch,cutposi,trans,patt,regions,pres},
 branch0 = ToSquareAll[Propagator][[1]]/.Thread[IndepLeg -> 0];
 branch = DeleteDuplicates[branch0[[topposi]]];
-pres = PrescriptionOfBranch/@branch;
-If[MemberQ[pres, $Failed], Print["FindAllRegion: these branches have conflict prescriptions" -> Pick[branch, pres, $Failed]]; Abort[]];
 cutbranch = If[Head[Cut]===List, Pick[branch0, Cut, 1], {}];
 cutposi = Flatten@Table[Position[Expand[branch-cutbranch[[i]]], 0], {i, Length@cutbranch}];
 trans = Select[BranchToLoop/@Tuples[branch, Length@Loop], #=!=$Failed&];
@@ -575,7 +601,8 @@ patt = Tuples[{0, 1}, Length@Loop];
 regions = Join@@Table[{trans[[i]], patt[[j]], BranchScale[branch/.trans[[i]], patt[[j]]]}, {i, Length@trans}, {j, Length@patt}];
 regions = Select[regions, AllTrue[#[[-1, cutposi]], #===0&]&];
 regions = GatherBy[regions, Last][[All, All, ;;2]];
-regions = Select[#, PrescriptionOfBranch/@Expand[branch/.#[[1]]]===pres&]&/@regions;
+pres = PrescriptionOf/@branch;
+regions = Select[#, PrescriptionOf/@Expand[branch/.#[[1]]]===pres&]&/@regions;
 If[AnyTrue[regions, #==={}&], Print["FindAllRegion: some regions are prohibited by prescriptions."]; Abort[]];
 regions[[All,1]]
 ];
@@ -864,13 +891,11 @@ Print[StringTemplate["AMFSystemBoundaryCondition: boundary integrals for system 
 ];
 
 
-AMFSystemDirection[sysid_]:=Module[{thisid,prop,branch,pres,direction},
+AMFSystemDirection[sysid_]:=Module[{thisid,prop,pres,direction},
 SaveGlobalVariables[thisid];
 DefineGlobalVariables[AMFSystemRead[sysid, "Config"]];
 prop = Select[Propagator, !FreeQ[#, et]&];
-branch = ToSquareAll[prop][[1]]/.Thread[IndepLeg -> 0];
-branch = Total[Variables[branch]];
-pres = PrescriptionOfBranch[branch];
+pres = PrescriptionOf[Total[Variables[prop]]];
 If[pres===$Failed, Print["AMFSystemDirection: cannot define a self-consistent direction for continuation."]; Abort[]];
 direction = If[pres===-1, "Im", "NegIm"];
 AMFSystemWrite[sysid, "Direction", direction];
@@ -981,7 +1006,7 @@ sysid+i-1, {i, Length[faminfo]}]
 
 
 AMFSystemsSetup[preferred_]:=Module[{sysids,thisid,boundary,subsystem},
-If[!MemberQ[{"MassMode", "PropagatorMode", "BranchMode", "LoopMode", "AllMode"}, $AMFMode], 
+If[!MemberQ[{"AutomaticMode", "PrescriptionMode", "MassMode", "PropagatorMode", "BranchMode", "LoopMode", "AllMode"}, $AMFMode], 
 Print["AMFSystemsSetup: undefined AMFMode, use default mode instead."];
 $AMFMode = "AMFMode"/.Options[SetAMFOptions]];
 If[preferred==={}, Print["AMFSystemsSetup: no preferred masters input."]; Abort[]];
@@ -1049,6 +1074,7 @@ direction = Get[`direction`];
 epslist = Get[`epslist`];
 boundaryMI = Get[`boundarymi`];
 {regions, powers, pattern} = Get[`bpattern`];",
+"pattern = Select[pattern, AnyTrue[Flatten[#[[1]]-boundary[[All,1]]], IntegerQ]&];",
 "sol[n_]:=Module[{epsrule, evaluate, tobcs, bmi, de, bc},
 SetDefaultOptions[];
 SetGlobalOptions[\"WorkingPre\" -> `wkpre`, \"ChopPre\" -> `cppre`];
