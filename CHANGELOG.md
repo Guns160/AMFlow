@@ -26,5 +26,6 @@ Other changes
  - Optimized the organization of temporary files.
  - Optimized the generation of boundary integrals.
  - Optimized the support for MacOS.
+ - Added new option values "AutomaticMode" and "PrescriptionMode" for "AMFMode" in SetAMFOptions and changed the default value to "AutomaticMode".
  - Changed the default value of "DeleteBlackBoxDirectory" in SetReductionOptions to False.
  - Changed the names of many internal functions.
