@@ -1,6 +1,6 @@
 SetAMFOptions
 	
-	"AMFMode": the mode for introducing eta when performing auxiliary mass flow, can be "MassMode", "PropagatorMode", "BranchMode", "LoopMode" or "AllMode", "MassMode" by default
+	"AMFMode": the mode for introducing eta when performing auxiliary mass flow, can be "AutomaticMode", "PrescriptionMode", "MassMode", "PropagatorMode", "BranchMode", "LoopMode" or "AllMode", "AutomaticMode" by default
 	
 	"EndingScheme": can be used to specify ending schemes, {"Tradition", "Cutkosky", "SingleMass"} by default
 
