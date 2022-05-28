@@ -30,16 +30,16 @@ preferred = {};
 precision = 50;
 epsorder = 5;
 {epslist, xorder, wkpre} = GenerateNumericalConfig[precision, epsorder];
-SetAMFOptions["XOrder" -> xorder, "WorkingPre" -> wkpre]
+SetAMFOptions["XOrder" -> xorder, "WorkingPre" -> wkpre];
 
 
 (*SetAMFOptions["EndingScheme" \[Rule] {keyword1, keyword2,...}], default (built-in) keywords: {"Tradition", "Cutkosky", "SingleMass"}*)
 (*each keyword corresponds to an ending scheme, which will define a type of ending boundary integrals*)
 (*"Tradition": the ending boundary integrals are either single-mass vacuum integrals or pure phase-space volumes*)
-(*"Cutkosky": pure phase-space volumes will be transformed to loop integrals using Cutkosky rules*)
-(*"SingleMass": single-mass vacuum integrals will be transformed to p-integrals*)
+(*"Cutkosky": pure phase-space volumes will be transformed to loop integrals and evaluated using Cutkosky rules*)
+(*"SingleMass": single-mass vacuum integrals will be transformed to p-integrals and evaluated*)
 (*so by default, we won't need to input any boundary integrals. The ending systems are trivial (0-loop).*)
-(*here we try the traditional scheme which will end up with single-mass vacuum integrals*)
+(*here we first try the traditional scheme which will end up with single-mass vacuum integrals*)
 SetAMFOptions["EndingScheme" -> {"Tradition"}];
 
 
@@ -52,12 +52,11 @@ sysids = AMFSystemsSetup[masters]
 
 
 (*check the tree structure of systems*)
-headsystem = 1;
-amftree = AMFSystemsTree[headsystem]
+amftree = Join@@(AMFSystemsTree/@sysids)
 
 
 (*check the ending systems*)
-ending = AMFSystemsEnding[headsystem]
+ending = Join@@(AMFSystemsEnding/@sysids)
 
 
 (*read from files the information of desired boundary integrals for system 3*)
@@ -98,13 +97,13 @@ SetAMFOptions["EndingScheme" -> {"usr"}];
 
 (*AMFSystemEndingQ[masters, keyword] judges whether the system should be an ending system. True means an ending and False means not an ending.*)
 (*AMFSystemEndingQ[masters, {keyword1, keyword2,...}] judges the system by the list of schemes specified by the keywords in sequence and returns False if any one of the scheme yields False*)
-(*built-in keywords: "Tradition", "Cutkosky", "SingleMass", "Trivial"*)
+(*built-in keywords: "Tradition", "Cutkosky", "SingleMass"*)
 (*if the number of propagators is 2, then end, else use the default ending schemes to judge*)
 AMFSystemEndingQ[masters_, "usr"]:=If[Length[GetTopPosition[masters]]===2, True, AMFSystemEndingQ[masters, {"Tradition", "Cutkosky", "SingleMass"}]];
 
 
 (*AMFSystemSetupMaster[sysid, masters, keyword] sets up system with the ending scheme specified by keyword, should only work when AMFSystemEndingQ[masters, keyword] yields False*)
-(*built-in keywords: "Tradition", "Cutkosky", "SingleMass", "Trivial"*)
+(*built-in keywords: "Tradition", "Cutkosky", "SingleMass"*)
 (*because we aim to introduce an additional ending, so no further coding is needed, we just use the default schemes*)
 AMFSystemSetupMaster[sysid_, masters_, "usr"]:=AMFSystemSetupMaster[sysid, masters, {"Tradition", "Cutkosky", "SingleMass"}];
 
@@ -118,12 +117,11 @@ sysids = AMFSystemsSetup[masters]
 
 
 (*check the tree structure of systems*)
-headsystem = 1;
-amftree = AMFSystemsTree[headsystem]
+amftree = Join@@(AMFSystemsTree/@sysids)
 
 
 (*check the ending systems*)
-ending = AMFSystemsEnding[headsystem]
+ending = Join@@(AMFSystemsEnding/@sysids)
 
 
 (*read from files the information of desired boundary integrals for system 2*)

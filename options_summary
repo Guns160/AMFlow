@@ -1,8 +1,8 @@
 SetAMFOptions
 	
-	"AMFMode": the mode for introducing eta when performing auxiliary mass flow, can be "AutomaticMode", "PrescriptionMode", "MassMode", "PropagatorMode", "BranchMode", "LoopMode" or "AllMode", "AutomaticMode" by default
+	"AMFMode": the mode for inserting eta when performing auxiliary mass flow, can be a list of built-in or user-defined keywords (built-in keywords: "Prescription", "Mass", "Propagator", "Branch", "Loop" and "All"), {"Prescription", "Mass", "Propagator"} by default
 	
-	"EndingScheme": can be used to specify ending schemes, {"Tradition", "Cutkosky", "SingleMass"} by default
+	"EndingScheme": the scheme to define ending systems, can be a list of built-in or user-defined keywords (built-in keywords: "Tradition", "Cutkosky" and "SingleMass"), {"Tradition", "Cutkosky" and "SingleMass"} by default
 
 	"D0": can be any rational number D0, after setting this, 'SolveIntegrals' will compute at D = D0-2eps, 4 by default
 
@@ -22,9 +22,9 @@ SetReductionOptions
 	
 	"IBPReducer": the reducer used for reduction jobs, can be "FiniteFlow+LiteRed" or "Kira", "FiniteFlow+LiteRed" by default
 
-	"BlackBoxRank": maximal rank for seeding integrals when constructing IBP systems, 3 by default
+	"BlackBoxRank": rank for seeding integrals when constructing IBP systems, 3 by default
 
-	"BlackBoxDot": maximal number of dots for seeding integrals when constructing IBP systems, 0 by default
+	"BlackBoxDot": number of dots for seeding integrals when constructing IBP systems, 0 by default
 
 	"ComplexMode": whether we allow the reducer to deal with complex numbers or not, True by default 
 
@@ -40,7 +40,7 @@ SetReducerOptions ("FiniteFlow+LiteRed" used)
 
 	"MaxDegree": maximal degree of polynomials that can be reconstructed, 1000 by default
 
-	"EMSymmetry": symmetries of external momenta when preparing the topology, False by default
+	"EMSymmetry": a parameter indicating whether symmetries of external momenta will be exploited when preparing the topology, False by default
 
 SetReducerOptions ("Kira" used)
 

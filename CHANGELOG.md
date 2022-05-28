@@ -14,6 +14,7 @@ New features
 ------------
  - Users no longer need to define AMFlowInfo["Cut"] when dealing with loop integrals.
  - Users can now define Feynman prescriptions for each loop when dealing with phase-space integrations by AMFlowInfo["Prescription"] = {1, -1, ...}, see examples/feynman_prescription/run.wl for more details.
+ - Users can now define their own preference to insert eta by SetAMFOptions["AMFMode" -> {"keyword1", "keyword2", ...}], see examples/user_defined_amfmode/run.wl for more details.
  - Users can now define their own preference for ending systems and input their own boundary integrals for them by SetAMFOptions["EndingScheme" -> {"keyword1", "keyword2", ...}], see examples/user_defined_ending/run.wl for more details.
  - Users can now compute epsilon-expansion of integrals with any D = D0-2eps using 'SolveIntegrals' by setting SetAMFOptions["D0" -> D0], see examples/spacetime_dimension/run.wl for more details.
  - Users can now compute integrals at complex kinematic points, see examples/complex_kinematics/run.wl for more details.
@@ -26,6 +27,6 @@ Other changes
  - Optimized the organization of temporary files.
  - Optimized the generation of boundary integrals.
  - Optimized the support for MacOS.
- - Added new option values "AutomaticMode" and "PrescriptionMode" for "AMFMode" in SetAMFOptions and changed the default value to "AutomaticMode".
+ - Changed the default value of "AMFMode" in SetAMFOptions to {"Prescription", "Mass", "Propagator"}.
  - Changed the default value of "DeleteBlackBoxDirectory" in SetReductionOptions to False.
  - Changed the names of many internal functions.
