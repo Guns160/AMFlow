@@ -19,31 +19,40 @@ As a by product, this tool also provides a solver [diffeq_solver/DESolver.m] for
 Dependencies
 ============
 
-In general, this tool depends on external programs to do integration-by-parts reductions. Currently only interfaces to FiniteFlow+LiteRed and Kira are provided. But interface to any other program can be added freely by users according to their own requirements. (If one just wants to use the differential equations solver in this tool, then no external package is needed.)
+In general, this tool depends on external programs to do integration-by-parts reductions. Currently only interfaces to FiniteFlow+LiteRed, Kira and Fire+LiteRed are provided. But interface to any other program can be added freely by users according to their own requirements. (If one just wants to use the differential equations solver in this tool, then no external package is needed.)
 
 #### FiniteFlow+LiteRed
 
-If one prefers to use FiniteFlow+LiteRed as a reducer, one should first install the following packages:
-- FiniteFlow (https://github.com/peraro/finiteflow/);
-- LiteIBP.m (https://github.com/peraro/finiteflow-mathtools/);
-- LiteRed v1.83 or later (https://www.inp.nsk.su/~lee/programs/LiteRed/).
+If FiniteFlow+LiteRed is preferred, the user should first install:
+ - FiniteFlow (https://github.com/peraro/finiteflow/);
+ - LiteIBP.m (https://github.com/peraro/finiteflow-mathtools/);
+ - LiteRed v1.83 or later (https://www.inp.nsk.su/~lee/programs/LiteRed/).
 
-Then reset variables in ibp_interface/FiniteFlow/install.m:
-- $FFPath, as path to [FiniteFlow.m], e.g., "/home/abc/finiteflow-master/mathlink";
-- $FFLibraryPath, as path to [fflowmlink.so] in Linux or [fflowmlink.dylib] in MacOS, e.g., "/home/abc/finiteflow-master";
-- $LiteIBPPath, as path to [LiteIBP.m], e.g., "/home/abc/finiteflow-mathtools-master/packages";
-- $LiteRedPath, as path to [LiteRed.m], e.g., "/home/abc/LiteRed".
+Then reset variables listed in ibp_interface/FiniteFlow/install.m:
+ - $FFPath, as path to [FiniteFlow.m], e.g., "/home/abc/finiteflow-master/mathlink";
+ - $FFLibraryPath, as path to [fflowmlink.so] in Linux or [fflowmlink.dylib] in MacOS, e.g., "/home/abc/finiteflow-master";
+ - $LiteIBPPath, as path to [LiteIBP.m], e.g., "/home/abc/finiteflow-mathtools-master/packages";
+ - $LiteRedPath, as path to [LiteRed.m], e.g., "/home/abc/LiteRed".
 
 #### Kira
 
-If one prefers to use Kira as a reducer, one should first install:
-- Kira v2.2 or later (https://kira.hepforge.org/);
-- Fermat (http://home.bway.net/lewis/).
+If Kira is preferred, the user should first install:
+ - Kira v2.2 or later (https://kira.hepforge.org/);
+ - Fermat (http://home.bway.net/lewis/).
 
-Then reset variables in ibp_interface/Kira/install.m:
-- $KiraExecutable, as path to Kira executable, e.g., "/home/abc/kira-2.2";
-- $FermatExecutable, as path to Fermat executable, e.g., "/home/abc/ferl6/fer64".
+Then reset variables listed in ibp_interface/Kira/install.m:
+ - $KiraExecutable, as path to Kira executable, e.g., "/home/abc/kira-2.2";
+ - $FermatExecutable, as path to Fermat executable, e.g., "/home/abc/ferl6/fer64".
 
+#### Fire+LiteRed
+
+If Fire+LiteRed is preferred, the user should first install:
+ - Fire, version 6 or later (https://bitbucket.org/feynmanIntegrals/fire/).
+Note that LiteRed (https://www.inp.nsk.su/~lee/programs/LiteRed/) is automatically provided in the Fire distribution, so the user don't need to install LiteRed again.
+
+Then reset variables listed in ibp_interface/Fire+LiteRed/install.m:
+ - $FireInstallationDirectory, as the installation directory of Fire, e.g., "/home/abc/fire/FIRE6";
+ - $FireVersion, as the version of Fire, which should be an integer, e.g., 6.
 
 Usage
 =====

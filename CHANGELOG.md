@@ -1,9 +1,4 @@
-v1.0
-====
- - Released.
-
-
-Changes since v1.0
+Changes since V1.0
 ==================
 
 Bug fixes
@@ -12,12 +7,13 @@ Bug fixes
 
 New features
 ------------
+ - Users can now use Fire+LiteRed as the integration-by-parts reducer, by SetReductionOptions["IBPReducer" -> "Fire+LiteRed"], after a proper installation. See README.md for more details.
  - Users no longer need to define AMFlowInfo["Cut"] when dealing with loop integrals.
- - Users can now define Feynman prescriptions for each loop when dealing with phase-space integrations by AMFlowInfo["Prescription"] = {1, -1, ...}, see examples/feynman_prescription/run.wl for more details.
- - Users can now define their own preference to insert eta by SetAMFOptions["AMFMode" -> {"keyword1", "keyword2", ...}], see examples/user_defined_amfmode/run.wl for more details.
- - Users can now define their own preference for ending systems and input their own boundary integrals for them by SetAMFOptions["EndingScheme" -> {"keyword1", "keyword2", ...}], see examples/user_defined_ending/run.wl for more details.
- - Users can now compute epsilon-expansion of integrals with any D = D0-2eps using 'SolveIntegrals' by setting SetAMFOptions["D0" -> D0], see examples/spacetime_dimension/run.wl for more details.
- - Users can now compute integrals at complex kinematic points, see examples/complex_kinematics/run.wl for more details.
+ - Users can now define Feynman prescriptions for each loop when dealing with phase-space integrations by AMFlowInfo["Prescription"] = {1, -1, ...}. See examples/feynman_prescription/run.wl for more details.
+ - Users can now define their own preference to insert eta by SetAMFOptions["AMFMode" -> {"keyword1", "keyword2", ...}]. See examples/user_defined_amfmode/run.wl for more details.
+ - Users can now define their own preference for ending systems and input their own boundary integrals for them by SetAMFOptions["EndingScheme" -> {"keyword1", "keyword2", ...}]. See examples/user_defined_ending/run.wl for more details.
+ - Users can now compute epsilon-expansion of integrals with any D = D0-2eps using 'SolveIntegrals' by setting SetAMFOptions["D0" -> D0]. See examples/spacetime_dimension/run.wl for more details.
+ - Users can now compute integrals at complex kinematic points. See examples/complex_kinematics/run.wl for more details.
  - Users can now determine whether to turn on or turn off the function of finding symmetries among external momenta when using "FiniteFlow+LiteRed" by SetReducerOptions["EMSymmetry" -> True] or SetReducerOptions["EMSymmetry" -> False]. By default, this function is turned off.
  - The function 'SolveIntegrals' can now output vanishing target integrals.
  - The function 'BlackBoxAMFlow' can now compute any target integrals, while the old version can only deal with master integrals.
@@ -30,3 +26,8 @@ Other changes
  - Changed the default value of "AMFMode" in SetAMFOptions to {"Prescription", "Mass", "Propagator"}.
  - Changed the default value of "DeleteBlackBoxDirectory" in SetReductionOptions to False.
  - Changed the names of many internal functions.
+
+
+V1.0
+====
+ - Released.

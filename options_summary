@@ -20,7 +20,7 @@ SetAMFOptions
 
 SetReductionOptions
 	
-	"IBPReducer": the reducer used for reduction jobs, can be "FiniteFlow+LiteRed" or "Kira", "FiniteFlow+LiteRed" by default
+	"IBPReducer": the reducer used for reduction jobs, can be "FiniteFlow+LiteRed", "Kira" or "Fire+LiteRed", "FiniteFlow+LiteRed" by default
 
 	"BlackBoxRank": rank for seeding integrals when constructing IBP systems, 3 by default
 
@@ -47,3 +47,7 @@ SetReducerOptions ("Kira" used)
 	"IntegralOrder": internal integral order to use in kira, can be 0,1,...8, 5 by default
 
 	"ReductionMode": reduction method to use, can be "Kira", "FireFly", "Mixed" or "NoFactorScan", "Kira" by default
+
+SetReducerOptions ("Fire+LiteRed" used)
+
+	"EMSymmetry": a parameter indicating whether symmetries of external momenta will be exploited when preparing the topology, False by default
