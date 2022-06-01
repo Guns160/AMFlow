@@ -47,7 +47,7 @@ Then reset variables listed in ibp_interface/Kira/install.m:
 #### Fire+LiteRed
 
 If Fire+LiteRed is preferred, the user should first install:
- - Fire, version 6 or later (https://bitbucket.org/feynmanIntegrals/fire/). Note that LiteRed (https://www.inp.nsk.su/~lee/programs/LiteRed/) is automatically provided in the Fire distribution, so the user don't need to install LiteRed again.
+ - Fire, version 6 or later (https://bitbucket.org/feynmanIntegrals/fire/). Note that LiteRed (https://www.inp.nsk.su/~lee/programs/LiteRed/) is also provided in the Fire distribution, so the user don't need to install LiteRed again.
 
 Then reset variables listed in ibp_interface/Fire+LiteRed/install.m:
  - $FireInstallationDirectory, as the installation directory of Fire, e.g., "/home/abc/fire/FIRE6";
