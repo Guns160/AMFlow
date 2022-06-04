@@ -157,7 +157,7 @@ Begin["`Private`"];
 (*package*)
 
 
-$PackageInfo = {"master", "DD/MM/YYYY"};
+$PackageInfo = {"1.1", "5-Jun-2022"};
 ep = Symbol["Global`eps"];
 et = Symbol["Global`eta"];
 $CTX = $Context;

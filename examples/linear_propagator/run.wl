@@ -24,8 +24,8 @@ AMFlowInfo["NThread"] = 4;
 (*returned is a list of replacement rules like {j1 \[Rule] v1, j2 \[Rule] v2, ...}, where j1, j2, ... are integrals and v1, v2, ... are their results*)
 integrals = {j[gauge, 1,1,1,1,1,-1,0,0,0], j[gauge, 1,1,1,1,1,0,-1,0,0], j[gauge, 1,1,1,1,1,0,0,-1,0], j[gauge, 1,1,1,1,1,0,0,0,-1]};
 precision = 20;
-order = 10;
-sol = SolveIntegralsGaugeLink[integrals, precision, order];
+epsorder = 10;
+sol = SolveIntegralsGaugeLink[integrals, precision, epsorder];
 Put[sol, FileNameJoin[{current, "sol"}]];
 
 

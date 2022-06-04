@@ -26,8 +26,9 @@ AMFlowInfo["NThread"] = 4;
 
 
 (*define phase-space integration by inserting "Prescription" and "Cut"*)
-(*AMFlowInfo["Prescription"] should be a list with the same length as AMFlowInfo["Loop"], each element being 1, -1 or 0 specifying the Feynman prescription of the corresponding loop, where 1 means +i0, -1 means -i0 and 0 means no prescription at all*)
+(*AMFlowInfo["Prescription"] should be a list with the same length as AMFlowInfo["Loop"], each element being 1, -1 or 0 specifying the Feynman prescription of the corresponding loop, where 1 means +i0, -1 means -i0 and 0 means insensitive to prescription*)
 (*AMFlowInfo["Cut"] should be a list with the same length as AMFlowInfo["Propagator"], each element being 1 or 0 specifying whether the corresponding propagator is on cut or not*)
+(*each propagator on cut represents an integrated final-state particle, see README.md and issue 1 on gitlab for more details*)
 AMFlowInfo["Prescription"] = {0, 0};
 AMFlowInfo["Cut"] = {1, 0, 1, 0, 1, 0, 0};
 
@@ -36,8 +37,8 @@ AMFlowInfo["Cut"] = {1, 0, 1, 0, 1, 0, 0};
 (*returned is a list of replacement rules like {j1 \[Rule] v1, j2 \[Rule] v2, ...}, where j1, j2, ... are integrals and v1, v2, ... are their results*)
 integrals = {j[phase,1,2,1,1,1,1,1]};
 precision = 20;
-order = 4;
-sol = SolveIntegrals[integrals, precision, order];
+epsorder = 4;
+sol = SolveIntegrals[integrals, precision, epsorder];
 Put[sol, FileNameJoin[{current, "sol"}]];
 
 

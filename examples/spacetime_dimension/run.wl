@@ -29,14 +29,14 @@ SetAMFOptions["D0" -> 7/3];
 (*returned is a list of replacement rules like {j1 \[Rule] v1, j2 \[Rule] v2, ...}, where j1, j2, ... are integrals and v1, v2, ... are their results*)
 integrals = {j[bubble,1,1,0], j[bubble,1,1,1]};
 precision = 20;
-order = 5;
-sol73D = SolveIntegrals[integrals, precision, order];
+epsorder = 5;
+sol73D = SolveIntegrals[integrals, precision, epsorder];
 Put[sol73D, FileNameJoin[{current, "sol73D"}]];
 
 
 (*also compute with D=1/3-2eps*)
 SetAMFOptions["D0" -> 1/3];
-sol13D = SolveIntegrals[integrals, precision, order];
+sol13D = SolveIntegrals[integrals, precision, epsorder];
 Put[sol13D, FileNameJoin[{current, "sol13D"}]];
 
 

@@ -1105,12 +1105,6 @@ sol
 (*end*)
 
 
-Print["DESolver.m: package loaded."];
-Print["Current version: master"];
-Print["Release date: DD/MM/YYYY"];
-Print["Author: Xiao Liu and Yan-Qing Ma"];
-
-
 End[];
 
 

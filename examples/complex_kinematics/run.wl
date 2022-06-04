@@ -25,8 +25,8 @@ AMFlowInfo["NThread"] = 4;
 (*the results have been validated with eq.(4.29) of arXiv: 1005.2076*)
 integrals = {j[box,1,1,1,1]};
 precision = 40;
-order = 2;
-sol = SolveIntegrals[integrals, precision, order];
+epsorder = 2;
+sol = SolveIntegrals[integrals, precision, epsorder];
 Put[sol, FileNameJoin[{current, "sol"}]];
 
 

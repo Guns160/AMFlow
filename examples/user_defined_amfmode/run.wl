@@ -46,8 +46,8 @@ AMFPosition[top_, "usr"]:=If[top==={1,2,3,4}, {1,3}, AMFPosition[top, "AMFMode"/
 (*returned is a list of replacement rules like {j1 \[Rule] v1, j2 \[Rule] v2, ...}, where j1, j2, ... are integrals and v1, v2, ... are their results*)
 integrals = {j[box1,2,0,1,0], j[box1,-2,1,1,2], j[box1,1,2,2,1]};
 precision = 50;
-order = 5;
-sol = SolveIntegrals[integrals, precision, order];
+epsorder = 5;
+sol = SolveIntegrals[integrals, precision, epsorder];
 Put[sol, FileNameJoin[{current, "sol"}]];
 
 
