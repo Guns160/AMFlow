@@ -65,7 +65,7 @@ Several examples are provided to explain the basic usage of this tool, in exampl
  - feynman_prescription - introduction to user-defined Feynman prescription;
  - linear_propagator - introduction to automatic evaluation of integrals with linear propagators;
  - spacetime_dimension - introduction to automatic evaluation with arbitrary spacetime dimension;
- - user_defined_amfmode - introduction to user defined mode to insert eta.
+ - user_defined_amfmode - introduction to user defined mode to insert eta;
  - user_defined_ending - introduction to user defined ending systems and boundary integrals when performing manual computation.
 
 A folder named "backup" is attached in each example, which contains some outputs during the evaluations serving as benchmarks.
