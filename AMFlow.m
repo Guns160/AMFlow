@@ -160,6 +160,7 @@ Begin["`Private`"];
 $PackageInfo = {"1.1", "5-Jun-2022"};
 ep = Symbol["Global`eps"];
 et = Symbol["Global`eta"];
+jhead = Symbol["Global`j"];
 $CTX = $Context;
 $Current = DirectoryName[$InputFileName];
 $DESolverPath = FileNameJoin[{$Current, "diffeq_solver", "DESolver.m"}];
@@ -223,6 +224,12 @@ For phase-space integrations, you also need to define:
  - AMFlowInfo[\"Prescription\"] as a list with the same length as AMFlowInfo[\"Loop\"], each element being 1, -1 or 0 specifying the Feynman prescription of the corresponding loop, where 1 means +i0, -1 means -i0 and 0 means no prescription at all
  - AMFlowInfo[\"Cut\"] as a list with the same length as AMFlowInfo[\"Propagator\"], each element being 1 or 0 specifying whether the corresponding propagator is on cut or not"];
 Print[MinusString[50]];
+Print[
+"Please keep clear of these global variables during computations:
+ - eps, which serves as the dimensional regulator
+ - eta, which serves as the auxiliary mass parameter
+ - j, which serves as the Head of integrals"];
+Print[MinusString[50]];
 ];
 
 
@@ -239,6 +246,8 @@ If[MemberQ[Keys[{opt}], "LearnXOrder"], $LearnXOrder = "LearnXOrder"/.{opt}];
 If[MemberQ[Keys[{opt}], "TestXOrder"], $TestXOrder = "TestXOrder"/.{opt}];
 
 PrintOptions[SetAMFOptions, $CTX];
+If[Head[$AMFMode]=!=List, Print["SetAMFOptions: the option value of \"AMFMode\" should be a list."]; Abort[]];
+If[Head[$EndingScheme]=!=List, Print["SetAMFOptions: the option value of \"EndingScheme\" should be a list."]; Abort[]];
 ];
 
 
@@ -313,7 +322,7 @@ GetFirst[list_]:=If[list==={}, {}, list[[1]]];
 (*integral family*)
 
 
-ToJ[integral_]:=Symbol["j"][Family,Sequence@@integral];
+ToJ[integral_]:=jhead[Family,Sequence@@integral];
 FromJ[jint_]:=List@@jint[[2;;]];
 
 
@@ -358,8 +367,8 @@ factor[[1]]^2+prop/symbol
 
 
 SPList:=Join[DeleteDuplicates[Join@@Outer[Times, Loop, Loop]], Join@@Outer[Times, Loop, IndepLeg]];
-SPListSymbol:=Symbol/@("SP"<>ToStringInput@#&/@Range[Length@SPList]);
-DListSymbol:=Symbol/@("D"<>ToStringInput@#&/@Range[Length@SPList]);
+SPListSymbol:=Symbol/@("ScalarProduct"<>ToStringInput@#&/@Range[Length@SPList]);
+DListSymbol:=Symbol/@("Denominator"<>ToStringInput@#&/@Range[Length@SPList]);
 
 
 GetPropagatorMatrix[prop_, splist_]:=Coefficient[#, splist]&/@prop;
@@ -386,7 +395,7 @@ ToCompleteExplicit[de_]:=ToComplete[de]/.Thread[SPListSymbol -> SPList];
 SPListRule[complete_]:=Solve[Thread[complete==DListSymbol],SPListSymbol][[1]];
 
 
-FeynmanPara[n_]:=Symbol/@("x"<>ToStringInput@#&/@Range[n]);
+FeynmanPara[n_]:=Symbol/@("FeynmanParameter"<>ToStringInput@#&/@Range[n]);
 FeynmanParaRule:=Thread[FeynmanPara[Length[Propagator]] -> Range[Length[Propagator]]];
 
 
@@ -408,8 +417,8 @@ Cx = Total[FeynmanPara[n]Array[C,n]];
 
 EvaluateUF[denominator_]:=Module[{Ax,Bx,Cx,u,f,f0},
 {Ax,Bx,Cx} = EvaluateABC[denominator];
-u = Expand[Det[Ax]];
-If[u===0, Print["EvaluateUF: this is a trivial topology" -> denominator]; Abort[]];
+u = If[Ax===0, 0, Expand[Det[Ax]]];
+If[u===0, Return[{0, 0, 0}]];
 f0 = -ToSquareAll[denominator][[2]] . FeynmanPara[Length[denominator]];
 f = Expand[Together[Expand[u(- Cx+ Bx . Inverse[Ax] . Bx)]/.SPToSTU]-u*f0];
 {u,f,f0}
@@ -418,7 +427,7 @@ f = Expand[Together[Expand[u(- Cx+ Bx . Inverse[Ax] . Bx)]/.SPToSTU]-u*f0];
 
 AnalyzeComponent[u_,f_,massterm_]:=Module[{var,loopnum,mass,fterms,vactest,vacQ},
 var = Sort@Variables[u];
-loopnum = CoefficientRules[u, var][[1,1]]//Total;
+loopnum = Length[Intersection[Variables[If[Head[u]===Plus, u[[1]], u]], var]];
 mass = Coefficient[massterm, var];
 fterms = If[Head[#]===Plus, List@@#, {#}]&@Expand[f];
 vactest = Table[If[Head@fterms[[i]]=!=Times, True, Length@Intersection[List@@fterms[[i]], var] < loopnum+1], {i, Length@fterms}];
@@ -539,6 +548,9 @@ loops = Select[loops, Intersection[#, cutvar]==={}&];
 Sort[loops, Length@#1<=Length@#2&]/.FeynmanParaRule
 ];
 AllPossiblePosition[info0_, "All"]:=PutFirst[Join@@AllPossiblePosition[info0, "Propagator"]];
+AllPossiblePosition[info0_, mode_]:=(Print["AllPossiblePosition: you are using an undefined mode to insert eta: "<>ToStringInput[mode]<>"."];
+Print["AllPossiblePosition: please use built-in modes or other defined modes by SetAMFOptions[\"AMFMode\" -> {\"mode1\", \"mode2\", ...}]."];
+Print["AllPossiblePosition: built-in modes are \"Prescription\", \"Mass\", \"Propagator\", \"Branch\", \"Loop\" and \"All\"."]; Abort[];);
 
 
 AMFCandidateComponent[info0_, mode_]:=GetFirst@Which[
@@ -918,7 +930,7 @@ AMFSystemEndingQ[preferred_, "SingleMass"]:=Module[{posi,info,cutcom},
 posi = GetTopPosition[preferred];
 info = AnalyzeTopSector[posi];
 cutcom = Select[info, PhaseVolumeQ];
-!(AllTrue[EndingQ/@info, TrueQ] && Length[cutcom]===0 && AllTrue[Join@@(FromJ/@preferred), #>=0&])
+!(AllTrue[EndingQ/@info, TrueQ] && Length[cutcom]===0 && Length[Loop]>0 && AllTrue[Join@@(FromJ/@preferred), #>=0&])
 ];
 
 
@@ -1025,7 +1037,9 @@ Print[StringTemplate["AMFSystemSolution: boundary integrals of system `1` are tr
 AMFSystemWrite[sysid, "Solution", Thread[preferred -> ConstantArray[1, {Length[preferred], Length[epslist]}]]]];
 
 If[subsystem==={} && GetTopPosition[preferred]=!={},
-Print[StringTemplate["AMFSystemSolution: boundary integrals of system `1` should be input by hand using AMFSystemWrite[`1`, \"Solution\", sol]."][ToStringInput[sysid]]]];
+Print[StringTemplate["AMFSystemSolution: boundary integrals of system `1` cannot be solved with built-in functions."][ToStringInput[sysid]]];
+Print[StringTemplate["AMFSystemSolution: you can either input the solutions by hand in advance using AMFSystemWrite[`1`, \"Solution\", yoursolutions], or set \"AMFMode\" and \"EndingScheme\" to their default values by SetAMFOptions before running."][ToStringInput[sysid]]];
+Print["AMFSystemSolution: use Options[SetAMFOptions] to check the default option values."]];
 
 If[subsystem=!={},
 Print[StringTemplate["AMFSystemSolution: boundary integrals of system `1` will be obtained from solutions of subsystems."][ToStringInput[sysid]]];
@@ -1128,7 +1142,8 @@ CacheDirectory[key_]:=FileNameJoin[{If[$FrontEnd===Null, $InputFileName, Noteboo
 
 
 BlackBoxReduce[jints_, jpreferred_, dir_:Unevaluated[CacheDirectory["reduce"]]]:=Block[{dir0,top,rank,dot,res},
-If[jints === {}, Return[{{}, {}}]];
+If[jints==={}, Return[{{}, {}}]];
+If[Loop==={}, Return[{{ToJ[{}]}, {ToJ[{}] -> {1}}}]];
 dir0 = Evaluate[dir];
 top = GetTopSector[Join[jints, jpreferred]];
 rank = Max[$BlackBoxRank, JRank/@Join[jints, jpreferred]];
@@ -1141,7 +1156,7 @@ res
 
 
 BlackBoxDiffeq[jpreferred_, vars_, dir_:Unevaluated[CacheDirectory["diffeq"]]]:=Block[{dir0,top,rank,dot,res},
-If[jpreferred === {}, Print["BlackBoxDiffeq: no preferred masters input."]; Abort[]];
+If[jpreferred==={}, Print["BlackBoxDiffeq: no preferred masters input."]; Abort[]];
 dir0 = Evaluate[dir];
 top = GetTopSector[jpreferred];
 rank = Max[$BlackBoxRank, JRank/@jpreferred];
@@ -1186,6 +1201,7 @@ sol = Thread[Keys[rules] -> sol]];
 zeroints = Complement[jints, Keys[rules]];
 sol = Join[sol, Thread[zeroints -> ConstantArray[0, {Length[zeroints], Length[epslist]}]]];
 If[$DeleteBlackBoxDirectory===True, DeleteDir[$AMFDirectory]];
+
 timef = AbsoluteTime[];
 Print[StringTemplate["BlackBoxAMFlow: finished in `1`s."][ToStringInput[Ceiling[timef-times]]]];
 
@@ -1200,13 +1216,14 @@ sol
 FitEps[epslist_, vlist_, leading_]:=Fit[Transpose[{epslist, vlist}], Power[ep, leading+Range[0, Length@epslist-1]], ep];
 
 
-GenerateNumericalConfig[goal_, order_]:=Block[{number,eps0,epslist,singlepre,workpre,xorder},
-number = Ceiling[5/2*order+2*Length[Loop]];
-eps0 = Power[10, -1/2*Length[Loop]-goal*(order+1)^-1];
+GenerateNumericalConfig[goal_, order_]:=Block[{loop,number,eps0,epslist,singlepre,workpre,xorder},
+loop = Max[Length[Loop], 1];
+number = Ceiling[5/2*order+2*loop];
+eps0 = Power[10, -1/2*loop-goal*(order+1)^-1];
 eps0 = Rationalize[N[eps0, MachinePrecision], eps0/100];
 If[number>100, Print["GenerateNumericalConfig: the given order is too large to evaluate."]; Abort[]];
 epslist = eps0+Range[number]*eps0/100;
-singlepre = Max[Ceiling[(number+2*Length[Loop])*(1/2*Length[Loop]+goal*(order+1)^-1)], 30];
+singlepre = Max[Ceiling[(number+2*loop)*(1/2*loop+goal*(order+1)^-1)], 30];
 workpre = 2*singlepre;
 xorder = 4*singlepre;
 {epslist, workpre, xorder}
@@ -1226,7 +1243,7 @@ sol = BlackBoxAMFlow[jints, epslist];
 
 sol = Thread[Keys[sol] -> N[#, goal]]&@Block[{$MinPrecision = $WorkingPre, $MaxPrecision = $WorkingPre, leading, tmp},
 leading = -2*Length[Loop];
-tmp = FitEps[epslist0, #, leading]&/@Values[sol];
+tmp = FitEps[epslist0, #, leading]&/@N[Values[sol], $WorkingPre];
 Chop[Normal@Series[tmp, {ep, 0, leading + order}], 10^-$ChopPre]];
 
 time2 = AbsoluteTime[];
