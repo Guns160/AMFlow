@@ -15,7 +15,7 @@ DifferentialEquation::usage = "DifferentialEquation[inv] sets up the differentia
 
 
 AMFlowInfo::usage = "AMFlowInfo[key] returns the global object associated with key used during auxiliary mass flow.";
-DefinedKeyWords::usage = "DefinedKeyWords[] returns currently defined keywords of AMFlowInfo.";
+DefinedKeywords::usage = "DefinedKeywords[] returns currently defined keywords of AMFlowInfo.";
 ExtractGlobalVariables::usage = "ExtractGlobalVariables[] extracts currently defined global variables.";
 DefineGlobalVariables::usage = "DefineGlobalVariables[config] defines global variables from config.";
 UnsetGlobalVariables::usage = "UnsetGlobalVariables[keys] unsets global variables with keys.";
@@ -28,49 +28,60 @@ SetReductionOptions::usage = "SetReductionOptions[opt] sets reduction options.";
 PrintOptions::usage = "PrintOptions[func, ctx] prints options for a function.";
 
 
-RunCommand::usage = "RunCommand[command] executes the command in a new shell.";
+RunCommand::usage = "RunCommand[command] executes the command in a new terminal.";
 GetFile::usage = "GetFile[file] gets mathematica readable file.";
 PutFile::usage = "PutFile[exp, fule] puts exp to file.";
 CreateDir::usage = "CreateDir[dir] creates the directory.";
-DeleteDir::usage = "DeleteDir[dir] deletes the directory completely.";
+DeleteDir::usage = "DeleteDir[dir] deletes the directory.";
+GeneralizedTranspose::usage = "GeneralizedTranspose[matrix] gives the transpose of the matrix.";
+GeneralizedMatrixRank::usage = "GeneralizedMatrixRank[matrix] gives the matrix rank of the matrix.";
+GeneralizedRowReduce::usage = "GeneralizedRowReduce[matrix] gives the row-reduced form of the matrix.";
 ToStringInput::usage = "ToStringInput[exp] transforms exp to string with InputForm.";
 StringToTemplate::usage = "StringToTemplate[stringlist] transforms a list of string into a string template.";
 SameSetQ::usage = "SameSetQ[set1, set2] tests whether the two sets are the same.";
 DynamicPartition::usage = "DynamicPartition[list, part] divides the list into several parts with different length according to part.";
-MaximalGroup::usage = "MaximalGroup[matrix] gives the maximal independent set of row vectors.";
+MaximalGroup::usage = "MaximalGroup[matrix] gives the indices of linearly independent row vectors.";
 MinusString::usage = "MinusString[n] returns the string with n copies of minus sign -.";
-PutFirst::usage = "PutFirst[list] returns {list} if list is not {}.";
-GetFirst::usage = "GetFirst[list] returns list[[1]] if list is not {}.";
+PutFirst::usage = "PutFirst[list] returns {list} if list is not {} and {} if it is.";
+GetFirst::usage = "GetFirst[list] returns the first element of list if list is not {} and {} if it is.";
 
 
-ToJ::usage = "ToJ[list] generates a j_integral.";
-FromJ::usage = "FromJ[jint] generates the index of a j_integral.";
-JSector::usage = "JSector[jint] returns the sector which jint belongs to.";
-GetTopSector::usage = "GetTopSector[jints] returns the top sector.";
-GetTopPosition::usage = "GetTopPosition[jints] returns the indices for top sector.";
-JProp::usage = "JProp[jint] returns the number of propagators.";
-JDot::usage = "JDot[jint] returns the number of dots.";
-JRank::usage = "JRank[jint] returns the rank.";
+ToJ::usage = "ToJ[list] generates an integral from its indices.";
+FromJ::usage = "FromJ[jint] generates the indecis of an integral.";
+JSector::usage = "JSector[jint] returns the sector where the integral lives.";
+JProp::usage = "JProp[jint] returns the number of propagators of the integral.";
+JDot::usage = "JDot[jint] returns the number of dots of the integral.";
+JRank::usage = "JRank[jint] returns the rank of the integral.";
 IntegralWeight::usage = "IntegralWeight[jint] returns the weight of the integral.";
 SortIntegrals::usage = "SortIntegrals[list] sorts a list of integrals by their weight.";
+GetTopSector::usage = "GetTopSector[jints] returns the top sector of a list of integrals.";
+GetTopPosition::usage = "GetTopPosition[jints] returns the indices of the top sector.";
+IntegralQ::usage = "IntegralQ[exp] returns True if exp is an integral.";
+CheckIntegrals::usage = "CheckIntegrals[jints] checks whether the integrals are placed correct.";
+
+
+SPList::usage = "SPList[] returns a list of complete scalar products construced by loop momenta and independent external legs.";
+SPListSymbol::usage = "SPListSymbol[] returns a list {ScalarProducts[1], ScalarProducts[2], ..., ScalarProducts[n]}, where n is the length of SPList[].";
+ScalarProducts::usage = "ScalarProducts is a symbol representing scalar products.";
+DListSymbol::usage = "DListSymbol[] returns a list of {Denominators[1], Denominators[2], ..., Denominators[n]}, where n is the length of SPList[].";
+Denominators::usage = "Denominators is a symbol representing denominators.";
+CheckCompleteness::usage = "CheckCompleteness[denominators] checks the completeness of denominators.";
+SPListToDListSymbol::usage = "SPListToDListSymbol[denominators] returns a list of replacement rules which expresses SPList[] as combinations DListSymbol[].";
+ToCompleteExplicit::usage = "ToCompleteExplicit[denominators] generates a complete set based on denominators.";
 ToSquare::usage = "ToSquare[prop] gives the corresponding momentum and mass, such that prop==momentum^2+mass.";
-ToSquareAll::usage = "ToSquareAll[props] returns the momenta and masses.";
-GenerateSquare::usage = "GenerateSquare[prop, symbol] transforms a linear propagator like l.p+m to l^2+(l.p+m)/symbol.";
-SPList::usage = "a list of complete scalar products construced by loop momenta and external legs.";
-SPListSymbol::usage = "a list of symbol, {SP1, SP2, ...}.";
-DListSymbol::usage = "a list of symbol, {D1, D2, ...}.";
-GetPropagatorMatrix::usage = "GetPropagatorMatrix[prop, splist] returns the coefficient matrix of prop in terms of splist.";
-CheckCompleteness::usage = "CheckCompleteness[] checks the completeness of Propagator.";
-ToComplete::usage = "ToComplete[de] generates a complete set of denominators in terms of SPListSymbol.";
-ToCompleteExplicit::usage = "ToCompleteExplicit[de] generates a complete set of denominators.";
-SPListRule::usage = "SPListRule[de] solves SPListSymbol in terms of DListSymbol.";
-FeynmanPara::usage = "FeynmanPara[n] returns {x1, x2, ..., xn}.";
-FeynmanParaRule::usage = "a list of replacement rules {x1 -> 1, x2 -> 2, ...}.";
-EvaluateABC::usage = "EvaluateABC[deno] returns ingredients for computation of graph polynomial.";
-EvaluateUF::usage = "EvaluateUF[deno] returns graph polynomial U, F0 and mass term.";
-AnalyzeComponent::usage = "AnalyzeComponent[u, f, massterm] gives basic information of the component.";
-AnalyzeTopology::usage = "AnalyzeTopology[{u, f, massterm}, {cutpara, presrule}] gives the basic information of the topology.";
-FactorizeFamily::usage = "FactorizeFamily[deno, intpatts] factorizes the integral family specified by deno.";
+ToSquareAll::usage = "ToSquareAll[props] gives the corresponding momenta and masses, such that poprs==momenta^2+masses.";
+SquaredDenominators::usage = "SquaredDenominators[denominators] transforms the denominator to squared form.";
+
+
+FeynmanPara::usage = "FeynmanPara[n] returns a list of Feynman parameters {FeynmanParameters[1], FeynmanParameters[2], ..., FeynmanParameters[n]}.";
+FeynmanParameters::usage = "FeynmanParameters is a symbol representing Feynman parameters.";
+EvaluateABC::usage = "EvaluateABC[denominators] returns ingredients for computation of graph polynomial.";
+EvaluateUF::usage = "EvaluateUF[denominators] returns graph polynomial U, F0 and mass term.";
+AnalyzeComponent::usage = "AnalyzeComponent[u0, f, massterm] gives basic information of the component.";
+AnalyzeTopology::usage = "AnalyzeTopology[denominators] gives the basic information of the topology.";
+FactorizeFamily::usage = "FactorizeFamily[denominators, intpatts] factorizes the integral family specified by denominators.";
+
+
 PrescriptionOfLoop::usage = "PrescriptionOfLoop[loop] returns the prescription of loop momentum, will be one of 1, -1, or 0.";
 PrescriptionOf::usage = "PrescriptionOf[prop] returns the prespription of the propagator.";
 AnalyzeTopSector::usage = "AnalyzeTopSector[topposi] gives the basic information of the topsector.";
@@ -78,9 +89,6 @@ VacuumQ::usage = "VacuumQ[info0] judges whether the component corresponding to i
 SingleMassQ::usage = "SingleMassQ[info0] judges whether the component corresponding to info0 is a single-mass vacuum factor.";
 PhaseVolumeQ::usage = "PhaseVolumeQ[info0] judges whether the component corresponding to info0 is a phase-space volume factor.";
 EndingQ::usage = "EndingQ[info0] judges whether the component corresponding to info0 is an ending.";
-Vacuum::usage = "Vacuum[m,n] returns the results of m-loop n-propagator single-mass vacuum integral.";
-
-
 AllPossiblePosition::usage = "AllPossiblePosition[info0, mode] gives all possible positions to insert eta.";
 AMFCandidateComponent::usage = "AMFCandidateComponent[info0, mode] returns a possible choice to insert eta.";
 AMFCandidate::usage = "AMFCandidate[info, mode] returns a possible choice to insert eta.";
@@ -101,7 +109,10 @@ BoundaryIntegrands::usage = "BoundaryIntegrands[integrals,border,region] gives b
 ApartRationals::usage = "ApartRationals[rationls] performs partial fraction to a list of rational functions.";
 LaportaIntegrals::usage = "LaportaIntegrals[term] transforms a term into Larporta's notation.";
 BoundaryIntegrals::usage = "BoundaryIntegrals[completede, integrands] generates boundary integrals.";
-ReduceBoundary::usage = "ReduceBoundary[integrals,border,region,dir] reduces boundary integrals.";
+ReduceBoundary::usage = "ReduceBoundary[integrals, border, region, dir] reduces boundary integrals.";
+
+
+Vacuum::usage = "Vacuum[m,n] returns the results of m-loop n-propagator single-mass vacuum integral.";
 
 
 $AMFDirectory::usage = "$AMFDirectory represents the working directory for auxiliary mass flow.";
@@ -139,10 +150,13 @@ BlackBoxDiffeq::usage = "BlackBoxDiffeq[jpreferred, vars, dir] constructs differ
 BlackBoxAMFlow::usage = "BlackBoxAMFlow[jints, epslist, dir] computes jints using black-box auxiliary mass flow.";
 
 
-FitEps::usage = "FitEps[epslist, vlist, leading] fits a Laurant expansion with given interpolations.";
 GenerateNumericalConfig::usage = "GenerateNumericalConfig[goal, order] generates a triplet {epslist, workingpre, xorder} for automatic evaluations.";
+FitEps::usage = "FitEps[epslist, vlist, leading] fits a Laurant expansion with given interpolations.";
 SolveIntegrals::usage = "SolveIntegrals[jints, goal, order] solves given integrals with given precision goal up to given eps order.";
+
+
 ExpandGaugeX::usage = "ExpandGaugeX[dir] computes the asymptotic expansion of integrals near gaugex=0, where dir is the working directory.";
+GenerateSquare::usage = "GenerateSquare[prop, symbol] transforms a linear propagator like l.p+m to l^2+(l.p+m)/symbol.";
 SolveIntegralsGaugeLink::usage = "SolveIntegralsGaugeLink[jints, goal, order] solves integrals with gauge link.";
 
 
@@ -158,46 +172,48 @@ Begin["`Private`"];
 
 
 $PackageInfo = {"1.1", "5-Jun-2022"};
-ep = Symbol["Global`eps"];
-et = Symbol["Global`eta"];
-jhead = Symbol["Global`j"];
+$Eps = Symbol["Global`eps"];
+$Eta = Symbol["Global`eta"];
+$JHead = Symbol["Global`j"];
 $CTX = $Context;
 $Current = DirectoryName[$InputFileName];
 $DESolverPath = FileNameJoin[{$Current, "diffeq_solver", "DESolver.m"}];
 $WolframPath = First[$CommandLine];
-$AMFlowInfoKeyWords = {"Family", "Loop", "Leg", "Conservation", "Replacement", "Propagator", "Numeric", "NThread", "Prescription", "Cut"};
-$MaxExtraPrecision = Infinity;
+$AMFlowInfoKeywords = {"Family", "Loop", "Leg", "Conservation", "Replacement", "Propagator", "Numeric", "NThread", "Prescription", "Cut"};
 
 
 Family := AMFlowInfo["Family"];
 Loop := AMFlowInfo["Loop"];
-IndepLeg := Select[AMFlowInfo["Leg"], !MemberQ[Keys[AMFlowInfo["Conservation"]], #]&];
-SPToSTU:= Module[{complete,keys,values,bare,full},
-If[IndepLeg === {}, Return[{}]];
-complete = Outer[Times, IndepLeg, IndepLeg]//Flatten//DeleteDuplicates;
-keys = Expand[Keys[AMFlowInfo["Replacement"]]/.AMFlowInfo["Conservation"]];
-values = Values[AMFlowInfo["Replacement"]];
-bare = Coefficient[#, complete]&/@keys;
-full = Append[Transpose[bare],values]//Transpose;
-If[MatrixRank[bare]<Length[complete], Print["SPToSTU: insufficient replacement rules for all independent external scalar products."]; Abort[]];
-If[MatrixRank[full]>Length[complete], Print["SPToSTU: inconsistent replacement rules."]; Abort[]];
-Thread[complete -> RowReduce[full][[;;Length[complete], -1]]]
-];
-Propagator := AMFlowInfo["Propagator"]/.AMFlowInfo["Conservation"];
-IBPRule := AMFlowInfo["Numeric"];
+Leg := AMFlowInfo["Leg"];
+Conservation := AMFlowInfo["Conservation"];
+Replacement := AMFlowInfo["Replacement"];
+Propagator := AMFlowInfo["Propagator"];
+Numeric := AMFlowInfo["Numeric"];
 NThread := AMFlowInfo["NThread"];
 Prescription := AMFlowInfo["Prescription"];
 Cut := AMFlowInfo["Cut"];
 
 
-DefinedKeyWords[]:=Select[$AMFlowInfoKeyWords, Head[AMFlowInfo[#]]=!=AMFlowInfo&];
-ExtractGlobalVariables[]:=# -> AMFlowInfo[#]&/@DefinedKeyWords[];
-DefineGlobalVariables[config_]:=Block[{}, UnsetGlobalVariables[]; (AMFlowInfo[#[[1]]] = #[[2]])&/@config];
-UnsetGlobalVariables[keys_]:=Unset[AMFlowInfo[#]]&/@Intersection[keys, DefinedKeyWords[]];
-UnsetGlobalVariables[]:=UnsetGlobalVariables[$AMFlowInfoKeyWords];
-SaveGlobalVariables[n_]:=($Global[n] = ExtractGlobalVariables[]);
-LoadGlobalVariables[n_]:=DefineGlobalVariables[$Global[n]];
-PrintGlobalVariables[]:=Print/@ExtractGlobalVariables[];
+ReducedLeg := Select[Leg, !MemberQ[Keys[Conservation], #]&];
+ReducedReplacement := Module[{complete,bare,full},
+complete = DeleteDuplicates[Flatten[Outer[Times, ReducedLeg, ReducedLeg]]];
+bare = Coefficient[#/.Conservation, complete]&/@Keys[Replacement];
+full = GeneralizedTranspose[Append[GeneralizedTranspose[bare], Values[Replacement]]];
+If[GeneralizedMatrixRank[bare]<Length[complete], Print["ReducedReplacement: insufficient replacement rules for all independent external scalar products."]; Abort[]];
+If[GeneralizedMatrixRank[full]>Length[complete], Print["ReducedReplacement: inconsistent replacement rules."]; Abort[]];
+Thread[complete -> GeneralizedRowReduce[full][[;;Length[complete], -1]]]
+];
+ReducedPropagator := Propagator/.Conservation;
+
+
+DefinedKeywords[]:=Select[$AMFlowInfoKeywords, Head[AMFlowInfo[#]]=!=AMFlowInfo&];
+ExtractGlobalVariables[]:=# -> AMFlowInfo[#]&/@DefinedKeywords[];
+DefineGlobalVariables[config_]:=(UnsetGlobalVariables[]; (AMFlowInfo[#[[1]]] = #[[2]])&/@config;);
+UnsetGlobalVariables[keys_]:=(Unset[AMFlowInfo[#]]&/@Intersection[keys, DefinedKeywords[]];);
+UnsetGlobalVariables[]:=UnsetGlobalVariables[$AMFlowInfoKeywords];
+SaveGlobalVariables[n_]:=($Global[n] = ExtractGlobalVariables[];);
+LoadGlobalVariables[n_]:=(DefineGlobalVariables[$Global[n]];);
+PrintGlobalVariables[]:=(Print/@ExtractGlobalVariables[];);
 
 
 InitializePackage[]:=Block[{},
@@ -268,25 +284,21 @@ PrintOptions[func_, ctx_]:=Print[func -> Thread[Keys[Options[func]] -> ToExpress
 
 
 (* ::Subsubsection::Closed:: *)
-(*general*)
+(*general functions*)
 
 
 Options[RunCommand] = {"log" -> False, Sequence@@Options[RunProcess]};
-RunCommand[command: _String | _List, OptionsPattern[]] := Module[{opt, time, prop, fout, ferr,log,fp},
+RunCommand[command: _String | _List, OptionsPattern[]] := Module[{opt,time,prop,fout,ferr,log,fp},
 opt = #[[1]]->OptionValue@#[[1]]&/@Options[RunProcess];
 log = OptionValue@"log";
-
 {time, prop} = AbsoluteTiming[RunProcess[command, Sequence@@opt]];
-
-If[log =!= False,
+If[log=!=False,
 fp = OpenWrite[log <> ".out"];
 WriteString[fp, prop["StandardOutput"]];
 Close[fp];
 fp = OpenWrite[log <> ".err"];
 WriteString[fp, prop["StandardError"]];
-Close[fp];
-];
-
+Close[fp]];
 If[prop["ExitCode"]=!=0, Print["RunCommand: process failed" -> command]; Abort[]];
 time
 ];
@@ -296,6 +308,11 @@ GetFile[file_]:=If[!FileExistsQ[file], Print["GetFile: file not found" -> file];
 PutFile[exp_, file_]:=Block[{}, CreateDir[DirectoryName[file]]; Put[exp, file]];
 CreateDir[dir_]:=If[!DirectoryQ[dir], CreateDirectory[dir]];
 DeleteDir[dir_]:=If[DirectoryQ[dir], DeleteDirectory[dir, DeleteContents -> True]];
+
+
+GeneralizedTranspose[matrix_]:=If[matrix==={}, {}, Transpose[matrix]];
+GeneralizedMatrixRank[matrix_]:=If[matrix==={}, 0, MatrixRank[matrix]];
+GeneralizedRowReduce[matrix_]:=If[matrix==={}, {}, RowReduce[matrix]];
 
 
 ToStringInput[exp_]:=ToString[exp, InputForm];
@@ -308,163 +325,158 @@ SameSetQ[set1_,set2_]:=SubsetQ[set1, set2] && SubsetQ[set2, set1];
 DynamicPartition[l_,p_]:=MapThread[l[[#;;#2]]&, {{0}~Join~Most@#+1, #}&@Accumulate@p];
 
 
-MaximalGroup[matrix_]:= Flatten[FirstPosition[#, 1]&/@Select[RowReduce[Transpose@matrix], !AllTrue[#, #===0&]&]];
+MaximalGroup[matrix_]:= Flatten[FirstPosition[#, 1]&/@Select[GeneralizedRowReduce[GeneralizedTranspose[matrix]], !AllTrue[#, #===0&]&]];
 
 
 MinusString[n_]:=StringJoin@@ConstantArray["-", n];
 
 
 PutFirst[list_]:=If[list==={}, {}, {list}];
-GetFirst[list_]:=If[list==={}, {}, list[[1]]];
+GetFirst[list_]:=If[list==={}, {}, First[list]];
 
 
 (* ::Subsubsection::Closed:: *)
-(*integral family*)
+(*notations*)
 
 
-ToJ[integral_]:=jhead[Family,Sequence@@integral];
+ToJ[ind_]:=$JHead[Family, Sequence@@ind];
 FromJ[jint_]:=List@@jint[[2;;]];
-
-
-JSector[jint_]:=ToJ[If[#<=0,0,1]&/@FromJ[jint]];
-
-
-GetTopSector[jints_]:=If[Max[#]>0, _, 0]&/@Transpose[FromJ/@jints];
-GetTopPosition[jints_]:=Flatten@Position[GetTopSector[jints], _?(#===_&)];
-
-
-JProp[jint_]:=Length@Select[FromJ[jint],#>0&];
-JDot[jint_]:=Total@Select[FromJ[jint]-1,#>0&];
-JRank[jint_]:=-Total@Select[FromJ[jint],#<0&];
-
-
+JSector[jint_]:=ToJ[If[#<=0, 0, 1]&/@FromJ[jint]];
+JProp[jint_]:=Length@Select[FromJ[jint], #>0&];
+JDot[jint_]:=Total@Select[FromJ[jint]-1, #>0&];
+JRank[jint_]:=-Total@Select[FromJ[jint], #<0&];
 IntegralWeight[jint_]:={-JProp[jint], -JDot[jint], -JRank[jint], Min[FromJ[jint]], jint};
 SortIntegrals[jints_]:=SortBy[jints, IntegralWeight];
 
 
-ToSquare[prop_]:=Module[{exp,loop,coe,mom,mass},
-exp = Exponent[prop, Loop];
-loop = Pick[Loop, exp, 2];
-If[loop==={}, Print["ToSquare: nonstandard denominator" -> prop]; Abort[]];
-loop = loop[[1]];
-coe = Coefficient[prop, loop, {2,1,0}];
-{mom, mass} = Expand[Expand[{Sqrt[coe[[1]]]loop+coe[[2]]/(2*Sqrt[coe[[1]]]),coe[[3]]-Power[coe[[2]],2]/(4*coe[[1]])}]/.SPToSTU];
-If[Intersection[Variables[mass], Loop]=!={}, Print["ToSquare: cannot make a squared denominator" -> prop]; Abort[]];
-{mom, mass}
-];
-ToSquareAll[proplist_]:=Transpose[ToSquare/@proplist];
+GetTopSector[jints_]:=If[Max[#]>0, _, 0]&/@GeneralizedTranspose[FromJ/@jints];
+GetTopPosition[jints_]:=Flatten@Position[GetTopSector[jints], _?(#===_&)];
 
 
-GenerateSquare[prop_, symbol_]:=Block[{coerule,linear,factor},
-coerule = CoefficientRules[prop, Loop];
-If[Max[Total/@Keys[coerule]]===2, Return[prop]];
-If[Max[Total/@Keys[coerule]]===0, Print["GenerateSquare: this propagator seems to be a constant :)" -> prop]; Abort[]];
-linear = FromCoefficientRules[Select[coerule, Total[Keys[#]]===1&], Loop];
-factor = Select[FactorList[linear][[All,1]], Intersection[Variables[#], Loop]=!={} && Intersection[Variables[#], IndepLeg]==={}&];
-If[Length[factor]=!=1, Print["GenerateSquare: cannot identify this denominator" -> prop]; Abort[]];
-factor[[1]]^2+prop/symbol
-];
+IntegralQ[exp_]:=Head[exp]===$JHead && First[exp]===Family && Length[FromJ[exp]]===Length[SPList[]];
+CheckIntegrals[jints_]:=If[#=!={}, Print["CheckIntegrals: something wrong with these integrals" -> #]; Abort[]]&@Pick[jints, IntegralQ/@jints, False];
 
 
-SPList:=Join[DeleteDuplicates[Join@@Outer[Times, Loop, Loop]], Join@@Outer[Times, Loop, IndepLeg]];
-SPListSymbol:=Symbol/@("ScalarProduct"<>ToStringInput@#&/@Range[Length@SPList]);
-DListSymbol:=Symbol/@("Denominator"<>ToStringInput@#&/@Range[Length@SPList]);
+(* ::Subsubsection::Closed:: *)
+(*propagators*)
 
 
-GetPropagatorMatrix[prop_, splist_]:=Coefficient[#, splist]&/@prop;
+SPList[]:=Join[DeleteDuplicates[Join@@Outer[Times, Loop, Loop]], Join@@Outer[Times, Loop, ReducedLeg]];
+SPListSymbol[]:=ScalarProducts/@Range[Length[SPList[]]];
+DListSymbol[]:=Denominators/@Range[Length[SPList[]]];
 
 
-CheckCompleteness[]:=Block[{rank},
-rank = MatrixRank@GetPropagatorMatrix[Propagator, SPList];
-If[rank < Length[SPList], Print["CheckCompleteness: propagators set is not complete. Try using ToCompleteExplicit to make it complete."]; Abort[]];
+CheckCompleteness[denominators_]:=Module[{rank},
+If[Length[denominators]>Length[SPList[]], Print["CheckCompleteness: too many denominators" -> denominators]; Abort[]];
+rank = GeneralizedMatrixRank[Coefficient[#/.Conservation, SPList[]]&/@denominators];
+If[rank < Length[SPList[]],
+Print["CheckCompleteness: denominators are not complete" -> denominators];
+Print["CheckCompleteness: try using ToCompleteExplicit[denominators] to make them complete."];
+Abort[]];
 ];
 
 
-ToComplete[de_]:=Module[{pde,all,index},
-If[Length[Loop]===0, Return[{}]];
-pde = Power[Join[DeleteDuplicates[Join@@Outer[Plus,Loop,Loop]/.(2a_:>a)],Join@@Outer[Plus,Loop,IndepLeg]],2];
-all = Expand@Join[de, pde]/.SPToSTU/.Thread[SPList->SPListSymbol];
-index = MaximalGroup[GetPropagatorMatrix[all, SPListSymbol]];
+(*denominators should be complete*)
+SPListToDListSymbol[denominators_]:=Module[{de,sol},
+de = Expand[denominators/.Conservation]/.Thread[SPList[] -> SPListSymbol[]];
+sol = Solve[Thread[de==DListSymbol[]], SPListSymbol[]][[1]];
+Thread[(Keys[sol]/.Thread[SPListSymbol[] -> SPList[]]) -> Values[sol]]
+];
+
+
+ToCompleteExplicit[denominators_]:=Module[{pde,all,index},
+pde = DeleteDuplicates[Flatten[Outer[Plus, Loop, #]&/@{Loop, ReducedLeg}]/.(2*a_ :> a)]^2;
+all = Join[denominators/.Conservation, pde];
+index = MaximalGroup[Coefficient[#, SPList[]]&/@all];
 all[[index]]
 ];
 
 
-ToCompleteExplicit[de_]:=ToComplete[de]/.Thread[SPListSymbol -> SPList];
+ToSquare[denominator_]:=Module[{loop,coe,mom,mass},
+loop = Pick[Loop, Exponent[denominator, Loop], 2];
+If[loop==={}, Return[$Failed]];
+loop = loop[[1]];
+coe = Coefficient[denominator/.Conservation, loop, {2, 1, 0}];
+{mom, mass} = Expand[Expand[{Sqrt[coe[[1]]]loop+coe[[2]]/(2*Sqrt[coe[[1]]]), coe[[3]]-coe[[2]]^2/(4*coe[[1]])}]/.ReducedReplacement];
+If[Intersection[Variables[mass], Loop]=!={}, Return[$Failed]];
+{mom, mass}
+];
+ToSquareAll[denominators_]:=If[!MemberQ[#, $Failed], GeneralizedTranspose[#], Print["ToSquareAll: cannot make squared denominators" -> denominators]; Abort[]]&@(ToSquare/@denominators);
+SquaredDenominators[denominators_]:=#[[1]]^2+#[[2]]&@ToSquareAll[denominators];
 
 
-SPListRule[complete_]:=Solve[Thread[complete==DListSymbol],SPListSymbol][[1]];
+(* ::Subsubsection::Closed:: *)
+(*analyze*)
 
 
-FeynmanPara[n_]:=Symbol/@("FeynmanParameter"<>ToStringInput@#&/@Range[n]);
-FeynmanParaRule:=Thread[FeynmanPara[Length[Propagator]] -> Range[Length[Propagator]]];
+FeynmanPara[n_]:=FeynmanParameters/@Range[n];
 
 
-EvaluateABC[denominator_]:=Module[{n,l,e,momentum,A,B,C,x,Ax,Bx,Cx},
-n = Length@denominator;
-l = Length@Loop;
-e = Length@IndepLeg;
-momentum = Join[Loop, IndepLeg];
+EvaluateABC[denominators_]:=Module[{n,l,e,de,A,B,C,x,Ax,Bx,Cx},
+n = Length[denominators];
+l = Length[Loop];
+e = Length[ReducedLeg];
 Table[
-A[i]=Table[Which[j==k,Coefficient[denominator[[i]]//Expand,Loop[[j]]^2],True,1/2 Coefficient[denominator[[i]]//Expand,Loop[[j]]Loop[[k]]]],{j,l},{k,l}];
-B[i]=Table[-1/2 Coefficient[denominator[[i]]//Expand,Loop[[j]]IndepLeg[[k]]],{j,l},{k,e}] . IndepLeg;
-C[i]=denominator[[i]]/.Thread[Loop->ConstantArray[0,l]],{i,n}];
-Ax = Total[FeynmanPara[n]Array[A,n]];
-Bx = Total[FeynmanPara[n]Array[B,n]];
-Cx = Total[FeynmanPara[n]Array[C,n]];
-{Ax,Bx,Cx}
+de = denominators[[i]]/.Conservation;
+A[i] = Table[Which[j===k, Coefficient[de, Loop[[j]]^2], True, 1/2*Coefficient[de, Loop[[j]]*Loop[[k]]]], {j, l}, {k, l}];
+B[i] = Table[-1/2*Coefficient[de, Loop[[j]]*ReducedLeg[[k]]], {j, l}, {k, e}] . ReducedLeg;
+C[i] = de/.Thread[Loop -> 0], {i, n}];
+Total[FeynmanPara[n]*Array[#, n]]&/@{A, B, C}
 ];
 
 
-EvaluateUF[denominator_]:=Module[{Ax,Bx,Cx,u,f,f0},
-{Ax,Bx,Cx} = EvaluateABC[denominator];
+EvaluateUF[denominators_]:=Module[{Ax,Bx,Cx,u,f,f0},
+{Ax, Bx, Cx} = EvaluateABC[denominators];
 u = If[Ax===0, 0, Expand[Det[Ax]]];
 If[u===0, Return[{0, 0, 0}]];
-f0 = -ToSquareAll[denominator][[2]] . FeynmanPara[Length[denominator]];
-f = Expand[Together[Expand[u(- Cx+ Bx . Inverse[Ax] . Bx)]/.SPToSTU]-u*f0];
-{u,f,f0}
+f0 = -ToSquareAll[denominators][[2]] . FeynmanPara[Length[denominators]];
+f = Expand[Together[Expand[u(-Cx+Bx . Inverse[Ax] . Bx)]/.ReducedReplacement]-u*f0];
+{u, f, f0}
 ];
 
 
-AnalyzeComponent[u_,f_,massterm_]:=Module[{var,loopnum,mass,fterms,vactest,vacQ},
-var = Sort@Variables[u];
-loopnum = Length[Intersection[Variables[If[Head[u]===Plus, u[[1]], u]], var]];
+AnalyzeComponent[u0_, f_, massterm_]:=Module[{var,loopnum,mass,fterms,vactest,vacQ},
+var = Sort[Variables[u0]];
+loopnum = Length[Intersection[Variables[If[Head[u0]===Plus, u0[[1]], u0]], var]];
 mass = Coefficient[massterm, var];
 fterms = If[Head[#]===Plus, List@@#, {#}]&@Expand[f];
 vactest = Table[If[Head@fterms[[i]]=!=Times, True, Length@Intersection[List@@fterms[[i]], var] < loopnum+1], {i, Length@fterms}];
 vacQ = And@@vactest;
-{vacQ, loopnum, var, mass}
+{u0, vacQ, loopnum, var, mass}
 ];
 
 
-AnalyzeTopology[{u_,f_,massterm_}, {cutpara_, presrule_}]:=Module[{components,info},
+AnalyzeTopology[denominators_]:=Module[{u,f,massterm,components,info},
+{u, f, massterm} = EvaluateUF[denominators];
 components = If[Head[#]===Times, List@@#, {#}]&@Factor[u];
-info = {#, Sequence@@AnalyzeComponent[#, f, massterm]}&/@components;
+info = AnalyzeComponent[#, f, massterm]&/@components;
 info = Select[info, #[[3]]>0&];
 info = Sort[info, #1[[3]]>=#2[[3]]&];
-info = Append[#, Intersection[cutpara, #[[4]]]]&/@info;
-info = Append[#, #[[4]]/.presrule]&/@info;
 info
 ];
 
 
-FactorizeFamily[denom_, patts_]:=Module[{u,f,massterm,info,index,u0,vacQ,var,mass,mono,tobeloop,mat,x,solved,redef},
-{u, f, massterm} = EvaluateUF[denom];
-info = AnalyzeTopology[{u, f, massterm}, {{}, {}}];
-index = PositionIndex[FeynmanPara[Length[denom]]];
-
+(*patts is in fact the indices for master integrals in the family specified by denominators, should only be non-negative integers*)
+FactorizeFamily[denominators_, patts_]:=Module[{info,index,u0,vacQ,loopnum,var,mass,mono,tobeloop,mat,x,solved,redef},
+info = AnalyzeTopology[denominators];
+index = PositionIndex[FeynmanPara[Length[denominators]]];
 Table[
-{u0, vacQ, var, mass} = info[[i, {1, 2, 4, 5}]];
+{u0, vacQ, loopnum, var, mass} = info[[i]];
 mono = If[Head[u0]===Plus, List@@u0, {u0}];
 If[vacQ===True && Count[mass, 1]===1 && Count[mass, 0]===Length[mass]-1, 
 mono = SortBy[mono, !MemberQ[Variables[#], Pick[var, mass, 1][[1]]]&]];
 tobeloop = Flatten[Variables[mono[[1]]]/.index];
-mat = Coefficient[#, Loop]&/@ToSquareAll[denom[[tobeloop]]][[1]];
-mat = RowReduce[Append[mat[[#]], -x[#]]&/@Range[Length[mat]]];
+mat = Coefficient[#, Loop]&/@ToSquareAll[denominators[[tobeloop]]][[1]];
+mat = GeneralizedRowReduce[Append[mat[[#]], -x[#]]&/@Range[Length[mat]]];
 solved = FirstPosition[#, 1]&/@mat//Flatten;
 redef = Table[Loop[[solved[[k]]]] -> Loop[[solved[[k]]]]-mat[[k]] . Append[Loop, 1], {k, Length[solved]}];
 redef = Thread[Keys[redef] -> (Values[redef]/.Thread[x/@Range[Length[mat]] -> Keys[redef]])];
-{Keys[redef], Expand[denom[[Flatten[var/.index]]]/.redef], patts[[All, Flatten[var/.index]]]}, {i, Length[info]}]
+{Keys[redef], Expand[denominators[[Flatten[var/.index]]]/.redef], patts[[All, Flatten[var/.index]]]}, {i, Length[info]}]
 ];
+
+
+(* ::Subsubsection::Closed:: *)
+(*scheme for eta*)
 
 
 PrescriptionOfLoop[loop_]:=If[Head[Prescription]===List, Pick[Prescription, Loop, loop][[1]], 1];
@@ -480,72 +492,58 @@ $Failed
 ];
 
 
-AnalyzeTopSector[topposi_]:=Module[{u,f,massterm,cutpara,pres,presrule,info},
-{u, f, massterm} = EvaluateUF[Propagator[[topposi]]];
-cutpara = If[Head[Cut]===List, Pick[FeynmanPara[Length@topposi], Cut[[topposi]], 1], {}];
-pres = PrescriptionOf/@Propagator[[topposi]];
-If[MemberQ[pres, $Failed], Print["AnalyzeTopSector: these propagators have conflict prescriptions" -> Pick[Propagator[[topposi]], pres, $Failed]]; Abort[]];
-presrule = Thread[FeynmanPara[Length@topposi] -> pres];
-info = AnalyzeTopology[{u, f, massterm}, {cutpara, presrule}];
-info/.Thread[FeynmanPara[Length@topposi] -> FeynmanPara[Length@Propagator][[topposi]]]
+AnalyzeTopSector[topposi_]:=Module[{info,cutinfo,preinfo},
+info = AnalyzeTopology[ReducedPropagator[[topposi]]];
+cutinfo = If[Head[Cut]===List, Cut[[topposi]], Table[0, Length[topposi]]];
+preinfo = PrescriptionOf/@ReducedPropagator[[topposi]];
+If[MemberQ[preinfo, $Failed], Print["AnalyzeTopSector: these denominators have conflict prescriptions" -> Pick[ReducedPropagator[[topposi]], preinfo, $Failed]]; Abort[]];
+info = {Sequence@@#, cutinfo[[First/@#[[4]]]], preinfo[[First/@#[[4]]]]}&/@info;
+info/.Thread[FeynmanPara[Length[topposi]] -> FeynmanPara[Length[ReducedPropagator]][[topposi]]]
 ];
 
 
-(*info0: {u0, vacQ, loop, var, mass, cutvar, pres}*)
-VacuumQ[info0_]:=info0[[2]] && info0[[6]]==={};
+(*info0: {u0, vacQ, loop, var, mass, cut, pres}*)
+VacuumQ[info0_]:=info0[[2]] && AllTrue[info0[[6]], #===0&];
 SingleMassQ[info0_]:=VacuumQ[info0] && Count[info0[[5]], 1]===1 && Count[info0[[5]], 0]===Length@info0[[5]]-1;
-PhaseVolumeQ[info0_]:=SameSetQ[info0[[4]], info0[[6]]] && Length[info0[[6]]]===info0[[3]]+1;
+PhaseVolumeQ[info0_]:=AllTrue[info0[[6]], #===1&] && Length[info0[[4]]]===info0[[3]]+1;
 EndingQ[info0_]:=SingleMassQ[info0] || PhaseVolumeQ[info0];
 
 
-Vacuum[1, 1] := -Gamma[-1 + ep];
-Vacuum[2, 3] := -Gamma[1 - ep]^2*Gamma[ep]*Gamma[-1 + 2*ep]/Gamma[2 - ep];
-Vacuum[3, 4] := Gamma[1 - ep]^3*Gamma[-1 + 2*ep]*Gamma[-2 + 3*ep]/Gamma[2 - ep];
-Vacuum[3, 5] := -Gamma[2 - 3*ep]*Gamma[1 - ep]^4*Gamma[ep]^2*Gamma[-1 + 3*ep]/(Gamma[2 - 2*ep]^2*Gamma[2 - ep]);
-Vacuum[4, 5] := -Gamma[1 - ep]^4*Gamma[-2 + 3*ep]*Gamma[-3 + 4*ep]/Gamma[2 - ep];
-Vacuum[a___] := (Print["Vacuum: undefined single-mass vacuum integral" -> {a}]; Abort[];);
-
-
-(* ::Subsubsection::Closed:: *)
-(*scheme for eta*)
-
-
-AllPossiblePosition[info0_, "Prescription"]:=Module[{u,vacQ,loopnum,var,mass,cutvar,pres,props},
-{u, vacQ, loopnum, var, mass, cutvar, pres} = info0;
-props = Pick[var, pres, -1];
-PutFirst[Complement[props, cutvar]/.FeynmanParaRule]
+AllPossiblePosition[info0_, "Prescription"]:=Module[{u,vacQ,loopnum,var,mass,cut,pres,props1,props2},
+{u, vacQ, loopnum, var, mass, cut, pres} = info0;
+PutFirst[First/@Intersection[Pick[var, pres, -1], Pick[var, cut, 0]]]
 ];
-AllPossiblePosition[info0_, "Mass"]:=Module[{u,vacQ,loopnum,var,mass,cutvar,pres,getmass,props,massiveprops,indepQ},
-{u, vacQ, loopnum, var, mass, cutvar, pres} = info0;
-Table[getmass[var[[i]]/.FeynmanParaRule] = mass[[i]], {i, Length@var}];
-props = Flatten@AllPossiblePosition[info0, "Propagator"];
+AllPossiblePosition[info0_, "Mass"]:=Module[{u,vacQ,loopnum,var,mass,cut,pres,props,getmass,massiveprops,indepQ},
+{u, vacQ, loopnum, var, mass, cut, pres} = info0;
+props = Flatten[AllPossiblePosition[info0, "Propagator"]];
+Table[getmass[First[var[[i]]]] = mass[[i]], {i, Length@var}];
 massiveprops = Select[props, getmass[#]=!=0&];
 massiveprops = GatherBy[massiveprops, getmass];
-indepQ[mprops_]:=!MemberQ[Variables[Values[SPToSTU]], getmass[mprops[[1]]]];
+indepQ[mprops_]:=!MemberQ[Variables[Values[ReducedReplacement]], getmass[mprops[[1]]]];
 Sort[massiveprops, Boole[indepQ[#1]]>=Boole[indepQ[#2]]&]
 ];
-AllPossiblePosition[info0_, "Propagator"]:=Module[{u,vacQ,loopnum,var,mass,cutvar,pres,branchlength,props},
-{u, vacQ, loopnum, var, mass, cutvar, pres} = info0;
+AllPossiblePosition[info0_, "Propagator"]:=Module[{u,vacQ,loopnum,var,mass,cut,pres,props,branchlength},
+{u, vacQ, loopnum, var, mass, cut, pres} = info0;
+props = GeneralizedTranspose[{Pick[var, cut, 0]}];
 branchlength[v_]:=Length[Complement[var, Variables[Coefficient[u, v, 1]]]];
-props = Transpose[{Complement[var, cutvar]}];
-Sort[props, branchlength[#1[[1]]]>=branchlength[#2[[1]]]&]/.FeynmanParaRule
+Map[First, Sort[props, branchlength[#1[[1]]]>=branchlength[#2[[1]]]&], {2}]
 ];
-AllPossiblePosition[info0_, "Branch"]:=Module[{u,vacQ,loopnum,var,mass,cutvar,pres,findbranch,branches},
-{u, vacQ, loopnum, var, mass, cutvar, pres} = info0;
+AllPossiblePosition[info0_, "Branch"]:=Module[{u,vacQ,loopnum,var,mass,cut,pres,findbranch,branches},
+{u, vacQ, loopnum, var, mass, cut, pres} = info0;
 (*two propgators in the same branch cannot appear in a single monomial of u*)
 findbranch[v_]:=Sort[Complement[var, Variables[Coefficient[u, v, 1]]]];
 branches = DeleteDuplicates[findbranch/@var];
-branches = Select[branches, Intersection[#, cutvar]==={}&];
-Sort[branches, Length@#1<=Length@#2&]/.FeynmanParaRule
+branches = Intersection[#, Pick[var, cut, 0]]&/@branches;
+Map[First, Sort[branches, Length@#1<=Length@#2&], {2}]
 ];
-AllPossiblePosition[info0_, "Loop"]:=Module[{u,vacQ,loopnum,var,mass,cutvar,pres,findloop,subs,loops},
-{u, vacQ, loopnum, var, mass, cutvar, pres} = info0;
+AllPossiblePosition[info0_, "Loop"]:=Module[{u,vacQ,loopnum,var,mass,cut,pres,findloop,subs,loops},
+{u, vacQ, loopnum, var, mass, cut, pres} = info0;
 (*x1 x2 + x2 x3 + x3 x1 \[Equal] x1 (x2 + x3) + x2 x3 means x2 and x3 are in the same loop*)
 findloop[sub_]:=Sort[Select[If[Head[u]===Plus, List@@u, {u}]*sub^-1, PolynomialQ]];
 subs = Times@@@Subsets[var, {loopnum-1}];
 loops = DeleteDuplicates@Select[findloop/@subs, #=!={}&];
-loops = Select[loops, Intersection[#, cutvar]==={}&];
-Sort[loops, Length@#1<=Length@#2&]/.FeynmanParaRule
+loops = Intersection[#, Pick[var, cut, 0]]&/@loops;
+Map[First, Sort[loops, Length@#1<=Length@#2&], {2}]
 ];
 AllPossiblePosition[info0_, "All"]:=PutFirst[Join@@AllPossiblePosition[info0, "Propagator"]];
 AllPossiblePosition[info0_, mode_]:=(Print["AllPossiblePosition: you are using an undefined mode to insert eta: "<>ToStringInput[mode]<>"."];
@@ -570,21 +568,21 @@ AMFPosition[topposi_, mode_]:=If[topposi==={}, {}, AMFCandidate[AnalyzeTopSector
 AMFPosition[topposi_, modelist_List]:=GetFirst[Select[AMFPosition[topposi, #]&/@modelist, #=!={}&]];
 
 
-AMFEtaC[posi_]:=ConstantArray[0, Length[Propagator]]-Total[UnitVector[Length[Propagator], #]&/@posi];
+AMFEtaC[posi_]:=ConstantArray[0, Length[ReducedPropagator]]-Total[UnitVector[Length[ReducedPropagator], #]&/@posi];
 
 
 (* ::Subsubsection::Closed:: *)
 (*boundary*)
 
 
-BranchToLoop[candidate_]:=If[Det@#===0, $Failed, Thread[Loop->Inverse[#] . Loop]]&@Normal[CoefficientArrays[candidate, Loop]][[2]];
+BranchToLoop[candidate_]:=If[Det@#===0, $Failed, Thread[Loop -> Inverse[#] . Loop]]&@Normal[CoefficientArrays[candidate, Loop]][[2]];
 
 
 BranchScale[branch_, scale_]:=Table[If[And@@(FreeQ[branch[[i]], #]&/@Pick[Loop, scale, 1]), 0, 1], {i, Length@branch}];
 
 
 FindAllRegion[topposi_]:=Module[{branch0,branch,cutbranch,cutposi,trans,patt,regions,pres},
-branch0 = ToSquareAll[Propagator][[1]]/.Thread[IndepLeg -> 0];
+branch0 = ToSquareAll[ReducedPropagator][[1]]/.Thread[ReducedLeg -> 0];
 branch = DeleteDuplicates[branch0[[topposi]]];
 cutbranch = If[Head[Cut]===List, Pick[branch0, Cut, 1], {}];
 cutposi = Flatten@Table[Position[Expand[branch-cutbranch[[i]]], 0], {i, Length@cutbranch}];
@@ -600,7 +598,7 @@ regions[[All,1]]
 ];
 
 
-RegionRule[patt_]:=Thread[Loop->Power[et, patt/2]Loop];
+RegionRule[patt_]:=Thread[Loop -> Power[$Eta, patt/2]Loop];
 
 
 ExplicitRetionRule[region_]:=Thread[Keys[region[[1]]] -> (Values[region[[1]]]/.RegionRule[region[[2]]])];
@@ -608,26 +606,26 @@ ExplicitRetionRule[region_]:=Thread[Keys[region[[1]]] -> (Values[region[[1]]]/.R
 
 RegionPower[integrals_, region_]:=Module[{trans,scale,fullde,factor,powers,p,behavior,beh},
 {trans, scale} = region;
-fullde = Expand[Propagator/.trans/.RegionRule[scale]];
-factor = If[FreeQ[#, et], 1, et]&/@fullde;
-powers = p/@Range[Length@Propagator];
-behavior = Expand[(2-ep)Total[scale]-Total@Pick[powers, factor, et]];
+fullde = Expand[ReducedPropagator/.trans/.RegionRule[scale]];
+factor = If[FreeQ[#, $Eta], 1, $Eta]&/@fullde;
+powers = p/@Range[Length@ReducedPropagator];
+behavior = Expand[(2-$Eps)Total[scale]-Total@Pick[powers, factor, $Eta]];
 beh[mi_]:=behavior/.Thread[powers -> FromJ[mi]];
 beh/@integrals
 ];
 
 
-BoundaryPattern[powers_]:=Block[{group,standard,powers2},
+BoundaryPattern[powers_]:=Module[{group,standard,powers2},
 group = Gather[powers[[All,1]], IntegerQ[Expand[#1-#2]]&];
 Table[standard[group[[i,j]]] = group[[i,1]], {i, Length[group]}, {j, Length[group[[i]]]}];
 powers2 = standard[#[[1]]] -> Expand[# - standard[#[[1]]]]&/@powers;
-#[[1,1]] + Max/@Transpose[#[[All,2]]]&/@GatherBy[powers2, Keys]
+#[[1,1]] + Max/@GeneralizedTranspose[#[[All,2]]]&/@GatherBy[powers2, Keys]
 ];
 
 
 FactorSum[exp_Plus]:=Module[{gcd},
 gcd = PolynomialGCD@@exp;
-{gcd, Plus@@(Factor[List@@exp/gcd])}
+{gcd, Plus@@(Factor[List@@exp*gcd^-1])}
 ];
 
 
@@ -641,31 +639,31 @@ Factor[Times@@factorsum[[All,1]]*others]*Times@@factorsum[[All,2]]
 ];
 
 
-BoundaryIntegrands[integrals_,border_,region_]:=Module[{trans,scale,fullde,factor,expde,completede,sptoD,structure,rules,x,rulex,rules0,powers,p,integrand,behavior,int,integrands},
+BoundaryIntegrands[integrals_, border_, region_]:=Module[{trans,scale,fullde,factor,expde,completede,sptoD,structure,rules,x,rulex,rules0,powers,p,integrand,behavior,int,integrands},
 {trans, scale} = region;
-fullde = Expand[Propagator/.trans/.RegionRule[scale]];
-factor = If[FreeQ[#,et], 1, et]&/@fullde;
-fullde = Expand[fullde*factor^-1]/.SPToSTU/.Thread[SPList->SPListSymbol];
-expde = Coefficient[fullde, et, 0];
-completede = ToComplete[expde[[GetTopPosition[integrals]]]];
-sptoD = SPListRule[completede];
-fullde = Expand[fullde/.sptoD];
-expde = Expand[expde/.sptoD];
+fullde = Expand[ReducedPropagator/.trans/.RegionRule[scale]];
+factor = If[FreeQ[#, $Eta], 1, $Eta]&/@fullde;
+fullde = Expand[fullde*factor^-1];
+expde = Coefficient[fullde, $Eta, 0];
+completede = ToCompleteExplicit[expde[[GetTopPosition[integrals]]]];
+sptoD = SPListToDListSymbol[completede];
+fullde = Expand[fullde/.sptoD]/.ReducedReplacement;
+expde = Expand[expde/.sptoD]/.ReducedReplacement;
 
-structure = Coefficient[#, et, {0, -1/2, -1}]&/@fullde;
+structure = Coefficient[#, $Eta, {0, -1/2, -1}]&/@fullde;
 rules = Thread[Flatten[Table[x[i, j], {i, Length@expde}, {j, 3}]] -> Flatten[structure]];
 rulex = Flatten[If[Length@#===1, {}, Thread[#[[2;;]] -> #[[1]]]]&/@(Keys/@GatherBy[rules, Values])];
 rules0 = Select[rules, #[[2]]===0&];
 
 powers = p/@Range[Length@expde];
-integrand = Times@@Table[Power[x[i, 1]+x[i, 2]Power[et, -1/2]+x[i, 3]/et, -p[i]], {i, Length@expde}]/.rules0/.rulex;
-integrand = Together[SeriesCoefficient[integrand, {et, Infinity, #}]&/@Range[0, Max[border]]];
+integrand = Times@@Table[Power[x[i, 1]+x[i, 2]Power[$Eta, -1/2]+x[i, 3]*$Eta^-1, -p[i]], {i, Length@expde}]/.rules0/.rulex;
+integrand = Together[SeriesCoefficient[integrand, {$Eta, Infinity, #}]&/@Range[0, Max[border]]];
 integrand = integrand/.rules;
 
 int[k_]:=integrand[[;;border[[k]]+1]]/.Thread[powers -> FromJ[integrals[[k]]]];
 integrands = int/@Range[Length[integrals]];
 
-{completede, SimplifyIntegrand[integrands]}
+{SquaredDenominators[completede], SimplifyIntegrand[integrands]}
 ];
 
 
@@ -673,21 +671,21 @@ ApartRationals[rationals_]:=Module[{apart},
 apart[rat_List,var_]:=Module[{num,de,apartde},
 num = Numerator@rat;
 de = Denominator@rat;
-apartde = Apart[1/de, var];
+apartde = Apart[de^-1, var];
 Flatten[num(If[Head@#===Plus, List@@#, {#}]&/@apartde)]
 ];
-Fold[apart, {#}, DListSymbol]&/@rationals
+Fold[apart, {#}, DListSymbol[]]&/@rationals
 ];
 
 
 LaportaIntegrals[term_]:=Module[{ruled},
-ruled = CoefficientRules[term//Denominator, DListSymbol];
+ruled = CoefficientRules[Denominator[term], DListSymbol[]];
 If[Length@ruled=!=1, Print["LaportaIntegrals: denominator is not a monomial of DListSymbol" -> term]; Abort[]];
-ruled[[1,1]]-#[[1]]->#[[2]]/ruled[[1,2]]&/@CoefficientRules[term//Numerator, DListSymbol]
+ruled[[1,1]]-#[[1]] -> #[[2]]*ruled[[1, 2]]^-1&/@CoefficientRules[Numerator[term], DListSymbol[]]
 ];
 
 
-BoundaryIntegrals[completede_,integrands_]:=Module[{finddiff,analyze,familyde,partition,integrands2,apartdes,family,familyrule,families,integrals},
+BoundaryIntegrals[completede_,integrands_]:=Module[{finddiff,analyze,partition,integrands2,apartdes,family,familyrule,families,integrals},
 finddiff[list_,di_]:=Module[{tmp},
 tmp = Cases[list, Plus[di, a_]:>a];
 If[tmp==={}, 0, tmp[[1]]]
@@ -695,20 +693,18 @@ If[tmp==={}, 0, tmp[[1]]]
 
 analyze[term_]:=Module[{factors},
 factors = FactorList[Denominator[term]][[All,1]];
-finddiff[factors, #]&/@DListSymbol
+finddiff[factors, #]&/@DListSymbol[]
 ];
-
-familyde[fam_]:=ReplaceAll[completede,Thread[SPListSymbol->SPList]] + fam;
 
 partition = Length/@integrands;
 integrands2 = Join@@integrands;
-apartdes = ApartRationals[1/Denominator[integrands2]];
+apartdes = ApartRationals[Denominator[integrands2]^-1];
 apartdes = Together[Table[Plus@@@GatherBy[apartdes[[i]], analyze], {i, Length@apartdes}]];
 integrands2 = Numerator[integrands2]*apartdes;
 
 Table[
 family = analyze[integrands2[[i, j]]];
-familyrule = Thread[DListSymbol->DListSymbol-family];
+familyrule = Thread[DListSymbol[] -> DListSymbol[]-family];
 integrands2[[i, j]] = {family, LaportaIntegrals[integrands2[[i, j]]/.familyrule]}, 
 {i, Length@integrands2}, {j, Length@integrands2[[i]]}];
 
@@ -716,7 +712,7 @@ families = DeleteDuplicates[Join@@integrands2[[All, All, 1]]];
 integrals[i_, fam_]:={};
 Table[integrals[i, integrands2[[i, j, 1]]] = integrands2[[i, j, 2]], {i, Length@integrands2}, {j, Length@integrands2[[i]]}];
 
-Table[{#[[1]]^2+#[[2]]&@ToSquareAll[familyde@families[[i]]], DynamicPartition[integrals[#, families[[i]]]&/@Range[Length@integrands2], partition]}, {i, Length@families}]
+Table[{completede+families[[i]], DynamicPartition[integrals[#, families[[i]]]&/@Range[Length@integrands2], partition]}, {i, Length@families}]
 ];
 
 
@@ -729,8 +725,8 @@ allintegrals = DeleteDuplicates[Keys/@Flatten[boundary[[i,2]],2]];
 
 SaveGlobalVariables[thisid];
 If[Head[Cut]===List,
-cutde = Pick[Propagator/.region[[1]], Cut, 1];
-cut = If[MemberQ[Expand[#-cutde]/.SPToSTU, 0], 1, 0]&/@prop;
+cutde = Pick[ReducedPropagator/.region[[1]], Cut, 1];
+cut = If[MemberQ[Expand[#-cutde]/.ReducedReplacement, 0], 1, 0]&/@prop;
 If[Count[cut, 1]=!=Count[Cut, 1], Print["ReduceBoundary: eta may have been inserted to cut denominators."]; Abort[]];
 AMFlowInfo["Cut"] = cut];
 AMFlowInfo["Propagator"] = prop;
@@ -744,11 +740,23 @@ f[___]:=ConstantArray[0, Length@masters];
 Table[f[FromJ@rules[[k, 1]]] = rules[[k, 2]], {k, Length@rules}];
 table = Table[
 str = boundary[[i, 2, j, k]];
-coe = Together[Total[f[#[[1]]]*#[[2]]&/@str]/.IBPRule];
+coe = Together[Total[f[#[[1]]]*#[[2]]&/@str]/.Numeric];
 If[coe===0, coe = ConstantArray[0, Length@masters]];
 coe, {j, Length@boundary[[i,2]]}, {k,Length@boundary[[i,2,j]]}];
 {powers, config, masters, table}], {i, Length@boundary}]
 ];
+
+
+(* ::Subsubsection::Closed:: *)
+(*single-mass vacuum*)
+
+
+Vacuum[1, 1] := -Gamma[-1 + $Eps];
+Vacuum[2, 3] := -Gamma[1 - $Eps]^2*Gamma[$Eps]*Gamma[-1 + 2*$Eps]/Gamma[2 - $Eps];
+Vacuum[3, 4] := Gamma[1 - $Eps]^3*Gamma[-1 + 2*$Eps]*Gamma[-2 + 3*$Eps]/Gamma[2 - $Eps];
+Vacuum[3, 5] := -Gamma[2 - 3*$Eps]*Gamma[1 - $Eps]^4*Gamma[$Eps]^2*Gamma[-1 + 3*$Eps]/(Gamma[2 - 2*$Eps]^2*Gamma[2 - $Eps]);
+Vacuum[4, 5] := -Gamma[1 - $Eps]^4*Gamma[-2 + 3*$Eps]*Gamma[-3 + 4*$Eps]/Gamma[2 - $Eps];
+Vacuum[a___] := (Print["Vacuum: undefined single-mass vacuum integral" -> {a}]; Abort[];);
 
 
 (* ::Subsection::Closed:: *)
@@ -792,7 +800,7 @@ AMFSystemRead[sysid_, keyword_]:=GetFile[AMFSystemPathTo[sysid, keyword]];
 
 AMFSystemInitialize[sysid_, preferred_, etac_]:=Module[{thisid},
 SaveGlobalVariables[thisid];
-AMFlowInfo["Propagator"] = Propagator + et*etac;
+AMFlowInfo["Propagator"] = ReducedPropagator + $Eta*etac;
 PrintGlobalVariables[];
 AMFSystemWrite[sysid, "Config", ExtractGlobalVariables[]];
 AMFSystemWrite[sysid, "Preferred", preferred];
@@ -805,7 +813,7 @@ Print[StringTemplate["AMFSystemDifferentialEquation: preparing differential equa
 time1 = AbsoluteTime[];
 SaveGlobalVariables[thisid];
 DefineGlobalVariables[AMFSystemRead[sysid, "Config"]];
-res = BlackBoxDiffeq[AMFSystemRead[sysid, "Preferred"], {et}, AMFSystemPathTo[sysid, "DiffeqSetup"]];
+res = BlackBoxDiffeq[AMFSystemRead[sysid, "Preferred"], {$Eta}, AMFSystemPathTo[sysid, "DiffeqSetup"]];
 AMFSystemWrite[sysid, "Masters", res[[1]]];
 AMFSystemWrite[sysid, "Diffeq", res[[3, 1]]];
 LoadGlobalVariables[thisid];
@@ -886,7 +894,7 @@ Print[StringTemplate["AMFSystemBoundaryCondition: boundary integrals for system 
 AMFSystemDirection[sysid_]:=Module[{thisid,prop,pres,direction},
 SaveGlobalVariables[thisid];
 DefineGlobalVariables[AMFSystemRead[sysid, "Config"]];
-prop = Select[Propagator, !FreeQ[#, et]&];
+prop = Select[ReducedPropagator, !FreeQ[#, $Eta]&];
 pres = PrescriptionOf[Total[Variables[prop]]];
 If[pres===$Failed, Print["AMFSystemDirection: cannot define a self-consistent direction for continuation."]; Abort[]];
 direction = If[pres===-1, "Im", "NegIm"];
@@ -937,7 +945,7 @@ cutcom = Select[info, PhaseVolumeQ];
 AMFSystemSetupMaster[sysid_, preferred_, schemes_List]:=Module[{endingQ,scheme},
 endingQ = AMFSystemEndingQ[preferred, #]&/@schemes;
 If[AllTrue[endingQ, TrueQ],
-AMFSystemSetup[sysid, preferred, Table[0, Length[Propagator]]];
+AMFSystemSetup[sysid, preferred, Table[0, Length[ReducedPropagator]]];
 AMFSystemWrite[sysid, "GlobalPreferred", {preferred, Table[1, Length[preferred]], preferred, Identity}];
 {sysid},
 scheme = Pick[schemes, endingQ, False][[1]];
@@ -956,7 +964,7 @@ info = AnalyzeTopSector[posi];
 cutcom = Select[info, PhaseVolumeQ];
 SaveGlobalVariables[thisid];
 UnsetGlobalVariables[{"Prescription", "Cut"}];
-prefactor = ConstantArray[2 (Pi^(2-ep)*(2Pi)^(2ep-4))^cutcom[[1,3]] (-1)^(cutcom[[1,3]]+1), Length[preferred]];
+prefactor = ConstantArray[2 (Pi^(2-$Eps)*(2Pi)^(2$Eps-4))^cutcom[[1,3]] (-1)^(cutcom[[1,3]]+1), Length[preferred]];
 etac = AMFEtaC@AMFPosition[posi, $AMFMode];
 AMFSystemSetup[sysid, preferred, etac];
 AMFSystemWrite[sysid, "GlobalPreferred", {preferred, prefactor, preferred, Im}];
@@ -965,7 +973,7 @@ LoadGlobalVariables[thisid];
 ];
 AMFSystemSetupMaster[sysid_, preferred_, "SingleMass"]:=Module[{posi,faminfo,thisid,loop,prop,mas,drop,droploop,jpre,prefactor,m,n,etac},
 posi = GetTopPosition[preferred];
-faminfo = FactorizeFamily[Propagator[[posi]]/.Thread[IndepLeg -> 0], FromJ[#][[posi]]&/@preferred];
+faminfo = FactorizeFamily[ReducedPropagator[[posi]]/.Thread[ReducedLeg -> 0], FromJ[#][[posi]]&/@preferred];
 Table[
 SaveGlobalVariables[thisid];
 {loop, prop, mas} = faminfo[[i]];
@@ -978,8 +986,8 @@ AMFlowInfo["Replacement"] = {droploop^2 -> -1};
 AMFlowInfo["Propagator"] = ToCompleteExplicit[Drop[prop, {drop}]];
 AMFlowInfo["Numeric"] = {};
 UnsetGlobalVariables[{"Prescription", "Cut"}];
-jpre = ToJ[PadRight[Drop[#, {drop}], Length[Propagator]]]&/@mas;
-prefactor = Simplify[((-1)^(-n)*Gamma[2-ep-m]*Gamma[-2+ep+m+n])/(Gamma[2-ep]*Gamma[n])/.{n -> mas[[All, drop]], m -> Total/@mas-mas[[All, drop]]-(Length[loop]-1)*(2-ep)}];
+jpre = ToJ[PadRight[Drop[#, {drop}], Length[ReducedPropagator]]]&/@mas;
+prefactor = Simplify[((-1)^(-n)*Gamma[2-$Eps-m]*Gamma[-2+$Eps+m+n])*(Gamma[2-$Eps]*Gamma[n])^-1/.{n -> mas[[All, drop]], m -> Total/@mas-mas[[All, drop]]-(Length[loop]-1)*(2-$Eps)}];
 etac = AMFEtaC@AMFPosition[GetTopPosition[jpre], $AMFMode];
 AMFSystemSetup[sysid+i-1, DeleteDuplicates[jpre], etac];
 AMFSystemWrite[sysid+i-1, "GlobalPreferred", {preferred, prefactor, jpre, Identity}];
@@ -1117,7 +1125,7 @@ all = Table[
 sol = AMFSystemRead[sysid, "Solution"];
 epslist = AMFSystemRead[sysid, "EpsList"];
 If[!SubsetQ[Keys[sol], local], Print["AMFSystemCombineSolution: some boundary integrals have not been solved yet in this system" -> sysid]; Abort[]];
-Thread[global -> Transpose[coe/.ep -> #&/@epslist]*op[local/.sol]], {sysid, sysids}];
+Thread[global -> GeneralizedTranspose[coe/.$Eps -> #&/@epslist]*op[local/.sol]], {sysid, sysids}];
 If[SameQ@@Keys[all]=!=True, Print["AMFSystemCombineSolution: unmatched systems" -> sysids]; Abort[]];
 Thread[Keys[all][[1]] -> Times@@Values[all]]
 ];
@@ -1142,6 +1150,9 @@ CacheDirectory[key_]:=FileNameJoin[{If[$FrontEnd===Null, $InputFileName, Noteboo
 
 
 BlackBoxReduce[jints_, jpreferred_, dir_:Unevaluated[CacheDirectory["reduce"]]]:=Block[{dir0,top,rank,dot,res},
+CheckCompleteness[ReducedPropagator];
+CheckIntegrals[jints];
+CheckIntegrals[jpreferred];
 If[jints==={}, Return[{{}, {}}]];
 If[Loop==={}, Return[{{ToJ[{}]}, {ToJ[{}] -> {1}}}]];
 dir0 = Evaluate[dir];
@@ -1156,6 +1167,8 @@ res
 
 
 BlackBoxDiffeq[jpreferred_, vars_, dir_:Unevaluated[CacheDirectory["diffeq"]]]:=Block[{dir0,top,rank,dot,res},
+CheckCompleteness[ReducedPropagator];
+CheckIntegrals[jpreferred];
 If[jpreferred==={}, Print["BlackBoxDiffeq: no preferred masters input."]; Abort[]];
 dir0 = Evaluate[dir];
 top = GetTopSector[jpreferred];
@@ -1169,9 +1182,12 @@ res
 
 
 BlackBoxAMFlow[jints_, epslist_, dir_:Unevaluated[CacheDirectory["amflow"]]]:=Block[{times,$AMFDirectory,time1,masters,rules,time2,sol,sysids,zeroints,timef},
+CheckCompleteness[ReducedPropagator];
+CheckIntegrals[jints];
 Print["BlackBoxAMFlow: started."];
 times = AbsoluteTime[];
 $AMFDirectory = Evaluate[dir];
+Print[StringTemplate["BlackBoxAMFlow: working directory is `1`."][ToStringInput[$AMFDirectory]]];
 
 Print["BlackBoxAMFlow: reducing target integrals."];
 time1 = AbsoluteTime[];
@@ -1194,14 +1210,13 @@ time2 = AbsoluteTime[];
 Print[StringTemplate["BlackBoxAMFlow: amflow systems solved in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
 
 If[!SubsetQ[Keys[sol], masters], Print["BlackBoxAMFlow: some master integrals have not been solved yet."]; Abort[]];
-sol = Transpose[masters/.sol];
-sol = Transpose@Table[(Values[rules]/.ep -> epslist[[i]]) . sol[[i]], {i, Length[epslist]}];
+sol = GeneralizedTranspose[masters/.sol];
+sol = GeneralizedTranspose@Table[(Values[rules]/.$Eps -> epslist[[i]]) . sol[[i]], {i, Length[epslist]}];
 sol = Thread[Keys[rules] -> sol]];
 
 zeroints = Complement[jints, Keys[rules]];
 sol = Join[sol, Thread[zeroints -> ConstantArray[0, {Length[zeroints], Length[epslist]}]]];
 If[$DeleteBlackBoxDirectory===True, DeleteDir[$AMFDirectory]];
-
 timef = AbsoluteTime[];
 Print[StringTemplate["BlackBoxAMFlow: finished in `1`s."][ToStringInput[Ceiling[timef-times]]]];
 
@@ -1210,10 +1225,7 @@ sol
 
 
 (* ::Subsubsection::Closed:: *)
-(*applications*)
-
-
-FitEps[epslist_, vlist_, leading_]:=Fit[Transpose[{epslist, vlist}], Power[ep, leading+Range[0, Length@epslist-1]], ep];
+(*application 1*)
 
 
 GenerateNumericalConfig[goal_, order_]:=Block[{loop,number,eps0,epslist,singlepre,workpre,xorder},
@@ -1230,26 +1242,31 @@ xorder = 4*singlepre;
 ];
 
 
-SolveIntegrals[jints_, goal_, order_]:=Block[{time1,epslist0,$WorkingPre,$XOrder,epslist,sol,time2},
+FitEps[epslist_, vlist_, leading_]:=Block[{$MinPrecision = $WorkingPre, $MaxPrecision = $WorkingPre, data},
+data = GeneralizedTranspose[N[{epslist, vlist}, $WorkingPre]];
+Chop[Fit[data, Power[$Eps, leading+Range[0, Length[epslist]-1]], $Eps], 10^-$ChopPre]
+];
+
+
+SolveIntegrals[jints_, goal_, order_]:=Block[{time1,epslist0,$WorkingPre,$XOrder,epslist,sol,leading,time2},
 Print["SolveIntegrals: please note that the option value of \"WorkingPre\" and \"XOrder\" will not affect this function at all."];
 Print["SolveIntegrals: started."];
 time1 = AbsoluteTime[];
 {epslist0, $WorkingPre, $XOrder} = GenerateNumericalConfig[goal, order];
-epslist = epslist0 + 1/2 * (4-$D0);
+epslist = epslist0+(4-$D0)*1/2;
 Print[StringTemplate["SolveIntegrals: integrals will be evaluated at `1` different eps values `2`."][ToStringInput[Length[epslist]], ToStringInput[epslist]]];
 Print[StringTemplate["SolveIntegrals: working precision is `1` and truncated order is `2`."][ToStringInput[$WorkingPre], ToStringInput[$XOrder]]];
-
 sol = BlackBoxAMFlow[jints, epslist];
-
-sol = Thread[Keys[sol] -> N[#, goal]]&@Block[{$MinPrecision = $WorkingPre, $MaxPrecision = $WorkingPre, leading, tmp},
 leading = -2*Length[Loop];
-tmp = FitEps[epslist0, #, leading]&/@N[Values[sol], $WorkingPre];
-Chop[Normal@Series[tmp, {ep, 0, leading + order}], 10^-$ChopPre]];
-
+sol = Thread[Keys[sol] -> N[Normal@Series[FitEps[epslist0, #, leading]&/@Values[sol], {$Eps, 0, order+leading}], goal]];
 time2 = AbsoluteTime[];
 Print[StringTemplate["SolveIntegrals: finished in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
 sol
 ];
+
+
+(* ::Subsubsection::Closed:: *)
+(*application 2*)
 
 
 ExpandGaugeX[dir_]:=Module[{name,template,rule,time},
@@ -1295,14 +1312,25 @@ Print[StringTemplate["ExpandGaugeX: integrals expanded in `1`s."][ToStringInput[
 ];
 
 
+GenerateSquare[prop_, symbol_]:=Module[{coerule,linear,factor},
+coerule = CoefficientRules[prop, Loop];
+If[Max[Total/@Keys[coerule]]===2, Return[prop]];
+If[Max[Total/@Keys[coerule]]===0, Print["GenerateSquare: this propagator seems to be a constant :)" -> prop]; Abort[]];
+linear = FromCoefficientRules[Select[coerule, Total[Keys[#]]===1&], Loop];
+factor = Select[FactorList[linear][[All,1]], Intersection[Variables[#], Loop]=!={} && Intersection[Variables[#], ReducedLeg]==={}&];
+If[Length[factor]=!=1, Print["GenerateSquare: cannot identify this denominator" -> prop]; Abort[]];
+factor[[1]]^2+prop*symbol^-1
+];
+
+
 SolveIntegralsGaugeLink[jints_, goal_, order_]:=Block[{time1,symbol,posi,dir,master,table,extra,masterde,vars,diffeq,epslist0,$WorkingPre,$XOrder,epslist,min,sol,fit,time2},
 Print["SolveIntegralsGaugeLink: please note that the option value of \"WorkingPre\" and \"XOrder\" will not affect this function at all."];
 Print["SolveIntegralsGaugeLink: started."];
 time1 = AbsoluteTime[];
 symbol = Symbol[ToStringInput[Family]<>"x"];
 SaveGlobalVariables[symbol];
-AMFlowInfo["Propagator"] = GenerateSquare[#, symbol]&/@Propagator;
-posi = If[!FreeQ[Propagator[[#]], symbol], #, Nothing[]]&/@Range[Length[Propagator]];
+AMFlowInfo["Propagator"] = GenerateSquare[#, symbol]&/@ReducedPropagator;
+posi = If[!FreeQ[ReducedPropagator[[#]], symbol], #, Nothing[]]&/@Range[Length[ReducedPropagator]];
 If[posi==={}, 
 Print["SolveIntegralsGaugeLink: nothing to do with the propagators. Use SolveIntegrals instead."]; 
 Return[SolveIntegrals[jints, goal, order]]];
@@ -1325,16 +1353,16 @@ Print[StringTemplate["SolveIntegralsGaugeLink: integrals will be evaluated at `1
 Print[StringTemplate["SolveIntegralsGaugeLink: working precision is `1` and truncated order is `2`."][ToStringInput[$WorkingPre], ToStringInput[$XOrder]]];
 
 min = Block[{factors, zero, rationscale, polelist}, 
-factors = FactorList[Times@@(diffeq/.ep -> epslist[[1]]//Denominator//Flatten)][[2;;,1]];
+factors = FactorList[Times@@(diffeq/.$Eps -> epslist[[1]]//Denominator//Flatten)][[2;;,1]];
 zero[poly_]:=If[#=!={}, symbol/.#, {}]&/@NSolve[poly==0, symbol, WorkingPrecision -> $WorkingPre];
 rationscale = Power[10, -20];
 polelist = Rationalize[Join@@(zero/@factors), rationscale];
 Rationalize[Select[polelist, #=!=0&]//Abs, rationscale]//Min];
 
-AMFlowInfo["Propagator"] = Propagator/.symbol -> 1/10*min;
+AMFlowInfo["Propagator"] = ReducedPropagator/.symbol -> 1/10*min;
 sol = BlackBoxAMFlow[masterde, epslist, CacheDirectory["solveint_gauge_amflow"]];
 If[!SubsetQ[Keys[sol], masterde], Print["SolveIntegralsGaugeLink: some master integrals have not been solved yet."]; Abort[]];
-sol = Thread[epslist -> Transpose[masterde/.sol]];
+sol = Thread[epslist -> GeneralizedTranspose[masterde/.sol]];
 PutFile[{symbol -> 1/10*min, sol}, FileNameJoin[{dir, "boundary"}]];
 LoadGlobalVariables[symbol];
 
@@ -1343,7 +1371,7 @@ sol = GetFile[FileNameJoin[{dir, "solution"}]];
 fit = Block[{$MinPrecision = $WorkingPre, $MaxPrecision = $WorkingPre, leading, jintsvalue},
 leading = -2*Length[Loop];
 jintsvalue = FitEps[epslist0, #, leading]&/@Values[sol];
-Chop[Series[#, {ep, 0, leading + order}]&/@jintsvalue//Normal, 10^-$ChopPre]];
+Chop[Series[#, {$Eps, 0, leading + order}]&/@jintsvalue//Normal, 10^-$ChopPre]];
 
 time2 = AbsoluteTime[];
 Print[StringTemplate["SolveIntegralsGaugeLink: finished in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
