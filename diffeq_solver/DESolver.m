@@ -136,7 +136,7 @@ $MaxExtraPrecision = Infinity;
 (*basic*)
 
 
-(* ::Subsubsection::Closed:: *)
+(* ::Subsubsection:: *)
 (*debug & helper*)
 
 
@@ -186,7 +186,7 @@ MapRationalExpansion[nummap_, demap_, expansions_]:=InnerRationalExpansion[numma
 ToStringInput[exp_]:=ToString[exp, InputForm];
 
 
-(* ::Subsubsection::Closed:: *)
+(* ::Subsubsection:: *)
 (*equation analysis*)
 
 
