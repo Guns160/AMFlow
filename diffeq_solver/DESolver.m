@@ -160,7 +160,7 @@ Coefficient[fit,eps,leading+Range[0,Length@rule-1]]
 (*exp should have at least one row*)
 EvaluateExpansion[exp_, x0_]:=Fold[Inner[Times, #2, #1, Plus]&, exp, {Prepend[Power[Log[x0], Range[Length[exp]-1]], 1], Power[x0, Range[0, Length[exp[[1]]]-1]]}];
 Attributes[EvaluateAsymptoticExpansion] = {Listable};
-EvaluateAsymptoticExpansion[mu_ -> exp_, x0_]:=Power[x0, mu]*EvaluateExpansion[exp, x0];
+EvaluateAsymptoticExpansion[mu_ -> exp_, x0_]:=Power[x0, AMFN[mu]]*EvaluateExpansion[exp, x0];
 
 
 PickElement[list_,order_]:=If[order>Length@list-1,0,list[[order+1]]];
@@ -532,13 +532,13 @@ AMFRationalize[dir*run]
 RunEtaDirection[polelist_, mode_String]:=Block[{runlist},
 Which[
 mode === "Re",
-runlist = RunEtaDirection[polelist, 1+I*#/RunCandidate]&/@Range[-RunCandidate, RunCandidate],
+runlist = RunEtaDirection[polelist, 1+I*#/RunCandidate]&/@Join[Range[0, RunCandidate], -Range[0, RunCandidate]],
 mode === "Im",
-runlist = RunEtaDirection[polelist, I-#/RunCandidate]&/@Range[-RunCandidate, RunCandidate],
+runlist = RunEtaDirection[polelist, I-#/RunCandidate]&/@Join[Range[0, RunCandidate], -Range[0, RunCandidate]],
 mode === "NegRe",
-runlist = RunEtaDirection[polelist, -1-I*#/RunCandidate]&/@Range[-RunCandidate, RunCandidate],
+runlist = RunEtaDirection[polelist, -1-I*#/RunCandidate]&/@Join[Range[0, RunCandidate], -Range[0, RunCandidate]],
 mode === "NegIm",
-runlist = RunEtaDirection[polelist, -I+#/RunCandidate]&/@Range[-RunCandidate, RunCandidate],
+runlist = RunEtaDirection[polelist, -I+#/RunCandidate]&/@Join[Range[0, RunCandidate], -Range[0, RunCandidate]],
 True, AMFPrint["error: undefined mode for RunEtaDirection."]; Return[{}]];
 
 runlist = Select[runlist, #=!={}&];

@@ -61,8 +61,6 @@ CheckIntegrals::usage = "CheckIntegrals[jints] checks whether the integrals are 
 
 
 SPList::usage = "SPList[] returns a list of complete scalar products construced by loop momenta and independent external legs.";
-SPListSymbol::usage = "SPListSymbol[] returns a list {ScalarProducts[1], ScalarProducts[2], ..., ScalarProducts[n]}, where n is the length of SPList[].";
-ScalarProducts::usage = "ScalarProducts is a symbol representing scalar products.";
 DListSymbol::usage = "DListSymbol[] returns a list of {Denominators[1], Denominators[2], ..., Denominators[n]}, where n is the length of SPList[].";
 Denominators::usage = "Denominators is a symbol representing denominators.";
 CheckCompleteness::usage = "CheckCompleteness[denominators] checks the completeness of denominators.";
@@ -362,7 +360,6 @@ CheckIntegrals[jints_]:=If[#=!={}, Print["CheckIntegrals: something wrong with t
 
 
 SPList[]:=Join[DeleteDuplicates[Join@@Outer[Times, Loop, Loop]], Join@@Outer[Times, Loop, ReducedLeg]];
-SPListSymbol[]:=ScalarProducts/@Range[Length[SPList[]]];
 DListSymbol[]:=Denominators/@Range[Length[SPList[]]];
 
 
@@ -377,10 +374,11 @@ Abort[]];
 
 
 (*denominators should be complete*)
-SPListToDListSymbol[denominators_]:=Module[{de,sol},
-de = Expand[denominators/.Conservation]/.Thread[SPList[] -> SPListSymbol[]];
-sol = Solve[Thread[de==DListSymbol[]], SPListSymbol[]][[1]];
-Thread[(Keys[sol]/.Thread[SPListSymbol[] -> SPList[]]) -> Values[sol]]
+SPListToDListSymbol[denominators_]:=Module[{vars,x,de,sol},
+vars = x/@Range[Length[SPList[]]];
+de = Expand[denominators/.Conservation]/.Thread[SPList[] -> vars];
+sol = Solve[Thread[de==DListSymbol[]], vars][[1]];
+Thread[SPList[] -> (vars/.sol)]
 ];
 
 

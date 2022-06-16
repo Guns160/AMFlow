@@ -1,3 +1,11 @@
+Changes since V1.1
+==================
+
+Bug fixes
+---------
+ - Fixed a bug of differential equation solver, which might result in overflows when computing asymptotic series.
+
+
 V1.1
 ====
 
