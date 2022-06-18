@@ -297,7 +297,7 @@ Close[fp];
 fp = OpenWrite[log <> ".err"];
 WriteString[fp, prop["StandardError"]];
 Close[fp]];
-If[prop["ExitCode"]=!=0, Print["RunCommand: process failed" -> command]; Abort[]];
+If[prop["ExitCode"]=!=0, Print["RunCommand: process failed" -> command]; Print[prop["StandardError"]]; Abort[]];
 time
 ];
 
