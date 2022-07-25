@@ -1,53 +1,53 @@
 SetAMFOptions
 	
-	"AMFMode": the mode for inserting eta when performing auxiliary mass flow, can be a list of built-in or user-defined keywords (built-in keywords: "Prescription", "Mass", "Propagator", "Branch", "Loop" and "All"), {"Prescription", "Mass", "Propagator"} by default
+	"AMFMode" - A list of built-in or user-defined keywords specifying the preferred scheme of inserting eta. Built-in keywords include "Prescription", "Mass", "Propagator", "Branch", "Loop" and "All". {"Prescription", "Mass", "Propagator"} by default.
 	
-	"EndingScheme": the scheme to define ending systems, can be a list of built-in or user-defined keywords (built-in keywords: "Tradition", "Cutkosky" and "SingleMass"), {"Tradition", "Cutkosky" and "SingleMass"} by default
+	"EndingScheme" - A list of built-in or user-defined keywords specifying the preferred scheme of determining terminal nodes. Built-in keywords include "Tradition", "Cutkosky" and "SingleMass". {"Tradition", "Cutkosky", "SingleMass"} by default.
 
-	"D0": can be any rational number D0, after setting this, 'SolveIntegrals' will compute at D = D0-2eps, 4 by default
+	"D0" - A rational number D0 such that the integrals will be computed with D = D0-2eps. 4 by default.
 
-	"WorkingPre": working precision used when solving differential equations, 100 by default
+	"WorkingPre" - Working precision when performing numerical computations, including solving differential equations and fitting. 100 by default.
 
-	"ChopPre": precision to recognize small quantities as 0 during numerical evaluations, 20 by default
+	"ChopPre" - Chop precision when identifying 0 during numerical computations. 20 by default.
 
-	"XOrder": truncated order of expansions when solving differential equations, 100 by default
+	"XOrder" - Truncated order of expansions when solving differential equations. 100 by default.
 
-	"ExtraXOrder": extra number of orders when dealing with expansions near eta = Infinity, 20 by default
+	"ExtraXOrder" - Extra number of orders when dealing with expansions near eta = Infinity. 20 by default.
 
-	"LearnXOrder": truncated order of expansions when learning the behaviors of integrals near eta = 0, -1 by default (which means the learning phase will be skipped)
+	"LearnXOrder" - Truncated order of expansions when learning the asymptotic behaviors of integrals near eta = 0. By setting to a negative number, the learning phase will be skipped. -1 by default.
 
-	"TestXOrder": number of orders with witch the program will recognize trivial regions near eta = 0, 5 by default (if learning phase is skipped, then this parameter does not have any effect)
+	"TestXOrder" - Number of orders used when identifying trivial regions near eta = 0 (if learning phase is not skipped). 5 by default.
 
 SetReductionOptions
 	
-	"IBPReducer": the reducer used for reduction jobs, can be "FiniteFlow+LiteRed", "Kira" or "Fire+LiteRed", "FiniteFlow+LiteRed" by default
+	"IBPReducer" - Integration-by-parts reducer. Available reducers include "FiniteFlow+LiteRed", "Kira" and "Fire+LiteRed". "FiniteFlow+LiteRed" by default.
 
-	"BlackBoxRank": rank for seeding integrals when constructing IBP systems, 3 by default
+	"BlackBoxRank" - Suggested maxiaml rank of seed integrals when constructing IBP systems. But if the maximal rank of target integrals s is larger than the value of this option, then the maxiaml rank of seed integrals will be adjusted to s internally. 3 by default.
 
-	"BlackBoxDot": number of dots for seeding integrals when constructing IBP systems, 0 by default
+	"BlackBoxDot" - Suggested maxiaml dot of seed integrals when constructing IBP systems. But if the maximal dot of target integrals r is larger than the value of this option, then the maxiaml dot of seed integrals will be adjusted to r internally. 0 by default.
 
-	"ComplexMode": a parameter indicating whether we allow the reducer to deal with complex numbers or not, True by default 
+	"ComplexMode" - A parameter indicating whether complex-valued kinematics are allowed or not during reductions. True by default.
 
-	"DeleteBlackBoxDirectory": an option indicating whether the temporary working directory should be delete or not after computing jobs, False by default
+	"DeleteBlackBoxDirectory" - A parameter indicating whether the temporary working directory for reduction jobs should be deleted or not when the jobs are done. False by default.
 
 SetReducerOptions ("FiniteFlow+LiteRed" used)
 
-	"ExcludeLevel": a parameter indicating to which level the program will exclude non-master integrals during reduction jobs, should be a non-negative integer, 0 by default
+	"ExcludeLevel" - A non-negative integer specifying the level of exclusion when identifying master integrals. 0 by default.
 
-	"CriticalMasters": the critical number of master integrals above which the reduction jobs will be automatically terminated, 1000 by default
+	"CriticalMasters" - Maxiaml number of master integrals allowed for the reduction jobs. 1000 by default.
 	
-	"MaxPrime": maximal number of prime numbers in use to reconstruct rational numbers, 200 by default
+	"MaxPrime" - Maximal number of prime numbers allowed to reconstruct rational numbers. 200 by default.
 
-	"MaxDegree": maximal degree of polynomials that can be reconstructed, 1000 by default
+	"MaxDegree" - Maximal degree of polynomials allowed to be reconstructed. 200 by default.
 
-	"EMSymmetry": a parameter indicating whether symmetries of external momenta will be exploited when preparing the topology, False by default
+	"EMSymmetry" - A parameter indicating whether symmetries among external legs should be exploited when preparing the topology using LiteRed. False by default.
 
 SetReducerOptions ("Kira" used)
 
-	"IntegralOrder": internal integral order to use in kira, can be 0,1,...8, 5 by default
+	"IntegralOrder" - A positive integer ranging from 1 to 8 specifying the integral ordering for Kira. 5 by default.
 
-	"ReductionMode": reduction method to use, can be "Kira", "FireFly", "Mixed" or "NoFactorScan", "Kira" by default
+	"ReductionMode" - Reduction mode for Kira. Available modes include "Kira", "FireFly", "Mixed" and "NoFactorScan". "Kira" by default.
 
 SetReducerOptions ("Fire+LiteRed" used)
 
-	"EMSymmetry": a parameter indicating whether symmetries of external momenta will be exploited when preparing the topology, False by default
+	"EMSymmetry" - A parameter indicating whether symmetries among external legs should be exploited when preparing the topology using LiteRed. False by default.
