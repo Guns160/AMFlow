@@ -4,19 +4,19 @@
 (*begin*)
 
 
-BeginPackage["Fire`", {"AMFlow`"}];
+BeginPackage["FIRE`", {"AMFlow`"}];
 
 
-$FireInstallationDirectory::usage = "FIRE installation directory.";
-$FireVersion::usage = "FIRE version.";
+$FIREInstallationDirectory::usage = "FIRE installation directory.";
+$FIREVersion::usage = "FIRE version.";
 
 
 Begin["`Private`"];
 
 
-$FirePath := FileNameJoin[{$FireInstallationDirectory, "FIRE"<>ToStringInput[$FireVersion]<>".m"}];
-$FireExecutable := FileNameJoin[{$FireInstallationDirectory, "bin", "FIRE"<>ToStringInput[$FireVersion]}];
-$LiteRedPath := FileNameJoin[{$FireInstallationDirectory, "extra", "LiteRed", "Setup"}];
+$FIREPath := FileNameJoin[{$FIREInstallationDirectory, "FIRE"<>ToStringInput[$FIREVersion]<>".m"}];
+$FIREExecutable := FileNameJoin[{$FIREInstallationDirectory, "bin", "FIRE"<>ToStringInput[$FIREVersion]}];
+$LiteRedPath := FileNameJoin[{$FIREInstallationDirectory, "extra", "LiteRed", "Setup"}];
 
 
 $WolframPath = First[$CommandLine];
@@ -67,7 +67,7 @@ MassScale:=Join[Variables[Values[SPToSTU]], Complement[Join[Variables[Momentum],
 
 
 (* ::Subsubsection::Closed:: *)
-(*fire*)
+(*FIRE*)
 
 
 ListToString[list_]:=StringJoin@Riffle[ToStringInput/@list, ", "];
@@ -113,10 +113,10 @@ FileTemplateApply[template, rule, FileNameJoin[{dir, "topology.wl"}]];
 ];
 
 
-FireStart[dir_]:=Module[{template,rule},
+FIREStart[dir_]:=Module[{template,rule},
 template = StringToTemplate[{
 "If[$FrontEnd===Null, $InputFileName, NotebookFileName[]]//DirectoryName//SetDirectory;
-Get[`fire`];
+Get[`FIRE`];
 Get[\"topology.wl\"];
 PrepareIBP[];
 Prepare[AutoDetectRestrictions -> False, Parallel -> False];
@@ -124,11 +124,11 @@ SaveStart[ToString[`fam`]];
 Quit[];"}];
 
 rule = <|
-"fire" -> ToStringInput[$FirePath],
+"FIRE" -> ToStringInput[$FIREPath],
 "fam" -> ToStringInput[Family]
 |>;
 
-FileTemplateApply[template, rule, FileNameJoin[{dir, "fire_start.wl"}]];
+FileTemplateApply[template, rule, FileNameJoin[{dir, "FIRE_start.wl"}]];
 ];
 
 
@@ -137,7 +137,7 @@ template = StringToTemplate[{
 "If[$FrontEnd===Null, $InputFileName, NotebookFileName[]]//DirectoryName//SetDirectory;
 AppendTo[$Path, `litered`];
 Get[\"LiteRed.m\"];
-Get[`fire`];
+Get[`FIRE`];
 Get[\"topology.wl\"];
 CreateNewBasis[`fam`, Directory -> \"litered\"];
 GenerateIBP[`fam`];
@@ -148,7 +148,7 @@ Quit[];"}];
 
 rule = <|
 "litered" -> ToStringInput[$LiteRedPath],
-"fire" -> ToStringInput[$FirePath],
+"FIRE" -> ToStringInput[$FIREPath],
 "fam" -> ToStringInput[Family],
 "emsym" -> ToStringInput[$EMSymmetry]
 |>;
@@ -160,14 +160,14 @@ FileTemplateApply[template, rule, FileNameJoin[{dir, "litered_start.wl"}]];
 LiteRedCXX[dir_]:=Module[{template,rule},
 template = StringToTemplate[{
 "If[$FrontEnd===Null, $InputFileName, NotebookFileName[]]//DirectoryName//SetDirectory;
-Get[`fire`];
+Get[`FIRE`];
 LoadStart[ToString[`fam`], 0];
 TransformRules[\"litered\", ToString[`fam`]<>\".lbases\", 0];
 SaveSBases[ToString[`fam`]];
 Quit[];"}];
 
 rule = <|
-"fire" -> ToStringInput[$FirePath],
+"FIRE" -> ToStringInput[$FIREPath],
 "fam" -> ToStringInput[Family]
 |>;
 
@@ -175,7 +175,7 @@ FileTemplateApply[template, rule, FileNameJoin[{dir, "litered_cxx.wl"}]];
 ];
 
 
-FireCXX[dir_, mode_]:=Module[{template,rule},
+FIRECXX[dir_, mode_]:=Module[{template,rule},
 template = StringToTemplate[{
 "#threads `ibpkernel`
 #variables `variables`
@@ -200,10 +200,10 @@ FileTemplateApply[template, rule, FileNameJoin[{dir, ToStringInput[Family]<>".co
 ];
 
 
-FireResult[dir_, mode_]:=Module[{template,rule},
+FIREResult[dir_, mode_]:=Module[{template,rule},
 template = StringToTemplate[{
 "If[$FrontEnd===Null, $InputFileName, NotebookFileName[]]//DirectoryName//SetDirectory;
-Get[`fire`];
+Get[`FIRE`];
 Get[\"topology.wl\"];
 If[!FileExistsQ[ToString[`fam`]<>\".tables\"], Print[\"error: reduction tables not found.\"]; Abort[]];",
 If[mode==="Master", 
@@ -225,11 +225,11 @@ Put[{masters, rules}, \"results/table\"];"],
 "Quit[];"}];
 
 rule = <|
-"fire" -> ToStringInput[$FirePath],
+"FIRE" -> ToStringInput[$FIREPath],
 "fam" -> ToStringInput[Family]
 |>;
 
-FileTemplateApply[template, rule, FileNameJoin[{dir, "fire_result.wl"}]];
+FileTemplateApply[template, rule, FileNameJoin[{dir, "FIRE_result.wl"}]];
 ];
 
 
@@ -369,8 +369,8 @@ ComputeDerivative[target_, x_]:=Collect[Expand[LIBPDeriv[#,x]&/@target]//. Symbo
 
 CheckDep[]:=Module[{},
 Print["CheckDep: dependencies of current reducer:"];
-Print["FIRE"<>ToStringInput[$FireVersion]<>".m" -> FileExistsQ[$FirePath]];
-Print["FIRE"<>ToStringInput[$FireVersion]<>" executable" -> FileExistsQ[$FireExecutable]];
+Print["FIRE"<>ToStringInput[$FIREVersion]<>".m" -> FileExistsQ[$FIREPath]];
+Print["FIRE"<>ToStringInput[$FIREVersion]<>" executable" -> FileExistsQ[$FIREExecutable]];
 Print["LiteRed.m" -> FileExistsQ[FileNameJoin[{$LiteRedPath, "LiteRed.m"}]]];
 ];
 
@@ -393,11 +393,11 @@ IBPRank = rank;
 IBPDot = dot;
 ComplexMode = complexmode;
 TopologyDefinition[dir];
-FireStart[dir];
+FIREStart[dir];
 LiteRedStart[dir];
 LiteRedCXX[dir];
-FireCXX[dir, "Master"];
-FireResult[dir, "Master"];
+FIRECXX[dir, "Master"];
+FIREResult[dir, "Master"];
 (*probe for masters*)
 target = Flatten[JSectorDownCollect[#, IBPRank]&/@(JLowerSector@ToJ[If[#===_,1,0]&/@TopSector])];
 PutFile[{0, FromJ[#]}&/@preferred, FileNameJoin[{dir, "preferred"}]];
@@ -405,11 +405,11 @@ PutFile[{0, FromJ[#]}&/@target, FileNameJoin[{dir, "target"}]];
 CreateDir[FileNameJoin[{dir, "results"}]];
 time = 0;
 Print[StringTemplate["IBPSystem: generating ibp system with rank `1` and dot `2`."][ToStringInput[IBPRank], ToStringInput[IBPDot]]];
-time = time + RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "fire_start.wl"}]}, "log" -> FileNameJoin[{dir, "fire_start.log"}]];
+time = time + RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "FIRE_start.wl"}]}, "log" -> FileNameJoin[{dir, "FIRE_start.log"}]];
 time = time + RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "litered_start.wl"}]}, "log" -> FileNameJoin[{dir, "litered_start.log"}]];
 time = time + RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "litered_cxx.wl"}]}, "log" -> FileNameJoin[{dir, "litered_cxx.log"}]];
-time = time + RunCommand[{$FireExecutable, "-c", FileNameJoin[{dir, ToStringInput[Family]}]}, "log" -> FileNameJoin[{dir, ToStringInput[Family]<>".config.log"}], ProcessDirectory -> dir];
-time = time + RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "fire_result.wl"}]}, "log" -> FileNameJoin[{dir, "fire_result.log"}]];
+time = time + RunCommand[{$FIREExecutable, "-c", FileNameJoin[{dir, ToStringInput[Family]}]}, "log" -> FileNameJoin[{dir, ToStringInput[Family]<>".config.log"}], ProcessDirectory -> dir];
+time = time + RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "FIRE_result.wl"}]}, "log" -> FileNameJoin[{dir, "FIRE_result.log"}]];
 Print[StringTemplate["IBPSystem: ibp system generated in `1`s."][ToStringInput[Ceiling[time]]]];
 ];
 
@@ -417,12 +417,12 @@ Print[StringTemplate["IBPSystem: ibp system generated in `1`s."][ToStringInput[C
 AnalyticReduction[target_]:=Module[{dir,time,masters,rules},
 dir = $ReductionDirectory;
 PutFile[{0, FromJ[#]}&/@target, FileNameJoin[{dir, "target"}]];
-FireCXX[dir, "Reduction"];
-FireResult[dir, "Reduction"];
+FIRECXX[dir, "Reduction"];
+FIREResult[dir, "Reduction"];
 time = 0;
 Print[StringTemplate["AnalyticReduction: reducing `1` target integrals."][ToStringInput[Length[target]]]];
-time = time + RunCommand[{$FireExecutable, "-c", FileNameJoin[{dir, ToStringInput[Family]}]}, "log" -> FileNameJoin[{dir, ToStringInput[Family]<>".config.log"}], ProcessDirectory -> dir];
-time = time + RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "fire_result.wl"}]}, "log" -> FileNameJoin[{dir, "fire_result.log"}]];
+time = time + RunCommand[{$FIREExecutable, "-c", FileNameJoin[{dir, ToStringInput[Family]}]}, "log" -> FileNameJoin[{dir, ToStringInput[Family]<>".config.log"}], ProcessDirectory -> dir];
+time = time + RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "FIRE_result.wl"}]}, "log" -> FileNameJoin[{dir, "FIRE_result.log"}]];
 {masters, rules} = GetFile[FileNameJoin[{dir, "results/table"}]];
 Print[StringTemplate["AnalyticReduction: target integrals reduced to `1` master integrals in `2`s."][ToStringInput[Length[masters]], ToStringInput[Ceiling[time]]]];
 {masters, Thread[Keys[rules] -> (Values[rules]/.CompensateRule)]}
@@ -439,7 +439,7 @@ der = ComputeDerivative[masters, #]&/@vars/.IBPRule;
 
 integrals = Cases[der,_?(Head[#]===Symbol["j"]&),Infinity]//DeleteDuplicates;
 {masnew, rules} = AnalyticReduction[integrals];
-If[masnew=!=masters, Print["DifferentialEquation: masters of Fire are not well-defined."]; Abort[]];
+If[masnew=!=masters, Print["DifferentialEquation: masters of FIRE are not well-defined."]; Abort[]];
 red[___]:=ConstantArray[0, Length[masnew]];
 Table[red[rules[[i,1]]] = rules[[i,2]], {i,Length[rules]}];
 diffeq = Together[der/.Symbol["j"][a___]:>red[Symbol["j"][a]]];

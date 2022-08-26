@@ -15,7 +15,7 @@ Bug fixes
 
 New features
 ------------
- - Users can now use Fire+LiteRed as the integration-by-parts reducer, by SetReductionOptions["IBPReducer" -> "Fire+LiteRed"], after a proper installation. See README.md for more details.
+ - Users can now use FIRE+LiteRed as the integration-by-parts reducer, by SetReductionOptions["IBPReducer" -> "FIRE+LiteRed"], after a proper installation. See README.md for more details.
  - Users no longer need to define AMFlowInfo["Cut"] when dealing with loop integrals.
  - Users can now define Feynman prescriptions for each loop when dealing with phase-space integrations by AMFlowInfo["Prescription"] = {1, -1, ...}. See examples/feynman_prescription/run.wl for more details.
  - Users can now define their own preference to insert eta by SetAMFOptions["AMFMode" -> {"keyword1", "keyword2", ...}]. See examples/user_defined_amfmode/run.wl for more details.

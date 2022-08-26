@@ -20,7 +20,7 @@ SetAMFOptions
 
 SetReductionOptions
 	
-	"IBPReducer" - Integration-by-parts reducer. Available reducers include "FiniteFlow+LiteRed", "Kira" and "Fire+LiteRed". "FiniteFlow+LiteRed" by default.
+	"IBPReducer" - Integration-by-parts reducer. Available reducers include "FiniteFlow+LiteRed", "Kira" and "FIRE+LiteRed". "FiniteFlow+LiteRed" by default.
 
 	"BlackBoxRank" - Suggested maxiaml rank of seed integrals when constructing IBP systems. But if the maximal rank of target integrals s is larger than the value of this option, then the maxiaml rank of seed integrals will be adjusted to s internally. 3 by default.
 
@@ -48,6 +48,6 @@ SetReducerOptions ("Kira" used)
 
 	"ReductionMode" - Reduction mode for Kira. Available modes include "Kira", "FireFly", "Mixed" and "NoFactorScan". "Kira" by default.
 
-SetReducerOptions ("Fire+LiteRed" used)
+SetReducerOptions ("FIRE+LiteRed" used)
 
 	"EMSymmetry" - A parameter indicating whether symmetries among external legs should be exploited when preparing the topology using LiteRed. False by default.

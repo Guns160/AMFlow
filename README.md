@@ -19,7 +19,7 @@ As a by product, this tool also provides a solver [diffeq_solver/DESolver.m] for
 Dependencies
 ============
 
-In general, this tool depends on external programs to do integration-by-parts reductions. Currently only interfaces to FiniteFlow+LiteRed, Kira and Fire+LiteRed are provided. But interface to any other program can be added freely by users according to their own requirements. (If one just wants to use the differential equations solver in this tool, then no external package is needed.)
+In general, this tool depends on external programs to do integration-by-parts reductions. Currently only interfaces to FiniteFlow+LiteRed, Kira and FIRE+LiteRed are provided. But interface to any other program can be added freely by users according to their own requirements. (If one just wants to use the differential equations solver in this tool, then no external package is needed.)
 
 #### FiniteFlow+LiteRed
 
@@ -44,14 +44,14 @@ Then reset variables listed in ibp_interface/Kira/install.m:
  - $KiraExecutable, as path to Kira executable, e.g., "/home/abc/kira-2.2";
  - $FermatExecutable, as path to Fermat executable, e.g., "/home/abc/ferl6/fer64".
 
-#### Fire+LiteRed
+#### FIRE+LiteRed
 
-If Fire+LiteRed is preferred, the user should first install:
- - Fire, version 6 or later (https://bitbucket.org/feynmanIntegrals/fire/). Note that LiteRed (https://www.inp.nsk.su/~lee/programs/LiteRed/) is also provided in the Fire distribution, so the user don't need to install LiteRed again.
+If FIRE+LiteRed is preferred, the user should first install:
+ - FIRE, version 6 or later (https://bitbucket.org/feynmanIntegrals/fire/). Note that LiteRed (https://www.inp.nsk.su/~lee/programs/LiteRed/) is also provided in the FIRE distribution, so the user don't need to install LiteRed again.
 
-Then reset variables listed in ibp_interface/Fire+LiteRed/install.m:
- - $FireInstallationDirectory, as the installation directory of Fire, e.g., "/home/abc/fire/FIRE6";
- - $FireVersion, as the version of Fire, which should be an integer, e.g., 6.
+Then reset variables listed in ibp_interface/FIRE+LiteRed/install.m:
+ - $FIREInstallationDirectory, as the installation directory of FIRE, e.g., "/home/abc/fire/FIRE6";
+ - $FIREVersion, as the version of FIRE, which should be an integer, e.g., 6.
 
 Usage
 =====

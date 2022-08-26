@@ -5,7 +5,7 @@ current = If[$FrontEnd===Null,$InputFileName,NotebookFileName[]]//DirectoryName;
 Get[FileNameJoin[{current, "..", "..", "AMFlow.m"}]];
 
 
-(*set ibp reducer, could be "FiniteFlow+LiteRed", "Kira" or "Fire+LiteRed"*)
+(*set ibp reducer, could be "FiniteFlow+LiteRed", "Kira" or "FIRE+LiteRed"*)
 SetReductionOptions["IBPReducer" -> "Kira"];
 
 
