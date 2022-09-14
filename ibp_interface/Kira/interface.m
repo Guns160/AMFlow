@@ -152,24 +152,30 @@ True, {
 }];
 
 red = Which[
-$ReductionMode === "Masters", {},
+$ReductionMode === "Masters", {
+"    run_initiate: masters"
+},
 
 $ReductionMode === "Kira", {
-"    run_triangular: true
+"    run_initiate: true
+    run_triangular: true
     run_back_substitution: true"
 },
 
 $ReductionMode === "FireFly", {
-"    run_firefly: true"
+"    run_initiate: true
+    run_firefly: true"
 },
 
 $ReductionMode === "Mixed", {
-"    run_triangular: true
+"    run_initiate: true
+    run_triangular: true
     run_firefly: back"
 },
 
 $ReductionMode === "NoFactorScan", {
-"    run_triangular: true
+"    run_initiate: true
+    run_triangular: true
     run_firefly: back
     factor_scan: false"
 },
@@ -192,8 +198,7 @@ template = StringToTemplate[{
      - {topologies: [`fam`], sectors: [`top`], r: `r`, s: `s`}",
 Sequence@@target,
 "    preferred_masters: preferred
-    integral_ordering: `order`
-    run_initiate: true",
+    integral_ordering: `order`",
 Sequence@@red,
 Sequence@@out
 }];
