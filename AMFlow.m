@@ -518,7 +518,7 @@ Table[getmass[First[var[[i]]]] = mass[[i]], {i, Length@var}];
 massiveprops = Select[props, getmass[#]=!=0&];
 massiveprops = GatherBy[massiveprops, getmass];
 indepQ[mprops_]:=!MemberQ[Variables[Values[ReducedReplacement]], getmass[mprops[[1]]]];
-Sort[massiveprops, Boole[indepQ[#1]]>=Boole[indepQ[#2]]&]
+Sort[Select[massiveprops, indepQ], Length[#1]<=Length[#2]&]
 ];
 AllPossiblePosition[info0_, "Propagator"]:=Module[{u,vacQ,loopnum,var,mass,cut,pres,props,branchlength},
 {u, vacQ, loopnum, var, mass, cut, pres} = info0;
