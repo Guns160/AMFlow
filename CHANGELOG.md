@@ -4,6 +4,7 @@ Changes since V1.1
 Bug fixes
 ---------
  - Fixed a bug of differential equation solver, which might result in overflows when computing asymptotic series.
+ - Fixed a bug of "Mass" mode, which might introduce eta to unexpected propagators.
 
 
 V1.1
