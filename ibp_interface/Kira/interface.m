@@ -400,7 +400,7 @@ Config[dir];
 ReductionJob[dir];
 Preferred[preferred, dir];
 Print[StringTemplate["IBPSystem: generating ibp system with rank `1` and dot `2`."][ToStringInput[IBPRank], ToStringInput[IBPDot]]];
-time = RunCommand[RunKira[], ProcessDirectory -> dir, ProcessEnvironment -> Association["FERMATPATH" -> $FermatExecutable]];
+time = RunCommand[RunKira[], ProcessDirectory -> dir, ProcessEnvironment -> Append[GetEnvironment[], "FERMATPATH" -> $FermatExecutable]];
 Print[StringTemplate["IBPSystem: ibp system generated in `1`s."][ToStringInput[Ceiling[time]]]];
 file = FileNameJoin[{dir, "results", ToStringInput[Family], "masters"}];
 If[!FileExistsQ[file], str = {}, 
@@ -419,7 +419,7 @@ ReductionJob[dir];
 DeleteDir[FileNameJoin[{dir, "firefly_saves"}]];
 DeleteDir[FileNameJoin[{dir, "tmp"}]];
 Print[StringTemplate["AnalyticReduction: reducing `1` target integrals."][ToStringInput[Length[target]]]];
-time = RunCommand[RunKira[], ProcessDirectory->dir, ProcessEnvironment -> Association["FERMATPATH" -> $FermatExecutable]];
+time = RunCommand[RunKira[], ProcessDirectory->dir, ProcessEnvironment -> Append[GetEnvironment[], "FERMATPATH" -> $FermatExecutable]];
 masters = GetFile[FileNameJoin[{dir, "results", "masters_mma"}]];
 Print[StringTemplate["AnalyticReduction: target integrals reduced to `1` master integrals in `2`s."][ToStringInput[Length[masters]], ToStringInput[Ceiling[time]]]];
 
