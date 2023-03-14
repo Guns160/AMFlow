@@ -1,21 +1,31 @@
 AMFlow 1.1
 ==========
 
+#### Descriptions
+
 This is a proof-of-concept implementation of the auxiliary mass flow method, which can evaluate Feynman loop integrals and/or phase-space integrations, with arbitrary number of loops and external legs, in arbitrary spacetime dimension, at arbitrary kinematic point, to arbitrary precision. The only input for this implementation is the integration-by-parts reduction table for relevant integrals. 
 
 The auxiliary mass flow method computes integrals by: 1) introducing an auxiliary mass parameter to some of the propagator denominators to obtain an auxiliary family, 2) setting up closed differential equations for the master integrals in this family with respect to the auxiliary parameter, taking advantage of integration-by-parts reduction, 3) and solving the differential equations numberically with boundary conditions chosen at the infinity, where all integrals become linear combinations of simpler ones. These simpler boundary integrals also have similar structures and can be again evaluated using this method. Therefore, zero-input of boundary conditions can be realized with the iterative applications of this method.
 
-The main functions in this tool are based on the methods in the following publications:
-- Xiao Liu, Yan-Qing Ma and Chen-Yu Wang. A systematic and efficient method to compute multi-loop master integrals. [Phys. Lett. B 779 (2018) 353-357][arXiv: 1711.09572]
-- Xiao Liu, Yan-Qing Ma, Wei Tao and Peng Zhang. Calculation of Feynman loop integration and phase-space integration via auxiliary mass flow. [Chin. Phys. C 44 (2020) 1, 013115][arXiv: 2009.07987]
-- Xiao Liu and Yan-Qing Ma. Multiloop corrections for collider processes using auxiliary mass flow. [Phys. Rev. D 105 (2022) 5, L051503][arXiv: 2107.01864]
+As a by product, this tool also provides a solver [diffeq_solver/DESolver.m] for ordinary differential equations with user-provided differential equations and boundary conditions.
+
+#### References
+
+About this tool:
 - Xiao Liu and Yan-Qing Ma. AMFlow: a Mathematica package for Feynman integrals computation via Auxiliary Mass Flow. [Comput. Phys. Commun. 283 (2023) 108565][arXiv: 2201.11669]
 
-Some minor functions are based on the methods in the following publications:
-- Zhi-Feng Liu and Yan-Qing Ma. Automatic computation of Feynman integrals containing linear propagators via auxiliary mass flow. [Phys. Rev. D 105 (2022) 7, 074003][arXiv: 2201.11636]
-- Zhi-Feng Liu and Yan-Qing Ma. Determining Feynman integrals with only input from linear algebra. [Phys. Rev. Lett. 129 (2022) 22, 222001][arXiv: 2201.11637]
+About the auxiliary flow method towards loop integrals:
+- Xiao Liu, Yan-Qing Ma and Chen-Yu Wang. A systematic and efficient method to compute multi-loop master integrals. [Phys. Lett. B 779 (2018) 353-357][arXiv: 1711.09572]
+- Xiao Liu and Yan-Qing Ma. Multiloop corrections for collider processes using auxiliary mass flow. [Phys. Rev. D 105 (2022) 5, L051503][arXiv: 2107.01864]
 
-As a by product, this tool also provides a solver [diffeq_solver/DESolver.m] for ordinary differential equations with user-provided differential equations and boundary conditions.
+About the auxiliary flow method towards phase-space integrals:
+- Xiao Liu, Yan-Qing Ma, Wei Tao and Peng Zhang. Calculation of Feynman loop integration and phase-space integration via auxiliary mass flow. [Chin. Phys. C 44 (2020) 1, 013115][arXiv: 2009.07987]
+
+About the extension towards loop integrals with linear propagators:
+- Zhi-Feng Liu and Yan-Qing Ma. Automatic computation of Feynman integrals containing linear propagators via auxiliary mass flow. [Phys. Rev. D 105 (2022) 7, 074003][arXiv: 2201.11636]
+
+About the dealing with single-mass vacuum integrals:
+- Zhi-Feng Liu and Yan-Qing Ma. Determining Feynman integrals with only input from linear algebra. [Phys. Rev. Lett. 129 (2022) 22, 222001][arXiv: 2201.11637]
 
 
 Dependencies
@@ -54,6 +64,7 @@ If FIRE+LiteRed is preferred, the user should first install:
 Then reset variables listed in ibp_interface/FIRE+LiteRed/install.m:
  - $FIREInstallationDirectory, as the installation directory of FIRE, e.g., "/home/abc/fire/FIRE6";
  - $FIREVersion, as the version of FIRE, which should be an integer, e.g., 6.
+
 
 Usage
 =====
