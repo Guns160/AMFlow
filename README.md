@@ -14,11 +14,11 @@ As a by product, this tool also provides a solver [diffeq_solver/DESolver.m] for
 About this tool:
 - Xiao Liu and Yan-Qing Ma. AMFlow: a Mathematica package for Feynman integrals computation via Auxiliary Mass Flow. [Comput. Phys. Commun. 283 (2023) 108565][arXiv: 2201.11669]
 
-About the auxiliary flow method towards loop integrals:
+About the auxiliary mass flow method towards loop integrals:
 - Xiao Liu, Yan-Qing Ma and Chen-Yu Wang. A systematic and efficient method to compute multi-loop master integrals. [Phys. Lett. B 779 (2018) 353-357][arXiv: 1711.09572]
 - Xiao Liu and Yan-Qing Ma. Multiloop corrections for collider processes using auxiliary mass flow. [Phys. Rev. D 105 (2022) 5, L051503][arXiv: 2107.01864]
 
-About the auxiliary flow method towards phase-space integrals:
+About the auxiliary mass flow method towards phase-space integrals:
 - Xiao Liu, Yan-Qing Ma, Wei Tao and Peng Zhang. Calculation of Feynman loop integration and phase-space integration via auxiliary mass flow. [Chin. Phys. C 44 (2020) 1, 013115][arXiv: 2009.07987]
 
 About the extension towards loop integrals with linear propagators:
