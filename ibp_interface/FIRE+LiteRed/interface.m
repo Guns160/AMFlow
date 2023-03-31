@@ -66,11 +66,14 @@ Mass:=ToSquareAll[Propagator][[2]]/.IBPRule;
 MassScale:=Join[Variables[Values[SPToSTU]], Complement[Join[Variables[Momentum], Variables[Mass]], Loop, IndepLeg]]//DeleteDuplicates;
 
 
+IBPParameter:=Symbol["x"<>ToString[#]]&/@Range[Length[MassScale]];
+
+
 (* ::Subsubsection::Closed:: *)
 (*FIRE*)
 
 
-ListToString[list_]:=StringJoin@Riffle[ToStringInput/@list, ", "];
+ListToString[list_]:=StringJoin@Riffle[StringReplace[ToStringInput/@list, " " -> ""], ", "];
 
 
 FrobeniusSolve2[{},0]:={{}};
@@ -103,8 +106,8 @@ cut = `cut`;"}];
 rule = <|
 "loop" -> ToStringInput[Loop],
 "leg" -> ToStringInput[IndepLeg],
-"props" -> ToStringInput[Expand[Momentum^2+Mass]],
-"rep" -> ToStringInput[SPToSTU],
+"props" -> ToStringInput[Expand[Momentum^2+Mass]/.Thread[MassScale -> IBPParameter]],
+"rep" -> ToStringInput[SPToSTU/.Thread[MassScale -> IBPParameter]],
 "topsec" -> ToStringInput[TopSector],
 "cut" -> ToStringInput[Cut]
 |>;
@@ -189,7 +192,7 @@ If[mode==="Master", "#masters `out`",
 #output `out`"]}];
 rule = <|
 "ibpkernel" -> ToStringInput[NThread],
-"variables" -> ListToString[Prepend[MassScale, Symbol["d"]]],
+"variables" -> ListToString[Prepend[IBPParameter, If[MemberQ[Keys[IBPRule], ep], Symbol["d"] -> (4-2*ep/.IBPRule), Symbol["d"]]]],
 "sbases" -> ToStringInput[Family]<>".sbases",
 "lbases" -> ToStringInput[Family]<>".lbases",
 "out" -> ToStringInput[Family]<>".tables",
@@ -425,7 +428,7 @@ time = time + RunCommand[{$FIREExecutable, "-c", FileNameJoin[{dir, ToStringInpu
 time = time + RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "FIRE_result.wl"}]}, "log" -> FileNameJoin[{dir, "FIRE_result.log"}]];
 {masters, rules} = GetFile[FileNameJoin[{dir, "results/table"}]];
 Print[StringTemplate["AnalyticReduction: target integrals reduced to `1` master integrals in `2`s."][ToStringInput[Length[masters]], ToStringInput[Ceiling[time]]]];
-{masters, Thread[Keys[rules] -> (Values[rules]/.CompensateRule/.IBPRule)]}
+{masters, Thread[Keys[rules] -> (Values[rules]/.Thread[IBPParameter -> MassScale]/.CompensateRule)]}
 ];
 
 
@@ -453,7 +456,7 @@ Table[diffeq[[i]] = diffeq[[i,perm,perm]],{i,Length@diffeq}];
 Put[{sortmasters, vars, diffeq}, FileNameJoin[{$ReductionDirectory, "results", "diffeq"}]];
 time2 = AbsoluteTime[];
 Print[StringTemplate["DifferentialEquation: differential equations constructed with `1` master integrals in `2`s."][ToStringInput[Length[sortmasters]], ToStringInput[Ceiling[time2-time1]]]];
-{sortmasters, vars, diffeq/.CompensateRule/.IBPRule}
+{sortmasters, vars, diffeq/.CompensateRule}
 ];
 
 
