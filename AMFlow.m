@@ -1254,7 +1254,8 @@ time1 = AbsoluteTime[];
 If[MemberQ[Keys[Numeric], $Eps], 
 
 Print["SolveIntegrals: eps has been set to a number, only numerical results of integrals will be returned."]; 
-epslist = {$Eps/.Numeric};
+epslist0 = {$Eps/.Numeric};
+epslist = epslist0+(4-$D0)*1/2;
 $WorkingPre = 2*goal;
 $XOrder = 4*goal;
 Print[StringTemplate["SolveIntegrals: integrals will be evaluated at 1 eps value `1`."][ToStringInput[epslist]]];
