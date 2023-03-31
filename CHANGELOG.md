@@ -7,6 +7,10 @@ Bug fixes
  - Fixed a bug of "Mass" mode, which might introduce eta to unexpected propagators.
  - Fixed a bug of Kira interface, which might result in unexpected terminations for the mpi version of Kira.
 
+New features
+------------
+ - Users can now perform the calculations with fixed epsilon value, by including a numerical replacement in AMFlowInfo["Numeric"], e.g., AMFlowInfo["Numeric"] = {s -> 1, t-> -100, eps -> 11/4514};
+
 
 V1.1
 ====
