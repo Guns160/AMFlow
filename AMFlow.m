@@ -607,7 +607,7 @@ RegionPower[integrals_, region_]:=Module[{trans,scale,fullde,factor,powers,p,beh
 fullde = Expand[ReducedPropagator/.trans/.RegionRule[scale]];
 factor = If[FreeQ[#, $Eta], 1, $Eta]&/@fullde;
 powers = p/@Range[Length@ReducedPropagator];
-behavior = Expand[(2-$Eps)Total[scale]-Total@Pick[powers, factor, $Eta]];
+behavior = Expand[(2-$Eps)Total[scale]-Total@Pick[powers, factor, $Eta]]/.Numeric;
 beh[mi_]:=behavior/.Thread[powers -> FromJ[mi]];
 beh/@integrals
 ];
@@ -1250,13 +1250,26 @@ SolveIntegrals[jints_, goal_, order_]:=Block[{time1,epslist0,$WorkingPre,$XOrder
 Print["SolveIntegrals: please note that the option value of \"WorkingPre\" and \"XOrder\" will not affect this function at all."];
 Print["SolveIntegrals: started."];
 time1 = AbsoluteTime[];
+
+If[MemberQ[Keys[Numeric], $Eps], 
+
+Print["SolveIntegrals: eps has been set to a number, only numerical results of integrals will be returned."]; 
+epslist = {$Eps/.Numeric};
+$WorkingPre = 2*goal;
+$XOrder = 4*goal;
+Print[StringTemplate["SolveIntegrals: integrals will be evaluated at 1 eps value `1`."][ToStringInput[epslist]]];
+Print[StringTemplate["SolveIntegrals: working precision is `1` and truncated order is `2`."][ToStringInput[$WorkingPre], ToStringInput[$XOrder]]];
+sol = BlackBoxAMFlow[jints, epslist];
+sol = Thread[Keys[sol] -> Values[sol][[All, 1]]],
+
 {epslist0, $WorkingPre, $XOrder} = GenerateNumericalConfig[goal, order];
 epslist = epslist0+(4-$D0)*1/2;
 Print[StringTemplate["SolveIntegrals: integrals will be evaluated at `1` different eps values `2`."][ToStringInput[Length[epslist]], ToStringInput[epslist]]];
 Print[StringTemplate["SolveIntegrals: working precision is `1` and truncated order is `2`."][ToStringInput[$WorkingPre], ToStringInput[$XOrder]]];
 sol = BlackBoxAMFlow[jints, epslist];
 leading = -2*Length[Loop];
-sol = Thread[Keys[sol] -> N[Normal@Series[FitEps[epslist0, #, leading]&/@Values[sol], {$Eps, 0, order+leading}], goal]];
+sol = Thread[Keys[sol] -> N[Normal@Series[FitEps[epslist0, #, leading]&/@Values[sol], {$Eps, 0, order+leading}], goal]]];
+
 time2 = AbsoluteTime[];
 Print[StringTemplate["SolveIntegrals: finished in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
 sol
