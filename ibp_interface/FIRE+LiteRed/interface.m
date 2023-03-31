@@ -425,7 +425,7 @@ time = time + RunCommand[{$FIREExecutable, "-c", FileNameJoin[{dir, ToStringInpu
 time = time + RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "FIRE_result.wl"}]}, "log" -> FileNameJoin[{dir, "FIRE_result.log"}]];
 {masters, rules} = GetFile[FileNameJoin[{dir, "results/table"}]];
 Print[StringTemplate["AnalyticReduction: target integrals reduced to `1` master integrals in `2`s."][ToStringInput[Length[masters]], ToStringInput[Ceiling[time]]]];
-{masters, Thread[Keys[rules] -> (Values[rules]/.CompensateRule)]}
+{masters, Thread[Keys[rules] -> (Values[rules]/.CompensateRule/.IBPRule)]}
 ];
 
 
@@ -453,7 +453,7 @@ Table[diffeq[[i]] = diffeq[[i,perm,perm]],{i,Length@diffeq}];
 Put[{sortmasters, vars, diffeq}, FileNameJoin[{$ReductionDirectory, "results", "diffeq"}]];
 time2 = AbsoluteTime[];
 Print[StringTemplate["DifferentialEquation: differential equations constructed with `1` master integrals in `2`s."][ToStringInput[Length[sortmasters]], ToStringInput[Ceiling[time2-time1]]]];
-{sortmasters, vars, diffeq/.CompensateRule}
+{sortmasters, vars, diffeq/.CompensateRule/.IBPRule}
 ];
 
 

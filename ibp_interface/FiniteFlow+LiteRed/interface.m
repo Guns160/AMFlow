@@ -123,7 +123,7 @@ FileTemplateApply[template, rule, FileNameJoin[{dir, "topology.wl"}]];
 (*ibp*)
 
 
-IBPParameter:=Select[Prepend[MassScale, Symbol["eps"]], !MemberQ[Keys[IBPRule],#]&];
+IBPParameter:=If[#==={}, {Symbol[ToStringInput[Family]<>"AuxVar"]}, #]&@Select[Prepend[MassScale, Symbol["eps"]], !MemberQ[Keys[IBPRule],#]&];
 
 
 IBPTemplate[preferred_, dir_]:=Module[{template,exints,rule},
