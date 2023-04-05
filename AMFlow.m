@@ -58,6 +58,11 @@ GetTopSector::usage = "GetTopSector[jints] returns the top sector of a list of i
 GetTopPosition::usage = "GetTopPosition[jints] returns the indices of the top sector.";
 IntegralQ::usage = "IntegralQ[exp] returns True if exp is an integral.";
 CheckIntegrals::usage = "CheckIntegrals[jints] checks whether the integrals are placed correct.";
+GetSector::usage = "GetSector[jint] returns the sector (List) where the integral lives.";
+SubSectorQ::usage = "SubSectorQ[sec1, sec2] judges whether sec1 is a subsector of sec2.";
+TopSectorQ::usage = "TopSectorQ[sec, listofsec] judges whether sec is a top sector among a list of sectors, sec must be a member of listofsec.";
+GetTopSectorList::usage = "GetTopSectorList[jlist] finds all physical top sectors.";
+SplitTarget::usage = "SplitTarget[jlist] split the list of integrals into several parts, each part living in a physical top sector.";
 
 
 SPList::usage = "SPList[] returns a list of complete scalar products construced by loop momenta and independent external legs.";
@@ -145,6 +150,7 @@ AMFSystemsSolution::usage = "AMFSystemsSolution[sysids, epslist] solves systems 
 CacheDirectory::usage = "CacheDirectory[key] returns the cache directory determined by key.";
 BlackBoxReduce::usage = "BlackBoxReduce[jints, jpreferred, dir] performs black-box reduction from jints to jpreferred.";
 BlackBoxDiffeq::usage = "BlackBoxDiffeq[jpreferred, vars, dir] constructs differential equations with jpreferred as preferred masters.";
+BlackBoxAMFlowSingle::usage = "BlackBoxAMFlowSingle[jints, epslist, dir] computes jints using black-box auxiliary mass flow, where jints should live in a single physical top-sector.";
 BlackBoxAMFlow::usage = "BlackBoxAMFlow[jints, epslist, dir] computes jints using black-box auxiliary mass flow.";
 
 
@@ -353,6 +359,25 @@ GetTopPosition[jints_]:=Flatten@Position[GetTopSector[jints], _?(#===_&)];
 
 IntegralQ[exp_]:=Head[exp]===$JHead && First[exp]===Family && Length[FromJ[exp]]===Length[SPList[]];
 CheckIntegrals[jints_]:=If[#=!={}, Print["CheckIntegrals: something wrong with these integrals" -> #]; Abort[]]&@Pick[jints, IntegralQ/@jints, False];
+
+
+GetSector[jint_]:=If[#>0, 1, 0]&/@FromJ[jint];
+SubSectorQ[sec1_, sec2_]:=AllTrue[sec1-sec2, #<=0&];
+TopSectorQ[sec_, listofsec_]:=Count[SubSectorQ[sec, #]&/@listofsec, True]===1;
+GetTopSectorList[jlist_]:=Block[{sectors},
+sectors = DeleteDuplicates[GetSector/@jlist];
+Select[sectors, TopSectorQ[#, sectors]&]
+];
+SplitTarget[jlist_]:=Block[{topsectors,residue,split,tmp},
+topsectors = GetTopSectorList[jlist];
+residue = jlist;
+split = Table[
+tmp = Select[residue, SubSectorQ[GetSector[#], topsectors[[i]]]&];
+residue = Complement[residue, tmp];
+tmp, {i, Length[topsectors]}];
+If[residue=!={}, Print["SplitTarget: residue not empty" -> residue]; Abort[]];
+split
+];
 
 
 (* ::Subsubsection::Closed:: *)
@@ -1179,35 +1204,35 @@ res
 ];
 
 
-BlackBoxAMFlow[jints_, epslist_, dir_:Unevaluated[CacheDirectory["amflow"]]]:=Block[{times,$AMFDirectory,time1,masters,rules,time2,sol,sysids,zeroints,timef},
+BlackBoxAMFlowSingle[jints_, epslist_, dir_:Unevaluated[CacheDirectory["amflow"]]]:=Block[{times,$AMFDirectory,time1,masters,rules,time2,sol,sysids,zeroints,timef},
 CheckCompleteness[ReducedPropagator];
 CheckIntegrals[jints];
-Print["BlackBoxAMFlow: started."];
+Print["BlackBoxAMFlowSingle: started."];
 times = AbsoluteTime[];
 $AMFDirectory = Evaluate[dir];
-Print[StringTemplate["BlackBoxAMFlow: working directory is `1`."][ToStringInput[$AMFDirectory]]];
+Print[StringTemplate["BlackBoxAMFlowSingle: working directory is `1`."][ToStringInput[$AMFDirectory]]];
 
-Print["BlackBoxAMFlow: reducing target integrals."];
+Print["BlackBoxAMFlowSingle: reducing target integrals."];
 time1 = AbsoluteTime[];
 {masters, rules} = BlackBoxReduce[jints, {}, AMFSystemDirectory[0]];
 time2 = AbsoluteTime[];
-Print[StringTemplate["BlackBoxAMFlow: target integrals reduced in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
+Print[StringTemplate["BlackBoxAMFlowSingle: target integrals reduced in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
 
-If[masters==={}, Print["BlackBoxAMFlow: trivial target integrals."];  sol = {},
+If[masters==={}, Print["BlackBoxAMFlowSingle: trivial target integrals."];  sol = {},
 
-Print["BlackBoxAMFlow: constructing amflow systems."];
+Print["BlackBoxAMFlowSingle: constructing amflow systems."];
 time1 = AbsoluteTime[];
 sysids = AMFSystemsSetup[masters];
 time2 = AbsoluteTime[];
-Print[StringTemplate["BlackBoxAMFlow: amflow systems constructed in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
+Print[StringTemplate["BlackBoxAMFlowSingle: amflow systems constructed in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
 
-Print["BlackBoxAMFlow: solving amflow systems."];
+Print["BlackBoxAMFlowSingle: solving amflow systems."];
 time1 = AbsoluteTime[];
 sol = AMFSystemsSolution[sysids, epslist];
 time2 = AbsoluteTime[];
-Print[StringTemplate["BlackBoxAMFlow: amflow systems solved in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
+Print[StringTemplate["BlackBoxAMFlowSingle: amflow systems solved in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
 
-If[!SubsetQ[Keys[sol], masters], Print["BlackBoxAMFlow: some master integrals have not been solved yet."]; Abort[]];
+If[!SubsetQ[Keys[sol], masters], Print["BlackBoxAMFlowSingle: some master integrals have not been solved yet."]; Abort[]];
 sol = GeneralizedTranspose[masters/.sol];
 sol = GeneralizedTranspose@Table[(Values[rules]/.$Eps -> epslist[[i]]) . sol[[i]], {i, Length[epslist]}];
 sol = Thread[Keys[rules] -> sol]];
@@ -1216,8 +1241,24 @@ zeroints = Complement[jints, Keys[rules]];
 sol = Join[sol, Thread[zeroints -> ConstantArray[0, {Length[zeroints], Length[epslist]}]]];
 If[$DeleteBlackBoxDirectory===True, DeleteDir[$AMFDirectory]];
 timef = AbsoluteTime[];
-Print[StringTemplate["BlackBoxAMFlow: finished in `1`s."][ToStringInput[Ceiling[timef-times]]]];
+Print[StringTemplate["BlackBoxAMFlowSingle: finished in `1`s."][ToStringInput[Ceiling[timef-times]]]];
 
+sol
+];
+
+
+BlackBoxAMFlow[jints_, epslist_, dir_:Unevaluated[CacheDirectory["amflow"]]]:=Block[{targets,sol,times,timef},
+Print["BlackBoxAMFlow: started."];
+times = AbsoluteTime[];
+targets = SplitTarget[jints];
+Print[StringTemplate["BlackBoxAMFlow: target integrals split into in `1` parts."][ToStringInput[Length[targets]]]];
+sol = Join@@Table[
+Print[StringTemplate["BlackBoxAMFlow: computing part `1`."][ToStringInput[i]]];
+sol = BlackBoxAMFlowSingle[targets[[i]], epslist, dir];
+Print[StringTemplate["BlackBoxAMFlow: part `1` done."][ToStringInput[i]]];
+sol, {i, Length[targets]}];
+timef = AbsoluteTime[];
+Print[StringTemplate["BlackBoxAMFlow: finished in `1`s."][ToStringInput[Ceiling[timef-times]]]];
 sol
 ];
 
