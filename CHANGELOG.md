@@ -10,7 +10,7 @@ Bug fixes
 New features
 ------------
  - Users can now perform the calculations with fixed epsilon value, by including a numerical replacement in AMFlowInfo["Numeric"], e.g., AMFlowInfo["Numeric"] = {s -> 1, t-> -100, eps -> 11/4514};
-
+ - Users can now compute target integrals with multiple top-sectors.
 
 V1.1
 ====
