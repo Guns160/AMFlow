@@ -12,6 +12,11 @@ New features
  - Users can now perform the calculations with fixed epsilon value, by including a numerical replacement in AMFlowInfo["Numeric"], e.g., AMFlowInfo["Numeric"] = {s -> 1, t-> -100, eps -> 11/4514};
  - Users can now compute target integrals with multiple top-sectors.
 
+Other changes
+-------------
+ - Optimized the order of variables (including kinematic variables and epsilon) when reducing integrals with FiniteFlow+LiteRed, which may reduce the number of sample points.
+
+
 V1.1
 ====
 
