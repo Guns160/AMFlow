@@ -6,6 +6,7 @@ Bug fixes
  - Fixed a bug of differential equation solver, which might result in overflows when computing asymptotic series.
  - Fixed a bug of "Mass" mode, which might introduce eta to unexpected propagators.
  - Fixed a bug of Kira interface, which might result in unexpected terminations for the mpi version of Kira.
+ - Fixed a bug of defining cache directories, which would cause privilege violation when using interactive command line.
 
 New features
 ------------
