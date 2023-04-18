@@ -1169,7 +1169,7 @@ AMFSystemCombineSolution[sysids]
 (*basic usage*)
 
 
-CacheDirectory[key_]:=FileNameJoin[{If[$FrontEnd===Null, $InputFileName, NotebookFileName[]]//DirectoryName, "cache", ToStringInput[Family]<>"_"<>key}];
+CacheDirectory[key_]:=FileNameJoin[{If[#==="", Directory[], #]&[DirectoryName[If[$FrontEnd===Null, $InputFileName, NotebookFileName[]]]], "cache", ToStringInput[Family]<>"_"<>key}];
 
 
 BlackBoxReduce[jints_, jpreferred_, dir_:Unevaluated[CacheDirectory["reduce"]]]:=Block[{dir0,top,rank,dot,res},
