@@ -117,7 +117,7 @@ Get[\"topology.wl\"];",
 preferred = Get[\"preferred\"];",
 
 "amfint[blint_]:=j[blint[[1]], Sequence@@blint[[2]]];
-res = BLReduce[target, preferred];
+res = BLReduce[target, preferred]/.BLFamilyInf[family][\"MastersRules\"];
 masters = Cases[res, _BL, Infinity]//DeleteDuplicates;
 res = Coefficient[#, masters]&/@res;
 Put[{amfint/@masters, Thread[amfint/@target -> res]}, FileNameJoin[{current, \"results/table\"}]];",
