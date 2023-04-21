@@ -34,7 +34,7 @@ Thread[complete -> RowReduce[full][[;;Length[complete], -1]]]
 ];
 Propagator := AMFlowInfo["Propagator"]/.AMFlowInfo["Conservation"];
 Cut := If[Head[AMFlowInfo["Cut"]]===List, AMFlowInfo["Cut"], ConstantArray[0, Length[Propagator]]];
-Prescription := If[Head[AMFlowInfo["Prescription"]]===List, AMFlowInfo["Prescription"], ConstantArray[0, Length[Loop]]];
+Prescription := If[Head[AMFlowInfo["Prescription"]]===List, AMFlowInfo["Prescription"], ConstantArray[1, Length[Loop]]];
 IBPRule := If[!TrueQ[ComplexMode], AMFlowInfo["Numeric"], Select[AMFlowInfo["Numeric"], Im[#[[2]]]===0&]];
 CompensateRule := Complement[AMFlowInfo["Numeric"], IBPRule];
 NThread := AMFlowInfo["NThread"];
