@@ -31,7 +31,15 @@ About the dealing with single-mass vacuum integrals:
 Dependencies
 ============
 
-In general, this tool depends on external programs to do integration-by-parts reductions. Currently only interfaces to FiniteFlow+LiteRed, Kira and FIRE+LiteRed are provided. But interface to any other program can be added freely by users according to their own requirements. (If one just wants to use the differential equations solver in this tool, then no external package is needed.)
+In general, this tool depends on external programs to do integration-by-parts reductions. Currently, interfaces to Blade, FiniteFlow+LiteRed, FIRE+LiteRed and Kira are provided. Interfaces to any other programs can be added freely by users according to their own requirements. (If one just wants to use the differential equations solver in this tool, then no external package is needed.)
+
+#### Blade
+
+If Blade is preferred, the user should first install:
+ - Blade (https://gitlab.com/multiloop-pku/blade/).
+
+Then reset the variable listed in ibp_interface/Blade/install.m:
+ - $BladePath, as path to [Blade.wl], e.g., "/home/abc/blade/Blade.wl".
 
 #### FiniteFlow+LiteRed
 
@@ -40,11 +48,20 @@ If FiniteFlow+LiteRed is preferred, the user should first install:
  - LiteIBP.m (https://github.com/peraro/finiteflow-mathtools/);
  - LiteRed v1.83 or later (https://www.inp.nsk.su/~lee/programs/LiteRed/).
 
-Then reset variables listed in ibp_interface/FiniteFlow/install.m:
+Then reset the variables listed in ibp_interface/FiniteFlow/install.m:
  - $FFPath, as path to [FiniteFlow.m], e.g., "/home/abc/finiteflow-master/mathlink";
  - $FFLibraryPath, as path to [fflowmlink.so] in Linux or [fflowmlink.dylib] in MacOS, e.g., "/home/abc/finiteflow-master";
  - $LiteIBPPath, as path to [LiteIBP.m], e.g., "/home/abc/finiteflow-mathtools-master/packages";
  - $LiteRedPath, as path to [LiteRed.m], e.g., "/home/abc/LiteRed".
+
+#### FIRE+LiteRed
+
+If FIRE+LiteRed is preferred, the user should first install:
+ - FIRE, version 6 or later (https://bitbucket.org/feynmanIntegrals/fire/). Note that LiteRed (https://www.inp.nsk.su/~lee/programs/LiteRed/) has been provided in the FIRE distribution, so the user doesn't have to install LiteRed.
+
+Then reset the variables listed in ibp_interface/FIRE+LiteRed/install.m:
+ - $FIREInstallationDirectory, as the installation directory of FIRE, e.g., "/home/abc/fire/FIRE6";
+ - $FIREVersion, as the version of FIRE, which should be an integer, e.g., 6.
 
 #### Kira
 
@@ -52,18 +69,9 @@ If Kira is preferred, the user should first install:
  - Kira v2.2 or later (https://kira.hepforge.org/);
  - Fermat (http://home.bway.net/lewis/).
 
-Then reset variables listed in ibp_interface/Kira/install.m:
+Then reset the variables listed in ibp_interface/Kira/install.m:
  - $KiraExecutable, as path to Kira executable, e.g., "/home/abc/kira-2.2";
  - $FermatExecutable, as path to Fermat executable, e.g., "/home/abc/ferl6/fer64".
-
-#### FIRE+LiteRed
-
-If FIRE+LiteRed is preferred, the user should first install:
- - FIRE, version 6 or later (https://bitbucket.org/feynmanIntegrals/fire/). Note that LiteRed (https://www.inp.nsk.su/~lee/programs/LiteRed/) is also provided in the FIRE distribution, so the user don't need to install LiteRed again.
-
-Then reset variables listed in ibp_interface/FIRE+LiteRed/install.m:
- - $FIREInstallationDirectory, as the installation directory of FIRE, e.g., "/home/abc/fire/FIRE6";
- - $FIREVersion, as the version of FIRE, which should be an integer, e.g., 6.
 
 
 Usage
