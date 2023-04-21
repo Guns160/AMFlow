@@ -5,8 +5,8 @@ current = If[$FrontEnd===Null,$InputFileName,NotebookFileName[]]//DirectoryName;
 Get[FileNameJoin[{current, "..", "..", "AMFlow.m"}]];
 
 
-(*set ibp reducer, could be "FiniteFlow+LiteRed", "Kira" or "FIRE+LiteRed"*)
-SetReductionOptions["IBPReducer" -> "Kira"];
+(*set ibp reducer, could be "Blade", "FiniteFlow+LiteRed", "FIRE+LiteRed" or "Kira"*)
+SetReductionOptions["IBPReducer" -> "Blade"];
 
 
 (*configuration of the integral family*)
