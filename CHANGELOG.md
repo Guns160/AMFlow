@@ -1,4 +1,4 @@
-Changes since V1.1
+Changes since v1.1
 ==================
 
 Bug fixes
@@ -10,6 +10,7 @@ Bug fixes
 
 New features
 ------------
+ - Users can now use Blade as the integration-by-parts reducer, by SetReductionOptions["IBPReducer" -> "Blade"], after a proper installation. See README.md for more details.
  - Users can now perform the calculations with fixed epsilon value, by including a numerical replacement in AMFlowInfo["Numeric"], e.g., AMFlowInfo["Numeric"] = {s -> 1, t-> -100, eps -> 11/4514};
  - Users can now compute target integrals with multiple top-sectors.
 
@@ -18,7 +19,7 @@ Other changes
  - Optimized the order of variables (including kinematic variables and epsilon) when reducing integrals with FiniteFlow+LiteRed, which may reduce the number of sample points.
 
 
-V1.1
+v1.1
 ====
 
 Bug fixes
@@ -48,6 +49,6 @@ Other changes
  - Changed the names of many internal functions.
 
 
-V1.0
+v1.0
 ====
  - Released.
