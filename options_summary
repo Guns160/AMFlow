@@ -42,12 +42,12 @@ SetReducerOptions ("FiniteFlow+LiteRed" used)
 
 	"EMSymmetry" - A parameter indicating whether symmetries among external legs should be exploited when preparing the topology using LiteRed. False by default.
 
+SetReducerOptions ("FIRE+LiteRed" used)
+
+	"EMSymmetry" - A parameter indicating whether symmetries among external legs should be exploited when preparing the topology using LiteRed. False by default.
+
 SetReducerOptions ("Kira" used)
 
 	"IntegralOrder" - A positive integer ranging from 1 to 8 specifying the integral ordering for Kira. 5 by default.
 
 	"ReductionMode" - Reduction mode for Kira. Available modes include "Kira", "FireFly", "Mixed" and "NoFactorScan". "Kira" by default.
-
-SetReducerOptions ("FIRE+LiteRed" used)
-
-	"EMSymmetry" - A parameter indicating whether symmetries among external legs should be exploited when preparing the topology using LiteRed. False by default.
