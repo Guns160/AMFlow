@@ -4,7 +4,7 @@
 (*begin*)
 
 
-BeginPackage["Balde`", {"AMFlow`"}];
+BeginPackage["Blade`", {"AMFlow`"}];
 
 
 $BladePath::usage = "path to Blade.wl.";
