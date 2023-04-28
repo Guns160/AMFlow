@@ -22,8 +22,8 @@ AMFlowInfo["NThread"] = 4;
 
 (*SolveIntegrals: computes given integrals with given precision goal up to given eps order*)
 (*returned is a list of replacement rules like {j1 \[Rule] v1, j2 \[Rule] v2, ...}, where j1, j2, ... are integrals and v1, v2, ... are their results*)
-integrals = {j[box1,2,0,1,0], j[box1,-2,1,1,2], j[box1,1,2,2,1]};
-precision = 40;
+integrals = {j[box1,1,0,1,0], j[box1,-2,1,1,1], j[box1,1,1,1,1]};
+precision = 10;
 epsorder = 3;
 sol1 = SolveIntegrals[integrals, precision, epsorder];
 Put[sol1, FileNameJoin[{current, "sol1"}]];
@@ -41,7 +41,7 @@ AMFlowInfo["NThread"] = 4;
 
 
 (*automatic computation*)
-target2 = {j[box2, 2,1,1,1],j[box2, 1,1,0,1],j[box2, 1,-1,1,0]};
+target2 = {j[box2, 1,1,1,1],j[box2, 1,1,0,1],j[box2, 1,-1,1,0]};
 sol2 = SolveIntegrals[target2, precision, epsorder];
 Put[sol2, FileNameJoin[{current, "sol2"}]];
 
