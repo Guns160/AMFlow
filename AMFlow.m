@@ -291,11 +291,13 @@ PrintOptions[func_, ctx_]:=Print[func -> Thread[Keys[Options[func]] -> ToExpress
 (*general functions*)
 
 
+(*2023-05-13: add "Sequence" to match multi-parameters*)
 Options[RunCommand] = {"log" -> False, Sequence@@Options[RunProcess]};
-RunCommand[command: _String | _List, OptionsPattern[]] := Module[{opt,time,prop,fout,ferr,log,fp},
+RunCommand[command_, OptionsPattern[]]/;MemberQ[{String,List,"Sequence"},Head@command] := Module[
+{opt,time,prop,fout,ferr,log,fp},
 opt = #[[1]]->OptionValue@#[[1]]&/@Options[RunProcess];
 log = OptionValue@"log";
-{time, prop} = AbsoluteTiming[RunProcess[command, Sequence@@opt]];
+{time, prop} = AbsoluteTiming[RunProcess[command/."Sequence"->Sequence, Sequence@@opt]];
 If[log=!=False,
 fp = OpenWrite[log <> ".out"];
 WriteString[fp, prop["StandardOutput"]];
