@@ -13,16 +13,18 @@ $BladePath::usage = "path to Blade.wl.";
 Begin["`Private`"];
 
 
-If[StringFreeQ[$System,"Windows"],
-	wslQ=Nothing;
-	fileNameJoin:=FileNameJoin
-	,
-	wslQ="wsl";
-	fileNameJoin[dir_List]:=StringReplace[
-		FileNameJoin[{dir[[1]]//FileNameSplit,dir[[2;;-1]]}//Flatten,OperatingSystem->"Unix"],
-		c_~~":":>"/mnt/"<>ToLowerCase[c]
-	]
+(*Enable the use of WSL within Windows operation system*)
+wslQ:=StringMatchQ[$BladePath,"\\\\wsl.localhost\\"~~___];
+wsl:=If[wslQ,"wsl",Nothing];
+(*In Windows, WSL files are in the director: "\\\\wsl.localhost\\Ubuntu\\..."*)
+pathChange:=If[wslQ,"/"<>FileNameJoin[FileNameSplit[#][[2;;-1]],OperatingSystem->"Unix"]&,Identity];
+(*In WSL, Windows files "X:\\..." is in the directory: "/mnt/x/..."*)
+fileNameJoin:=If[wslQ,
+	StringReplace[FileNameJoin[{#[[1]]//FileNameSplit,#[[2;;-1]]}//Flatten,OperatingSystem->"Unix"],
+		c_~~":":>"/mnt/"<>ToLowerCase[c]]&,
+	FileNameJoin
 ];
+bladePath:=FileNameJoin[{$BladePath,"Blade.wl"}]//pathChange;
 
 
 $WolframPath = First[$CommandLine];
@@ -136,7 +138,7 @@ Put[{amfint/@masters, Thread[amfint/@target -> res]}, FileNameJoin[{current, \"r
 "Quit[];"
 }];
 
-rule = <|"blade" -> ToStringInput[$BladePath]|>;
+rule = <|"blade" -> ToStringInput[bladePath]|>;
 
 FileTemplateApply[template, rule, FileNameJoin[{dir, "reductionAna.wl"}]];
 ];
@@ -159,7 +161,7 @@ Get[\"topology.wl\"];",
 Put[{amfint/@masters, invs, diffeq}, FileNameJoin[{current, \"results/diffeq\"}]];",
 "Quit[];"
 }];
-rule = <|"blade" -> ToStringInput[$BladePath],
+rule = <|"blade" -> ToStringInput[bladePath],
 "vars" -> ToStringInput[inv]|>;
 
 FileTemplateApply[template, rule, FileNameJoin[{dir, "reductionDe.wl"}]];
@@ -172,7 +174,7 @@ FileTemplateApply[template, rule, FileNameJoin[{dir, "reductionDe.wl"}]];
 
 CheckDep[]:=Module[{},
 Print["CheckDep: dependencies of current reducer:"];
-Print["Blade.wl" -> FileExistsQ[$BladePath]];
+Print["Blade.m" -> FileExistsQ[$BladePath]];
 ];
 
 
@@ -204,9 +206,7 @@ AnalyticReductionTemplate[dir];
 PutFile[BladeIntegrals/@target, FileNameJoin[{dir, "target"}]];
 CreateDir[FileNameJoin[{dir, "results"}]];
 Print[StringTemplate["AnalyticReduction: reducing `1` target integrals."][ToStringInput[Length[target]]]];
-(*Print@RunCommand2[{wslQ,$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "reductionAna.wl"}]}, "log" -> FileNameJoin[{dir, "reductionAna.log"}]];
-*)
-time = RunCommand[{wslQ,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "reductionAna.wl"}]}, "log" -> FileNameJoin[{dir, "reductionAna.log"}]];
+time = RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "reductionAna.wl"}]}, "log" -> FileNameJoin[{dir, "reductionAna.log"}]];
 res = GetFile[FileNameJoin[{$ReductionDirectory, "results/table"}]];
 Print[StringTemplate["AnalyticReduction: target integrals reduced to `1` master integrals in `2`s."][ToStringInput[Length[res[[1]]]], ToStringInput[Ceiling[time]]]];
 {res[[1]], Thread[Keys[res[[2]]] -> (Values[res[[2]]]/.CompensateRule)]}
@@ -218,9 +218,7 @@ dir = $ReductionDirectory;
 DifferentialEquationTemplate[inv, dir];
 CreateDir[FileNameJoin[{dir, "results"}]];
 Print[StringTemplate["DifferentialEquation: constructing differential equations with respect to `1`."][ToStringInput[inv]]];
-(*Print@RunCommand2[{wslQ,$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "reductionDe.wl"}]}, "log" -> FileNameJoin[{dir, "reductionDe.log"}]];
-*)
-time = RunCommand[{wslQ,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "reductionDe.wl"}]}, "log" -> FileNameJoin[{dir, "reductionDe.log"}]];
+time = RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "reductionDe.wl"}]}, "log" -> FileNameJoin[{dir, "reductionDe.log"}]];
 res = GetFile[FileNameJoin[{$ReductionDirectory, "results/diffeq"}]];
 Print[StringTemplate["DifferentialEquation: differential equations constructed with `1` master integrals in `2`s."][ToStringInput[Length[res[[1]]]], ToStringInput[Ceiling[time]]]];
 {res[[1]], res[[2]], res[[3]]/.CompensateRule}
