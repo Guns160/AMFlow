@@ -1,6 +1,6 @@
 (* ::Package:: *)
 
-(* ::Subsubsection::Closed:: *)
+(* ::Subsubsection:: *)
 (*begin*)
 
 
@@ -12,6 +12,29 @@ $FermatExecutable::usage = "path to fermat executable.";
 
 
 Begin["`Private`"];
+
+
+(*Enable the use of WSL within Windows operation system*)
+wslQ:=StringMatchQ[$KiraExecutable,"\\\\wsl.localhost\\"~~___];
+wsl:=If[wslQ,"wsl",Nothing];
+(*In Windows, WSL files are in the director: "\\\\wsl.localhost\\Ubuntu\\..."*)
+pathChange:=If[wslQ,"/"<>FileNameJoin[FileNameSplit[#][[2;;-1]],OperatingSystem->"Unix"]&,Identity];
+(*In WSL, Windows files "X:\\..." is in the directory: "/mnt/x/..."*)
+fileNameJoin:=If[wslQ,
+	StringReplace[FileNameJoin[{#[[1]]//FileNameSplit,#[[2;;-1]]}//Flatten,OperatingSystem->"Unix"],
+		c_~~":":>"/mnt/"<>ToLowerCase[c]]&,
+	FileNameJoin
+];
+
+kiraExecutable:=$KiraExecutable//pathChange;
+fermatExecutable:=$FermatExecutable//pathChange;
+
+runCommand[comm_, opts___]:=If[wslQ,
+	RunCommand["Sequence"["wsl",All,"export FERMATPATH=\""<>fermatExecutable<>"\""<>"
+"<>StringJoin[Riffle[comm," "]]],opts],
+	RunCommand[comm, opts]
+];
+(*Must use OpenWrite[...,BinaryFormat\[Rule]True], orelse \n will be changed to \r\n in Windows*)
 
 
 Family := AMFlowInfo["Family"];
@@ -127,7 +150,7 @@ FileTemplateApply[templatekin,rule,FileNameJoin[{configdir,"kinematics.yaml"}]];
 Preferred[preferred_,dir_]:=Module[{kpre,fp},
 kpre = preferred/.Symbol["j"][fam_,a___]:>fam[a];
 
-fp = OpenWrite[FileNameJoin[{dir,"preferred"}]];
+fp = OpenWrite[FileNameJoin[{dir,"preferred"}],BinaryFormat->True];
 Table[WriteLine[fp,kpre[[i]]]; WriteLine[fp,""],{i,Length@kpre}];
 Close[fp];
 ];
@@ -220,8 +243,10 @@ FileTemplateApply[template,rule,FileNameJoin[{dir,"jobs.yaml"}]];
 Target[target_, dir_]:=Module[{ktar,fp},
 ktar = target/.Symbol["j"][fam_,a___]:>fam[a];
 
-fp = OpenWrite[FileNameJoin[{dir,"target"}]];
-Table[WriteLine[fp,ktar[[i]]]; WriteLine[fp,""],{i,Length@ktar}];
+fp = OpenWrite[FileNameJoin[{dir,"target"}],BinaryFormat->True];
+Table[
+	WriteLine[fp,ktar[[i]]]; WriteLine[fp,""]
+	,{i,Length@ktar}];
 Close[fp];
 ];
 
@@ -233,7 +258,7 @@ Close[fp];
 RunKira[]:=Module[{paraopt,ruleopt,cmd},
 paraopt = "-p"<>ToStringInput[NThread];
 ruleopt = If[#[[1]]=!=ep, "-s"<>ToStringInput[#[[1]]]<>"="<>ToStringInput[#[[2]]],"-sd="<>ToStringInput[4-2*#[[2]]]]&/@FilterRules[IBPRule, Prepend[MassScale, ep]];
-cmd = {$KiraExecutable, paraopt, "jobs.yaml", Sequence@@ruleopt}
+cmd = {kiraExecutable, paraopt, "jobs.yaml", Sequence@@ruleopt}
 ];
 
 
@@ -400,7 +425,7 @@ Config[dir];
 ReductionJob[dir];
 Preferred[preferred, dir];
 Print[StringTemplate["IBPSystem: generating ibp system with rank `1` and dot `2`."][ToStringInput[IBPRank], ToStringInput[IBPDot]]];
-time = RunCommand[RunKira[], ProcessDirectory -> dir, ProcessEnvironment -> Append[GetEnvironment[], "FERMATPATH" -> $FermatExecutable]];
+time = runCommand[RunKira[], ProcessDirectory -> dir, ProcessEnvironment -> Append[GetEnvironment[], "FERMATPATH" -> fermatExecutable]];
 Print[StringTemplate["IBPSystem: ibp system generated in `1`s."][ToStringInput[Ceiling[time]]]];
 file = FileNameJoin[{dir, "results", ToStringInput[Family], "masters"}];
 If[!FileExistsQ[file], str = {}, 
@@ -419,7 +444,7 @@ ReductionJob[dir];
 DeleteDir[FileNameJoin[{dir, "firefly_saves"}]];
 DeleteDir[FileNameJoin[{dir, "tmp"}]];
 Print[StringTemplate["AnalyticReduction: reducing `1` target integrals."][ToStringInput[Length[target]]]];
-time = RunCommand[RunKira[], ProcessDirectory->dir, ProcessEnvironment -> Append[GetEnvironment[], "FERMATPATH" -> $FermatExecutable]];
+time = runCommand[RunKira[], ProcessDirectory->dir, ProcessEnvironment -> Append[GetEnvironment[], "FERMATPATH" -> fermatExecutable]];
 masters = GetFile[FileNameJoin[{dir, "results", "masters_mma"}]];
 Print[StringTemplate["AnalyticReduction: target integrals reduced to `1` master integrals in `2`s."][ToStringInput[Length[masters]], ToStringInput[Ceiling[time]]]];
 
