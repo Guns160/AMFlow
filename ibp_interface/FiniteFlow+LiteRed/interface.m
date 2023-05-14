@@ -16,6 +16,28 @@ $LiteRedPath::usage = "path to LiteRed.m.";
 Begin["`Private`"];
 
 
+(*Enable the use of WSL within Windows operation system*)
+wslQ:=StringMatchQ[$FFPath,"\\\\wsl.localhost\\"~~___];
+wsl:=If[wslQ,"wsl",Nothing];
+(*In Windows, WSL files are in the director: "\\\\wsl.localhost\\Ubuntu\\..."*)
+pathChange:=If[wslQ,"/"<>FileNameJoin[FileNameSplit[#][[2;;-1]],OperatingSystem->"Unix"]&,Identity];
+(*In WSL, Windows files "X:\\..." is in the directory: "/mnt/x/..."*)
+fileNameJoin:=If[wslQ,
+	StringReplace[FileNameJoin[{#[[1]]//FileNameSplit,#[[2;;-1]]}//Flatten,OperatingSystem->"Unix"],
+		c_~~":":>"/mnt/"<>ToLowerCase[c]]&,
+	FileNameJoin
+];
+current:=If[wslQ,
+	StringReplace[FileNameJoin[$Current//FileNameSplit,OperatingSystem->"Unix"],
+		c_~~":":>"/mnt/"<>ToLowerCase[c]],
+	$Current
+];
+ffPath:=$FFPath//pathChange;
+ffLibraryPath:=$FFLibraryPath//pathChange;
+liteIBPPath:=$LiteIBPPath//pathChange;
+liteRedPath:=$LiteRedPath//pathChange;
+
+
 $WolframPath = First[$CommandLine];
 $Current = DirectoryName[$InputFileName];
 $CTX = $Context;
@@ -162,11 +184,11 @@ Export[\"ibps/ints_`fam`_exints.mx\",LIBPIntegralsIn[exints],\"MX\"];",
 exints = Table[Symbol["ex"][i] -> preferred[[i]],{i,Length@preferred}];
 
 rule = <|
-"litered" -> ToStringInput[$LiteRedPath],
-"liteibp" -> ToStringInput[$LiteIBPPath],
-"ff" -> ToStringInput[$FFPath],
-"fflib" -> ToStringInput[$FFLibraryPath],
-"sup" -> ToStringInput[$Current],
+"litered" -> ToStringInput[liteRedPath],
+"liteibp" -> ToStringInput[liteIBPPath],
+"ff" -> ToStringInput[ffPath],
+"fflib" -> ToStringInput[ffLibraryPath],
+"sup" -> ToStringInput[current],
 "ibprank" -> ToStringInput[IBPRank],
 "ibpdot" -> ToStringInput[IBPDot],
 "fam" -> ToStringInput[Family],
@@ -246,11 +268,11 @@ Put[{mastersexpr, rule}, \"results/table\"];"
 };
 template = StringToTemplate[Join[BasicCode[], extra, QuitCode[]]];
 rule = <|
-"litered" -> ToStringInput[$LiteRedPath],
-"liteibp" -> ToStringInput[$LiteIBPPath],
-"ff" -> ToStringInput[$FFPath],
-"fflib" -> ToStringInput[$FFLibraryPath],
-"sup" -> ToStringInput[$Current],
+"litered" -> ToStringInput[liteRedPath],
+"liteibp" -> ToStringInput[liteIBPPath],
+"ff" -> ToStringInput[ffPath],
+"fflib" -> ToStringInput[ffLibraryPath],
+"sup" -> ToStringInput[current],
 "fam" -> ToStringInput[Family],
 "s" -> ToStringInput[IBPRank],
 "d" -> ToStringInput[IBPDot],
@@ -321,11 +343,11 @@ Put[{mastersexpr,invariants,deall},\"results/diffeq\"];"
 };
 template = StringToTemplate[Join[BasicCode[], CheckCode[], extra, QuitCode[]]];
 rule = <|
-"litered" -> ToStringInput[$LiteRedPath],
-"liteibp" -> ToStringInput[$LiteIBPPath],
-"ff" -> ToStringInput[$FFPath],
-"fflib" -> ToStringInput[$FFLibraryPath],
-"sup" -> ToStringInput[$Current],
+"litered" -> ToStringInput[liteRedPath],
+"liteibp" -> ToStringInput[liteIBPPath],
+"ff" -> ToStringInput[ffPath],
+"fflib" -> ToStringInput[ffLibraryPath],
+"sup" -> ToStringInput[current],
 "fam" -> ToStringInput[Family],
 "s" -> ToStringInput[IBPRank],
 "d" -> ToStringInput[IBPDot],
@@ -379,7 +401,7 @@ ComplexMode = complexmode;
 TopologyTemplate[dir];
 IBPTemplate[preferred, dir];
 Print[StringTemplate["IBPSystem: generating ibp system with rank `1` and dot `2`."][ToStringInput[IBPRank], ToStringInput[IBPDot]]];
-time = RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "ibp.wl"}]}, "log" -> FileNameJoin[{dir, "ibp.log"}]];
+time = RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "ibp.wl"}]}, "log" -> FileNameJoin[{dir, "ibp.log"}]];
 Print[StringTemplate["IBPSystem: ibp system generated in `1`s."][ToStringInput[Ceiling[time]]]];
 ];
 
@@ -390,7 +412,7 @@ AnalyticReductionTemplate[dir];
 Put[target, FileNameJoin[{dir, "target"}]];
 CreateDir[FileNameJoin[{dir, "results"}]];
 Print[StringTemplate["AnalyticReduction: reducing `1` target integrals."][ToStringInput[Length[target]]]];
-time = RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "reductionAna.wl"}]}, "log" -> FileNameJoin[{dir, "reductionAna.log"}]];
+time = RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "reductionAna.wl"}]}, "log" -> FileNameJoin[{dir, "reductionAna.log"}]];
 res = GetFile[FileNameJoin[{$ReductionDirectory, "results/table"}]];
 Print[StringTemplate["AnalyticReduction: target integrals reduced to `1` master integrals in `2`s."][ToStringInput[Length[res[[1]]]], ToStringInput[Ceiling[time]]]];
 {res[[1]], Thread[Keys[res[[2]]] -> (Values[res[[2]]]/.CompensateRule)]}
@@ -403,7 +425,7 @@ DifferentialEquationTemplate[inv, dir];
 Put[0, FileNameJoin[{dir, "target"}]];
 CreateDir[FileNameJoin[{dir, "results"}]];
 Print[StringTemplate["DifferentialEquation: constructing differential equations with respect to `1`."][ToStringInput[inv]]];
-time = RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "reductionDe.wl"}]}, "log" -> FileNameJoin[{dir, "reductionDe.log"}]];
+time = RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "reductionDe.wl"}]}, "log" -> FileNameJoin[{dir, "reductionDe.log"}]];
 res = GetFile[FileNameJoin[{$ReductionDirectory, "results/diffeq"}]];
 Print[StringTemplate["DifferentialEquation: differential equations constructed with `1` master integrals in `2`s."][ToStringInput[Length[res[[1]]]], ToStringInput[Ceiling[time]]]];
 {res[[1]], res[[2]], res[[3]]/.CompensateRule}
