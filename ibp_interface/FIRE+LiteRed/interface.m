@@ -1,6 +1,6 @@
 (* ::Package:: *)
 
-(* ::Subsubsection::Closed:: *)
+(* ::Subsubsection:: *)
 (*begin*)
 
 
@@ -12,6 +12,23 @@ $FIREVersion::usage = "FIRE version.";
 
 
 Begin["`Private`"];
+
+
+(*Enable the use of WSL within Windows operation system*)
+wslQ:=StringMatchQ[$FIREInstallationDirectory,"\\\\wsl.localhost\\"~~___];
+wsl:=If[wslQ,"wsl",Nothing];
+(*In Windows, WSL files are in the director: "\\\\wsl.localhost\\Ubuntu\\..."*)
+pathChange:=If[wslQ,"/"<>FileNameJoin[FileNameSplit[#][[2;;-1]],OperatingSystem->"Unix"]&,Identity];
+(*In WSL, Windows files "X:\\..." is in the directory: "/mnt/x/..."*)
+fileNameJoin:=If[wslQ,
+	StringReplace[FileNameJoin[{#[[1]]//FileNameSplit,#[[2;;-1]]}//Flatten,OperatingSystem->"Unix"],
+		c_~~":":>"/mnt/"<>ToLowerCase[c]]&,
+	FileNameJoin
+];
+
+firePath:=$FIREPath//pathChange;
+fireExecutable:=$FIREExecutable//pathChange;
+liteRedPath:=$LiteRedPath//pathChange;
 
 
 $FIREPath := FileNameJoin[{$FIREInstallationDirectory, "FIRE"<>ToStringInput[$FIREVersion]<>".m"}];
@@ -127,7 +144,7 @@ SaveStart[ToString[`fam`]];
 Quit[];"}];
 
 rule = <|
-"FIRE" -> ToStringInput[$FIREPath],
+"FIRE" -> ToStringInput[firePath],
 "fam" -> ToStringInput[Family]
 |>;
 
@@ -150,8 +167,8 @@ DiskSave[`fam`];
 Quit[];"}];
 
 rule = <|
-"litered" -> ToStringInput[$LiteRedPath],
-"FIRE" -> ToStringInput[$FIREPath],
+"litered" -> ToStringInput[liteRedPath],
+"FIRE" -> ToStringInput[firePath],
 "fam" -> ToStringInput[Family],
 "emsym" -> ToStringInput[$EMSymmetry]
 |>;
@@ -170,7 +187,7 @@ SaveSBases[ToString[`fam`]];
 Quit[];"}];
 
 rule = <|
-"FIRE" -> ToStringInput[$FIREPath],
+"FIRE" -> ToStringInput[firePath],
 "fam" -> ToStringInput[Family]
 |>;
 
@@ -228,7 +245,7 @@ Put[{masters, rules}, \"results/table\"];"],
 "Quit[];"}];
 
 rule = <|
-"FIRE" -> ToStringInput[$FIREPath],
+"FIRE" -> ToStringInput[firePath],
 "fam" -> ToStringInput[Family]
 |>;
 
@@ -408,11 +425,11 @@ PutFile[{0, FromJ[#]}&/@target, FileNameJoin[{dir, "target"}]];
 CreateDir[FileNameJoin[{dir, "results"}]];
 time = 0;
 Print[StringTemplate["IBPSystem: generating ibp system with rank `1` and dot `2`."][ToStringInput[IBPRank], ToStringInput[IBPDot]]];
-time = time + RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "FIRE_start.wl"}]}, "log" -> FileNameJoin[{dir, "FIRE_start.log"}]];
-time = time + RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "litered_start.wl"}]}, "log" -> FileNameJoin[{dir, "litered_start.log"}]];
-time = time + RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "litered_cxx.wl"}]}, "log" -> FileNameJoin[{dir, "litered_cxx.log"}]];
-time = time + RunCommand[{$FIREExecutable, "-c", FileNameJoin[{dir, ToStringInput[Family]}]}, "log" -> FileNameJoin[{dir, ToStringInput[Family]<>".config.log"}], ProcessDirectory -> dir];
-time = time + RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "FIRE_result.wl"}]}, "log" -> FileNameJoin[{dir, "FIRE_result.log"}]];
+time = time + RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "FIRE_start.wl"}]}, "log" -> FileNameJoin[{dir, "FIRE_start.log"}]];
+time = time + RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "litered_start.wl"}]}, "log" -> FileNameJoin[{dir, "litered_start.log"}]];
+time = time + RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "litered_cxx.wl"}]}, "log" -> FileNameJoin[{dir, "litered_cxx.log"}]];
+time = time + RunCommand[{wsl,fireExecutable, "-c", fileNameJoin[{dir, ToStringInput[Family]}]}, "log" -> FileNameJoin[{dir, ToStringInput[Family]<>".config.log"}], ProcessDirectory -> dir];
+time = time + RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "FIRE_result.wl"}]}, "log" -> FileNameJoin[{dir, "FIRE_result.log"}]];
 Print[StringTemplate["IBPSystem: ibp system generated in `1`s."][ToStringInput[Ceiling[time]]]];
 ];
 
@@ -424,8 +441,8 @@ FIRECXX[dir, "Reduction"];
 FIREResult[dir, "Reduction"];
 time = 0;
 Print[StringTemplate["AnalyticReduction: reducing `1` target integrals."][ToStringInput[Length[target]]]];
-time = time + RunCommand[{$FIREExecutable, "-c", FileNameJoin[{dir, ToStringInput[Family]}]}, "log" -> FileNameJoin[{dir, ToStringInput[Family]<>".config.log"}], ProcessDirectory -> dir];
-time = time + RunCommand[{$WolframPath, "-noprompt", "-script", FileNameJoin[{dir, "FIRE_result.wl"}]}, "log" -> FileNameJoin[{dir, "FIRE_result.log"}]];
+time = time + RunCommand[{wsl,fireExecutable, "-c", fileNameJoin[{dir, ToStringInput[Family]}]}, "log" -> FileNameJoin[{dir, ToStringInput[Family]<>".config.log"}], ProcessDirectory -> dir];
+time = time + RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "FIRE_result.wl"}]}, "log" -> FileNameJoin[{dir, "FIRE_result.log"}]];
 {masters, rules} = GetFile[FileNameJoin[{dir, "results/table"}]];
 Print[StringTemplate["AnalyticReduction: target integrals reduced to `1` master integrals in `2`s."][ToStringInput[Length[masters]], ToStringInput[Ceiling[time]]]];
 {masters, Thread[Keys[rules] -> (Values[rules]/.Thread[IBPParameter -> MassScale]/.CompensateRule)]}
