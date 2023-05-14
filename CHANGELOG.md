@@ -10,7 +10,8 @@ Bug fixes
 
 New features
 ------------
- - Users can now use Blade as the integration-by-parts reducer, by SetReductionOptions["IBPReducer" -> "Blade"], after a proper installation. See README.md for more details.
+  - Users can now use AMFlow on Windows operation system, with IBP reducers installed in WSL (or the Windows Subsystem for Linux). Users need to set correct paths in install.m for each reducer. 
+  - Users can now use Blade as the integration-by-parts reducer, by SetReductionOptions["IBPReducer" -> "Blade"], after a proper installation. See README.md for more details.
  - Users can now perform the calculations with fixed epsilon value, by including a numerical replacement in AMFlowInfo["Numeric"], e.g., AMFlowInfo["Numeric"] = {s -> 1, t-> -100, eps -> 11/4514};
  - Users can now compute target integrals with multiple top-sectors.
 
