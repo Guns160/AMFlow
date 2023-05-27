@@ -123,7 +123,7 @@ FileTemplateApply[template, rule, FileNameJoin[{dir, "topology.wl"}]];
 
 AnalyticReductionTemplate[dir_]:=Module[{template,rule},
 template = StringToTemplate[{
-"current = If[$FrontEnd===Null,$InputFileName,NotebookFileName[]]//DirectoryName;
+"If[$FrontEnd===Null,$InputFileName,NotebookFileName[]]//DirectoryName//SetDirectory;
 Get[`blade`];
 Get[\"topology.wl\"];",
 
@@ -134,7 +134,7 @@ preferred = Get[\"preferred\"];",
 res = BLReduce[target, preferred]/.BLFamilyInf[family][\"MastersRules\"];
 masters = Cases[res, _BL, Infinity]//DeleteDuplicates;
 res = Coefficient[#, masters]&/@res;
-Put[{amfint/@masters, Thread[amfint/@target -> res]}, FileNameJoin[{current, \"results/table\"}]];",
+Put[{amfint/@masters, Thread[amfint/@target -> res]}, \"results/table\"];",
 "Quit[];"
 }];
 
@@ -150,7 +150,7 @@ FileTemplateApply[template, rule, FileNameJoin[{dir, "reductionAna.wl"}]];
 
 DifferentialEquationTemplate[inv_,dir_]:=Module[{template,rule},
 template = StringToTemplate[{
-"current = If[$FrontEnd===Null,$InputFileName,NotebookFileName[]]//DirectoryName;
+"If[$FrontEnd===Null,$InputFileName,NotebookFileName[]]//DirectoryName//SetDirectory;
 Get[`blade`];
 Get[\"topology.wl\"];",
 
@@ -158,7 +158,7 @@ Get[\"topology.wl\"];",
 
 "amfint[blint_]:=j[blint[[1]], Sequence@@blint[[2]]];
 {masters, invs, diffeq} = BLDifferentialEquation[`vars`, preferred];
-Put[{amfint/@masters, invs, diffeq}, FileNameJoin[{current, \"results/diffeq\"}]];",
+Put[{amfint/@masters, invs, diffeq}, \"results/diffeq\"];",
 "Quit[];"
 }];
 rule = <|"blade" -> ToStringInput[bladePath],

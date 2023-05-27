@@ -91,7 +91,7 @@ Several examples are provided to explain the basic usage of this tool, in exampl
 
 A folder named "backup" is attached in each example, which contains some outputs during the evaluations serving as benchmarks.
 
-NOTE for prefactor: $1/(i \pi^{D/2})$ for each loop and $\delta_+(p^2-m^2)/(2 \pi)^{D-1}$ for each integrated final state particle, where $D = D_0-2\epsilon$ with $D_0 = 4$ by default is the spacetime dimension and $p (m)$ is the momentum (mass) of the corresponding particle. Please see also https://gitlab.com/multiloop-pku/amflow/-/issues/1 for clarification.
+NOTE for prefactor: $1/(i \pi^{D/2})$ for each loop ($-1/(i \pi^{D/2})$ for each loop with -i0 prescription) and $\delta_+(p^2-m^2)/(2 \pi)^{D-1}$ for each integrated final state particle, where $D = D_0-2\epsilon$ with $D_0 = 4$ by default is the spacetime dimension and $p (m)$ is the momentum (mass) of the corresponding particle. Please see also https://gitlab.com/multiloop-pku/amflow/-/issues/1 for clarification.
 
 
 Contact

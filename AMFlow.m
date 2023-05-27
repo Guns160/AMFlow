@@ -293,8 +293,7 @@ PrintOptions[func_, ctx_]:=Print[func -> Thread[Keys[Options[func]] -> ToExpress
 
 (*2023-05-13: add "Sequence" to match multi-parameters*)
 Options[RunCommand] = {"log" -> False, Sequence@@Options[RunProcess]};
-RunCommand[command_, OptionsPattern[]]/;MemberQ[{String,List,"Sequence"},Head@command] := Module[
-{opt,time,prop,fout,ferr,log,fp},
+RunCommand[command_, OptionsPattern[]]/;MemberQ[{String, List, "Sequence"}, Head@command]:=Module[{opt,time,prop,fout,ferr,log,fp},
 opt = #[[1]]->OptionValue@#[[1]]&/@Options[RunProcess];
 log = OptionValue@"log";
 {time, prop} = AbsoluteTiming[RunProcess[command/."Sequence"->Sequence, Sequence@@opt]];
@@ -705,7 +704,10 @@ Fold[apart, {#}, DListSymbol[]]&/@rationals
 
 LaportaIntegrals[term_]:=Module[{ruled},
 ruled = CoefficientRules[Denominator[term], DListSymbol[]];
-If[Length@ruled=!=1, Print["LaportaIntegrals: denominator is not a monomial of DListSymbol" -> term]; Abort[]];
+If[Length@ruled=!=1, 
+Print["LaportaIntegrals: denominator is not a monomial of DListSymbol" -> term];
+Print["LaportaIntegrals: please make sure you are evaluating a physical sector which has a corresponding Feynman diagram."];
+Abort[]];
 ruled[[1,1]]-#[[1]] -> #[[2]]*ruled[[1, 2]]^-1&/@CoefficientRules[Numerator[term], DListSymbol[]]
 ];
 
