@@ -36,7 +36,7 @@ $FIREExecutable := FileNameJoin[{$FIREInstallationDirectory, "bin", "FIRE"<>ToSt
 $LiteRedPath := FileNameJoin[{$FIREInstallationDirectory, "extra", "LiteRed", "Setup"}];
 
 
-$WolframPath = First[$CommandLine];
+$WolframPath:= If[wslQ,"WolframKernel",First[$CommandLine]];
 $CTX = $Context;
 ep = Symbol["Global`eps"];
 
