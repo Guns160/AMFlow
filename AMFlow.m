@@ -293,10 +293,21 @@ PrintOptions[func_, ctx_]:=Print[func -> Thread[Keys[Options[func]] -> ToExpress
 
 (*2023-05-13: add "Sequence" to match multi-parameters*)
 Options[RunCommand] = {"log" -> False, Sequence@@Options[RunProcess]};
-RunCommand[command_, OptionsPattern[]]/;MemberQ[{String, List, "Sequence"}, Head@command]:=Module[{opt,time,prop,fout,ferr,log,fp},
+RunCommand[command_, OptionsPattern[]]/;MemberQ[{String, List, "Sequence"}, Head@command]:=Module[{opt,log,wasted,cn,time,prop,fout,ferr,fp},
 opt = #[[1]]->OptionValue@#[[1]]&/@Options[RunProcess];
 log = OptionValue@"log";
+
+wasted=0;
+cn=0;
+While[wasted<10||cn<3,
 {time, prop} = AbsoluteTiming[RunProcess[command/."Sequence"->Sequence, Sequence@@opt]];
+If[prop["ExitCode"]===0, Break[]];
+wasted+=time;
+cn++;
+Print["RunProcess failed for "<>ToString@cn<>" time"<>If[cn>1, "s", ""]<>": " -> {command, OptionValue@ProcessDirectory}];
+Print["Time wasted: "->wasted];
+];
+
 If[log=!=False,
 fp = OpenWrite[log <> ".out"];
 WriteString[fp, prop["StandardOutput"]];
