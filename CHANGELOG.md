@@ -18,6 +18,7 @@ New features
 Other changes
 -------------
  - Optimized the order of variables (including kinematic variables and epsilon) when reducing integrals with FiniteFlow+LiteRed, which may reduce the number of sample points.
+ - Optimized "RunCommand" function to deal with unexpected process failure.
 
 
 v1.1
