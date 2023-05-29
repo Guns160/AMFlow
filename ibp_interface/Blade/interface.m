@@ -27,7 +27,7 @@ fileNameJoin:=If[wslQ,
 bladePath:=FileNameJoin[{$BladePath,"Blade.wl"}]//pathChange;
 
 
-$WolframPath = First[$CommandLine];
+$WolframPath:= If[wslQ,"WolframKernel",First[$CommandLine]];
 $Current = DirectoryName[$InputFileName];
 $CTX = $Context;
 
