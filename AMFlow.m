@@ -80,6 +80,7 @@ FeynmanPara::usage = "FeynmanPara[n] returns a list of Feynman parameters {Feynm
 FeynmanParameters::usage = "FeynmanParameters is a symbol representing Feynman parameters.";
 EvaluateABC::usage = "EvaluateABC[denominators] returns ingredients for computation of graph polynomial.";
 EvaluateUF::usage = "EvaluateUF[denominators] returns graph polynomial U, F0 and mass term.";
+ZeroSectorQ::usage = "ZeroSectorQ[denominators] judges whether the given sector is scaleless.";
 AnalyzeComponent::usage = "AnalyzeComponent[u0, f, massterm] gives basic information of the component.";
 AnalyzeTopology::usage = "AnalyzeTopology[denominators] gives the basic information of the topology.";
 FactorizeFamily::usage = "FactorizeFamily[denominators, intpatts] factorizes the integral family specified by denominators.";
@@ -103,6 +104,7 @@ BranchToLoop::usage = "BranchToLoop[branch] generates a rule which can transform
 BranchScale::usage = "BranchScale[branches, patt] returns whether momenta of branches are large or small.";
 FindAllRegion::usage = "FindAllRegion[topposi] gives all possible retions near the infinity.";
 RegionRule::usage = "RegionRule[patt] gives a transformation rule of loop momenta with given pattern.";
+ZeroRegionQ::usage = "ZeroRegionQ[region, integrals] judges whether the given regions is scaleless.";
 ExplicitRetionRule::usage = "ExplicitRetionRule[region] returns the readable replacement rules of loop momenta for current region.";
 RegionPower::usage = "RegionPower[integrals, region] gives the leading power of integrals in the given region.";
 BoundaryPattern::usage = "BoundaryPattern[regionpowers] generates the actual boundary leading powers when solving differential eqautions.";
@@ -462,11 +464,23 @@ Total[FeynmanPara[n]*Array[#, n]]&/@{A, B, C}
 
 EvaluateUF[denominators_]:=Module[{Ax,Bx,Cx,u,f,f0},
 {Ax, Bx, Cx} = EvaluateABC[denominators];
-u = If[Ax===0, 0, Expand[Det[Ax]]];
+If[Length[denominators] < Length[Loop], u = 0, u = Expand[Det[Ax]]];
 If[u===0, Return[{0, 0, 0}]];
 f0 = -ToSquareAll[denominators][[2]] . FeynmanPara[Length[denominators]];
 f = Expand[Together[Expand[u(-Cx+Bx . Inverse[Ax] . Bx)]/.ReducedReplacement]-u*f0];
 {u, f, f0}
+];
+
+
+ZeroSectorQ[denominators_]:=Block[{ll,u,f,mass,g,var,cri,cons,mat,res,reduce},
+ll = Length[denominators];
+{u, f, mass} = EvaluateUF[denominators]/.Numeric;
+g = u+f+u*mass;
+cri = Total[var[#]FeynmanParameters[#]D[g, FeynmanParameters[#]]&/@Range[ll]]-g;
+cons = Values[CoefficientRules[cri, FeynmanParameters/@Range[ll]]];
+mat = Coefficient[#, var/@Range[ll]]&/@cons;
+res = cons/.Thread[var/@Range[ll] -> 0];
+!MemberQ[GeneralizedRowReduce[MapThread[Append[#1, #2]&, {mat, res}]], UnitVector[ll+1, ll+1]]
 ];
 
 
@@ -634,6 +648,18 @@ regions[[All,1]]
 
 
 RegionRule[patt_]:=Thread[Loop -> Power[$Eta, patt/2]Loop];
+
+
+ZeroRegionQ[region_, integrals_]:=Block[{trans,scale,fullde,factor,expde},
+{trans, scale} = region;
+fullde = Expand[ReducedPropagator[[GetTopPosition[integrals]]]/.trans/.RegionRule[scale]];
+factor = If[FreeQ[#, $Eta], 1, $Eta]&/@fullde;
+fullde = Expand[fullde*factor^-1];
+expde = Coefficient[fullde, $Eta, 0];
+expde = SortBy[expde, (#/.Thread[Join[Loop, ReducedLeg] -> 0])===0&];
+expde = expde[[MaximalGroup[Coefficient[#, SPList[]]&/@expde]]];
+ZeroSectorQ[expde]
+];
 
 
 ExplicitRetionRule[region_]:=Thread[Keys[region[[1]]] -> (Values[region[[1]]]/.RegionRule[region[[2]]])];
@@ -893,7 +919,7 @@ rule = <|
 SaveGlobalVariables[thisid];
 DefineGlobalVariables[AMFSystemRead[sysid, "Config"]];
 demi = AMFSystemRead[sysid, "Masters"];
-regions = FindAllRegion[GetTopPosition[demi]];
+regions = Select[FindAllRegion[GetTopPosition[demi]], !ZeroRegionQ[#, demi]&];
 powers = RegionPower[demi, #]&/@regions;
 pattern = BoundaryPattern[powers];
 AMFSystemWrite[sysid, "BPattern", {regions, powers, pattern}];
