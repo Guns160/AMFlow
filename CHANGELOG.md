@@ -3,7 +3,7 @@ Changes since v1.1
 
 Bug fixes
 ---------
-- Fixed a bug of differential equation solver, which might result in overflows when computing asymptotic series.
+ - Fixed a bug of differential equation solver, which might result in overflows when computing asymptotic series.
  - Fixed a bug of "Mass" mode, which might introduce eta to unexpected propagators.
  - Fixed a bug of Kira interface, which might result in unexpected terminations for the mpi version of Kira.
  - Fixed a bug of defining cache directories, which would cause privilege violation when using interactive command line.
@@ -19,6 +19,7 @@ Other changes
 -------------
  - Optimized the order of variables (including kinematic variables and epsilon) when reducing integrals with FiniteFlow+LiteRed, which may reduce the number of sample points.
  - Optimized "RunCommand" function to deal with unexpected process failure.
+ - Optimized the recognition of boundary regions. Now the trivial regions will be excluded before the IBP reduction.
 
 
 v1.1
