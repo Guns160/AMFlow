@@ -464,7 +464,7 @@ Total[FeynmanPara[n]*Array[#, n]]&/@{A, B, C}
 
 EvaluateUF[denominators_]:=Module[{Ax,Bx,Cx,u,f,f0},
 {Ax, Bx, Cx} = EvaluateABC[denominators];
-If[Length[denominators] < Length[Loop], u = 0, u = Expand[Det[Ax]]];
+u = If[Ax===0, 0, Expand[Det[Ax]]];
 If[u===0, Return[{0, 0, 0}]];
 f0 = -ToSquareAll[denominators][[2]] . FeynmanPara[Length[denominators]];
 f = Expand[Together[Expand[u(-Cx+Bx . Inverse[Ax] . Bx)]/.ReducedReplacement]-u*f0];
