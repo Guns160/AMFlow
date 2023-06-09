@@ -174,7 +174,7 @@ FileTemplateApply[template, rule, FileNameJoin[{dir, "reductionDe.wl"}]];
 
 CheckDep[]:=Module[{},
 Print["CheckDep: dependencies of current reducer:"];
-Print["Blade.m" -> FileExistsQ[$BladePath]];
+Print["Blade.wl" -> FileExistsQ[bladePath]];
 ];
 
 
