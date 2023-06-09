@@ -39,7 +39,7 @@ If Blade is preferred, the user should first install:
  - Blade (https://gitlab.com/multiloop-pku/blade/).
 
 Then reset the variable listed in ibp_interface/Blade/install.m:
- - $BladePath, as path to [Blade.wl], e.g., "/home/abc/blade/Blade.wl".
+ - $BladePath, as path to [Blade.wl], e.g., "/home/abc/blade".
 
 #### FiniteFlow+LiteRed
 
