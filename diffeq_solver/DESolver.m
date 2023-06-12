@@ -190,13 +190,40 @@ ToStringInput[exp_]:=ToString[exp, InputForm];
 (*equation analysis*)
 
 
-AnalyzeBlock[mat_]:=Block[{right,blocks},
+AnalyzeBlockOld[mat_]:=Block[{right,blocks},
 right = FirstPosition[Reverse[#],Except[0],Heads -> False]&/@mat;
 right = If[#==={},0,Length[mat]+1-#[[1]]]&/@right;
 right = FoldList[Max,0,right]//Rest;
 blocks = MapThread[#1>=#2&,{Range[Length[mat]],right}];
 blocks = Pick[Range[Length[mat]],blocks];
 blocks = Range@@@Transpose[{Prepend[Most[blocks],0]+1,blocks}];
+blocks
+];
+
+
+AnalyzeBlock[mat_]:=Block[{subint,extend,samesetQ,sortblocks,blocks},
+Table[subint[i] = DeleteDuplicates[Join[Complement[Range[Length[mat]], Flatten[Position[mat[[i]], 0]]], {i}]], {i, Length[mat]}];
+extend[bl_]:=Block[{dep,ext,full},
+dep = DeleteDuplicates[Join@@(subint/@bl)];
+ext = Select[dep, Intersection[subint[#], bl]=!={}&];
+full = DeleteDuplicates[Join[bl, ext]];
+If[full===bl, full, extend[full]]
+];
+samesetQ[s1_, s2_]:=SubsetQ[s1, s2] && SubsetQ[s2, s1];
+sortblocks[bls_]:=Block[{bls0,bls1},
+bls0 = {};
+bls1 = bls;
+While[bls1=!={}, 
+bls0 = Join[bls0, Select[bls1, samesetQ[Intersection[Join@@(subint/@#), Join@@bls1], #]&]];
+bls1 = Complement[bls1, bls0]];
+bls0
+];
+
+blocks = {#}&/@Range[Length[mat]];
+blocks = DeleteDuplicates[extend/@blocks, samesetQ];
+blocks = sortblocks[blocks];
+
+If[!samesetQ[Flatten[blocks], Range[Length[mat]]], AMFPrint["AnalyzeBlock: bad blocks."]; Abort[]];
 blocks
 ];
 
@@ -218,7 +245,7 @@ sub = SubBlockID[mat];
 Table[
 (*we demand in each block, the leading term near eta = 0 is in jordan standard form*)
 jor = mat[[blocks[[i]],blocks[[i]]]]eta/.eta -> 0;
-essbeh = UnionBehavior[{jor[[#,#]][[1,1]],Length[#]-1}&/@AnalyzeBlock[jor]];
+essbeh = UnionBehavior[{jor[[#,#]][[1,1]],Length[#]-1}&/@AnalyzeBlockOld[jor]];
 subbeh = UnionBehavior[Join@@beh/@sub[[i]]];
 beh[i] = UnionBehavior2[Join[essbeh,subbeh]]
 ,{i,Length[blocks]}];
@@ -310,7 +337,7 @@ FindProjector[cp_,cp1_]:=Block[{s,jor,invs,blocks,right,left,L0,L1,r,k0,S,Delta,
 {s,jor} = JordanDecomposition[cp];
 If[AnyTrue[Diagonal[jor],#=!=0&],AMFPrint["error: irreducible poincare rank."];Abort[]];
 invs = Inverse[s];
-blocks = Sort[AnalyzeBlock[jor],Length@#1>Length@#2&];
+blocks = Sort[AnalyzeBlockOld[jor],Length@#1>Length@#2&];
 right = Part[Transpose@s,#]&/@blocks;
 left = Part[invs,#]&/@(Reverse/@blocks);
 L0 = Table[left[[i,1]] . cp1 . right[[j,1]],{i,Length@blocks},{j,Length@blocks}];
@@ -681,7 +708,7 @@ getorder/@Range[Length[mat]]
 
 
 (*mat: the whole matrix*)
-DetermineBoundaryOrder[mat_, power_]:=Join@@(DetermineBlockBoundaryOrder[mat[[#, #]], power[[#]]]&/@AnalyzeBlock[mat]);
+DetermineBoundaryOrder[mat_, power_]:=Range[Length[mat]]/.Thread[Join@@AnalyzeBlock[mat] -> Join@@(DetermineBlockBoundaryOrder[mat[[#, #]], power[[#]]]&/@AnalyzeBlock[mat])];
 
 
 ReverseBCS[bcs_]:=Thread[-Keys[bcs] -> Values[bcs]];
@@ -817,7 +844,7 @@ bcr
 (*zero*)
 
 
-Calcx00[nheq_, nheqn_, bc_, x0_, behavior_]:=Block[{rec1, rec2, f0, dxexp, axexp, bxexpn, bxexpd, block, subints, beh, maxd, maxa, mata, a00, bb, kk, pair, finalmat, variables, essentialset, spbeh, logk, nh, posi, inv, finalvec, matchequ, pairtoequ, allvar, compensate, constraints, sol, vec, blocks},
+Calcx00[nheq_, nheqn_, bc_, x0_, behavior_]:=Block[{rec1, rec2, f0, dxexp, axexp, bxexpn, bxexpd, block, subints, beh, maxd, maxa, mata, a00, bb, kk, pair, finalmat, variables, essentialset, spbeh, logk, nh, posi, inv, finalvec, matchequ, pairtoequ, allvar, compensate, constraints, sol, vec, blocks, final},
 (*first recurrence relation*)
 rec1[func_, p_, n_]:=Power[(p+1)*dxexp[[1]], -1]Total@{Total@Table[mata[mm] . func[spbeh, p, n-mm], {mm, 0, If[n > maxa, maxa, n]}],
 If[func===bb, nh[[p+1,All,n+1]], Nothing[]],
@@ -875,7 +902,9 @@ Table[vec = kk[beh[[m, 1]], p, n] . variables[m]+bb[beh[[m, 1]], p, n];
 Table[f0[block[[i]], beh[[m,1]], p, n] = vec[[i]], {i, Length[block]}], {m, Length[beh]}, {p, 0, beh[[m, 2]]}, {n, 0, XOrder}], {k, Length[nheq]}];
 
 blocks = nheqn[[All, 5]];
-Join@@Table[behavior[[i, m, 1]] -> Table[f0[blocks[[i, j]], behavior[[i, m, 1]], p, Range[0, XOrder]], {p, 0, behavior[[i, m, 2]]}], {i, Length[blocks]}, {j, Length[blocks[[i]]]}, {m, Length[behavior[[i]]]}]
+final = Table[behavior[[i, m, 1]] -> Table[f0[blocks[[i, j]], behavior[[i, m, 1]], p, Range[0, XOrder]], {p, 0, behavior[[i, m, 2]]}], {i, Length[blocks]}, {j, Length[blocks[[i]]]}, {m, Length[behavior[[i]]]}];
+
+Range[Length[bc]]/.Thread[Join@@blocks -> Join@@final]
 ];
 
 
