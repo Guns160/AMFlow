@@ -20,6 +20,7 @@ Other changes
  - Optimized the order of variables (including kinematic variables and epsilon) when reducing integrals with FiniteFlow+LiteRed, which may reduce the number of sample points.
  - Optimized "RunCommand" function to deal with unexpected process failure.
  - Optimized the recognition of boundary regions. Now the trivial regions will be excluded before the IBP reduction.
+ - Optimized 'AnalyzeBlock' in DESolver.m. Now the function can determine the blocks correctly even if the differential equations are not cast into block-triangular form.
 
 
 v1.1
