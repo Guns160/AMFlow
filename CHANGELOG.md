@@ -21,6 +21,7 @@ Other changes
  - Optimized "RunCommand" function to deal with unexpected process failure.
  - Optimized the recognition of boundary regions. Now the trivial regions will be excluded before the IBP reduction.
  - Optimized 'AnalyzeBlock' in DESolver.m. Now the function can determine the blocks correctly even if the differential equations are not cast into block-triangular form.
+ - Optimized 'AnalyzeBlock' in DESolver.m. Now the function works much more efficiently for differential equations that contain large expressions.
 
 
 v1.1
