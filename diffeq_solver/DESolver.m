@@ -201,8 +201,14 @@ blocks
 ];
 
 
-AnalyzeBlock[mat_]:=Block[{subint,extend,samesetQ,sortblocks,blocks},
-Table[subint[i] = DeleteDuplicates[Join[Complement[Range[Length[mat]], Flatten[Position[mat[[i]], 0]]], {i}]], {i, Length[mat]}];
+AnalyzeBlock[mat_]:=Block[{detest},
+detest = Map[Boole[#=!=0]&, mat, {2}];
+AnalyzeBlock0[detest]
+];
+AnalyzeBlock0[mat_]:=Block[{nonzeroposi,subint,extend,samesetQ,sortblocks,blocks},
+nonzeroposi[list_]:=Select[Range[Length[list]], list[[#]]=!=0&];
+Table[subint[i] = DeleteDuplicates[Join[nonzeroposi[mat[[i]]], {i}]], {i, Length[mat]}];
+
 extend[bl_]:=Block[{dep,ext,full},
 dep = DeleteDuplicates[Join@@(subint/@bl)];
 ext = Select[dep, Intersection[subint[#], bl]=!={}&];
