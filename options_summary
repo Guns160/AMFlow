@@ -51,3 +51,5 @@ SetReducerOptions ("Kira" used)
 	"IntegralOrder" - A positive integer ranging from 1 to 8 specifying the integral ordering for Kira. 5 by default.
 
 	"ReductionMode" - Reduction mode for Kira. Available modes include "Kira", "FireFly", "Mixed" and "NoFactorScan". "Kira" by default.
+
+	"PermutationOption" - Preference of internal propagators permutation for Kira. Can be 1, 2, 3, 4, or None. None by default.
