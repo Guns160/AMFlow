@@ -91,14 +91,26 @@ ListToString[list_]:=StringJoin@Riffle[ToStringInput/@list,", "];
 
 
 Config[dir_]:=Module[{templatefam,templatekin,top,props,cut,kin,kirarule,rep,rule,configdir},
-templatefam = StringToTemplate[{
+templatefam = If[$PermutationOption===None, 
+StringToTemplate[{
 "integralfamilies:
   - name: \"`name`\"
     loop_momenta: [`loop`]
     top_level_sectors: [`top`]
     propagators:`props`
     cut_propagators: [`cut`]"
-}];
+}],
+
+StringToTemplate[{
+"integralfamilies:
+  - name: \"`name`\"
+    loop_momenta: [`loop`]
+    top_level_sectors: [`top`]
+    permutation_option: `perm`
+    propagators:`props`
+    cut_propagators: [`cut`]"
+}]];
+
 
 templatekin = StringToTemplate[{
 "kinematics:
@@ -132,6 +144,7 @@ rule = <|
 "name" -> ToStringInput[Family],
 "loop" -> ListToString[Loop],
 "top" -> top,
+"perm" -> ToStringInput[$PermutationOption],
 "props" -> props,
 "cut" -> cut,
 "leg" -> ListToString[Leg],
@@ -403,10 +416,11 @@ Print["Fermat executable" -> FileExistsQ[$FermatExecutable]];
 ];
 
 
-Options[SetReducerOptions] = {"IntegralOrder" -> 5, "ReductionMode" -> "Kira"};
+Options[SetReducerOptions] = {"IntegralOrder" -> 5, "ReductionMode" -> "Kira", "PermutationOption" -> None};
 SetReducerOptions[opt___]:=Block[{},
 If[MemberQ[Keys[{opt}], "IntegralOrder"], $IntegralOrder = "IntegralOrder"/.{opt}];
 If[MemberQ[Keys[{opt}], "ReductionMode"], $ReductionMode = "ReductionMode"/.{opt}];
+If[MemberQ[Keys[{opt}], "PermutationOption"], $PermutationOption = "PermutationOption"/.{opt}]
 
 PrintOptions[SetReducerOptions, $CTX];
 ];
