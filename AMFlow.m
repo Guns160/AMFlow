@@ -255,7 +255,7 @@ Print[MinusString[50]];
 ];
 
 
-Options[SetAMFOptions] = {"AMFMode" -> {"Prescription", "Mass", "Propagator"}, "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass"}, "D0" -> 4, "WorkingPre" -> 100, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5};
+Options[SetAMFOptions] = {"AMFMode" -> {"Prescription", "Mass", "Propagator"}, "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass"}, "D0" -> 4, "WorkingPre" -> 100, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5, "RationalizePre" -> 100};
 SetAMFOptions[opt___]:=Block[{},
 If[MemberQ[Keys[{opt}], "AMFMode"], $AMFMode = "AMFMode"/.{opt}];
 If[MemberQ[Keys[{opt}], "EndingScheme"], $EndingScheme = "EndingScheme"/.{opt}];
@@ -266,6 +266,7 @@ If[MemberQ[Keys[{opt}], "XOrder"], $XOrder = "XOrder"/.{opt}];
 If[MemberQ[Keys[{opt}], "ExtraXOrder"], $ExtraXOrder = "ExtraXOrder"/.{opt}];
 If[MemberQ[Keys[{opt}], "LearnXOrder"], $LearnXOrder = "LearnXOrder"/.{opt}];
 If[MemberQ[Keys[{opt}], "TestXOrder"], $TestXOrder = "TestXOrder"/.{opt}];
+If[MemberQ[Keys[{opt}], "RationalizePre"], $RationalizePre = "RationalizePre"/.{opt}];
 
 PrintOptions[SetAMFOptions, $CTX];
 If[Head[$AMFMode]=!=List, Print["SetAMFOptions: the option value of \"AMFMode\" should be a list."]; Abort[]];
@@ -1135,7 +1136,7 @@ boundaryMI = Get[`boundarymi`];
 "pattern = Select[pattern, AnyTrue[Flatten[#[[1]]-boundary[[All,1]]], IntegerQ]&];",
 "sol[n_]:=Module[{epsrule, evaluate, tobcs, bmi, de, bc},
 SetDefaultOptions[];
-SetGlobalOptions[\"WorkingPre\" -> `wkpre`, \"ChopPre\" -> `cppre`];
+SetGlobalOptions[\"WorkingPre\" -> `wkpre`, \"ChopPre\" -> `cppre`, \"RationalizePre\" -> `ratpre`];
 SetExpansionOptions[\"XOrder\" -> `xorder`, \"ExtraXOrder\" -> `exorder`, \"LearnXOrder\" -> `lorder`, \"TestXOrder\" -> `torder`];
 SetRunningOptions[\"RunDirection\" -> direction];
 evaluate[tab_,list_]:=Map[#.list&,tab/.epsrule,{2}];
@@ -1164,6 +1165,7 @@ rule = <|
 "bpattern" -> ToStringInput[AMFSystemPath["BPattern"]],
 "wkpre" -> ToStringInput[$WorkingPre],
 "cppre" -> ToStringInput[$ChopPre],
+"ratpre" -> ToStringInput[$RationalizePre],
 "xorder" -> ToStringInput[$XOrder],
 "exorder" -> ToStringInput[$ExtraXOrder],
 "lorder" -> ToStringInput[$LearnXOrder],
