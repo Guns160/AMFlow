@@ -18,6 +18,8 @@ SetAMFOptions
 
 	"TestXOrder" - Number of orders used when identifying trivial regions near eta = 0 (if learning phase is not skipped). 5 by default.
 
+	"RationalizePre" - Precesion goal for rationalizing numbers used in the differential equations solver. 100 by default.
+
 SetReductionOptions
 	
 	"IBPReducer" - Integration-by-parts reducer. Available reducers include "FiniteFlow+LiteRed", "Kira" and "FIRE+LiteRed". "FiniteFlow+LiteRed" by default.
