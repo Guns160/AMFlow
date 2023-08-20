@@ -534,7 +534,7 @@ RunUnit[polelist_]:=Block[{bad, min, current, run},
 bad = Select[polelist, Im[#]===0 && 0 <= Re[#] <= 1&];
 If[bad=!={}, Return[{}]];
 
-min[point_]:=Min[Abs[point-polelist]];
+min[point_]:=Min[Abs[AMFN[point-polelist]]];
 current = 0;
 run = {current};
 While[current < 1,
