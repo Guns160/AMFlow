@@ -215,7 +215,7 @@ ext = Select[dep, Intersection[subint[#], bl]=!={}&];
 full = DeleteDuplicates[Join[bl, ext]];
 If[full===bl, full, extend[full]]
 ];
-samesetQ[s1_, s2_]:=SubsetQ[s1, s2] && SubsetQ[s2, s1];
+samesetQ[s1_, s2_]:=SubsetQ[s1, s2] || SubsetQ[s2, s1];
 sortblocks[bls_]:=Block[{bls0,bls1},
 bls0 = {};
 bls1 = bls;
@@ -226,7 +226,9 @@ bls0
 ];
 
 blocks = {#}&/@Range[Length[mat]];
-blocks = DeleteDuplicates[extend/@blocks, samesetQ];
+blocks = extend/@blocks;
+blocks = Gather[blocks, samesetQ[#1, #2]&];
+blocks = DeleteDuplicates/@(Join@@@blocks);
 blocks = sortblocks[blocks];
 
 If[!samesetQ[Flatten[blocks], Range[Length[mat]]], AMFPrint["AnalyzeBlock: bad blocks."]; Abort[]];
