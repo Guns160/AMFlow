@@ -205,7 +205,7 @@ AnalyzeBlock[mat_]:=Block[{detest},
 detest = Map[Boole[#=!=0]&, mat, {2}];
 AnalyzeBlock0[detest]
 ];
-AnalyzeBlock0[mat_]:=Block[{nonzeroposi,subint,extend,samesetQ,sortblocks,blocks},
+AnalyzeBlock0[mat_]:=Block[{nonzeroposi,subint,extend,samesetQ,subsetQ,sortblocks,blocks},
 nonzeroposi[list_]:=Select[Range[Length[list]], list[[#]]=!=0&];
 Table[subint[i] = DeleteDuplicates[Join[nonzeroposi[mat[[i]]], {i}]], {i, Length[mat]}];
 
@@ -215,7 +215,8 @@ ext = Select[dep, Intersection[subint[#], bl]=!={}&];
 full = DeleteDuplicates[Join[bl, ext]];
 If[full===bl, full, extend[full]]
 ];
-samesetQ[s1_, s2_]:=SubsetQ[s1, s2] || SubsetQ[s2, s1];
+samesetQ[s1_, s2_]:=SubsetQ[s1, s2] && SubsetQ[s2, s1];
+subsetQ[s1_, s2_]:=SubsetQ[s1, s2] || SubsetQ[s2, s1];
 sortblocks[bls_]:=Block[{bls0,bls1},
 bls0 = {};
 bls1 = bls;
@@ -227,11 +228,11 @@ bls0
 
 blocks = {#}&/@Range[Length[mat]];
 blocks = extend/@blocks;
-blocks = Gather[blocks, samesetQ[#1, #2]&];
+blocks = Gather[blocks, subsetQ[#1, #2]&];
 blocks = DeleteDuplicates/@(Join@@@blocks);
 blocks = sortblocks[blocks];
 
-If[Sort[DeleteDuplicates[Flatten[blocks]]=!=Range[Length[mat]], AMFPrint["AnalyzeBlock: bad blocks."]; Abort[]];
+If[!samesetQ[Flatten[blocks], Range[Length[mat]]], AMFPrint["AnalyzeBlock: bad blocks."]; Abort[]];
 blocks
 ];
 
