@@ -231,7 +231,7 @@ blocks = Gather[blocks, samesetQ[#1, #2]&];
 blocks = DeleteDuplicates/@(Join@@@blocks);
 blocks = sortblocks[blocks];
 
-If[!samesetQ[Flatten[blocks], Range[Length[mat]]], AMFPrint["AnalyzeBlock: bad blocks."]; Abort[]];
+If[Sort[DeleteDuplicates[Flatten[blocks]]=!=Range[Length[mat]], AMFPrint["AnalyzeBlock: bad blocks."]; Abort[]];
 blocks
 ];
 
