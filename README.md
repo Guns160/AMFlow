@@ -17,6 +17,7 @@ About this tool:
 About the auxiliary mass flow method towards loop integrals:
 - Xiao Liu, Yan-Qing Ma and Chen-Yu Wang. A systematic and efficient method to compute multi-loop master integrals. [Phys. Lett. B 779 (2018) 353-357][arXiv: 1711.09572]
 - Xiao Liu and Yan-Qing Ma. Multiloop corrections for collider processes using auxiliary mass flow. [Phys. Rev. D 105 (2022) 5, L051503][arXiv: 2107.01864]
+- Zhi-Feng Liu and Yan-Qing Ma. Determining Feynman integrals with only input from linear algebra. [Phys. Rev. Lett. 129 (2022) 22, 222001][arXiv: 2201.11637]
 
 About the auxiliary mass flow method towards phase-space integrals:
 - Xiao Liu, Yan-Qing Ma, Wei Tao and Peng Zhang. Calculation of Feynman loop integration and phase-space integration via auxiliary mass flow. [Chin. Phys. C 44 (2020) 1, 013115][arXiv: 2009.07987]
@@ -24,8 +25,6 @@ About the auxiliary mass flow method towards phase-space integrals:
 About the extension towards loop integrals with linear propagators:
 - Zhi-Feng Liu and Yan-Qing Ma. Automatic computation of Feynman integrals containing linear propagators via auxiliary mass flow. [Phys. Rev. D 105 (2022) 7, 074003][arXiv: 2201.11636]
 
-About the dealing with single-mass vacuum integrals:
-- Zhi-Feng Liu and Yan-Qing Ma. Determining Feynman integrals with only input from linear algebra. [Phys. Rev. Lett. 129 (2022) 22, 222001][arXiv: 2201.11637]
 
 
 Dependencies
