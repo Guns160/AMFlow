@@ -1452,8 +1452,8 @@ min = Block[{factors, zero, rationscale, polelist},
 factors = FactorList[Times@@(diffeq/.$Eps -> epslist[[1]]//Denominator//Flatten)][[2;;,1]];
 zero[poly_]:=If[#=!={}, symbol/.#, {}]&/@NSolve[poly==0, symbol, WorkingPrecision -> $WorkingPre];
 rationscale = Power[10, -20];
-polelist = Rationalize[Join@@(zero/@factors), rationscale];
-Rationalize[Select[polelist, #=!=0&]//Abs, rationscale]//Min];
+polelist = Rationalize[#, rationscale]&/@Join@@(zero/@factors);
+Rationalize[#, rationscale]&/@Select[Abs[polelist], #=!=0&]//Min];
 
 AMFlowInfo["Propagator"] = ReducedPropagator/.symbol -> 1/10*min;
 sol = BlackBoxAMFlow[masterde, epslist, CacheDirectory["solveint_gauge_amflow"]];
