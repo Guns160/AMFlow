@@ -150,7 +150,9 @@ IBPParameter:=If[#==={}, {Symbol[ToStringInput[Family]<>"AuxVar"]}, #]&@Select[A
 
 IBPTemplate[preferred_, dir_]:=Module[{template,exints,rule},
 template = StringToTemplate[{
-"AppendTo[$Path, `litered`];
+"Unprotect[TypeOf];
+Remove[TypeOf];
+AppendTo[$Path, `litered`];
 AppendTo[$Path, `liteibp`];
 AppendTo[$Path, `ff`];
 AppendTo[$Path, `sup`];
@@ -207,7 +209,9 @@ FileTemplateApply[template, rule, FileNameJoin[{dir, "ibp.wl"}]];
 
 
 BasicCode[]:={
-"AppendTo[$Path, `litered`];
+"Unprotect[TypeOf];
+Remove[TypeOf];
+AppendTo[$Path, `litered`];
 AppendTo[$Path, `liteibp`];
 AppendTo[$Path, `ff`];
 AppendTo[$Path, `sup`];

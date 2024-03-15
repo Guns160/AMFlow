@@ -66,6 +66,15 @@ LIBPDefaultWeight[j[fam1_,a1in__]]:=Module[{a1},
 ];
 
 
+(*to use "ApplyFunction" -> Together*)
+LIBPSpsToJ[fam_]:=LIBPSpsToJ[fam,Sequence@@ConstantArray[1,Length[LIBPDenoms[fam]]]]
+LIBPSpsToJ[fam_,dens___]:=Module[{densidx,thisdens},
+  densidx = Flatten[Position[{dens},1]];
+  thisdens = LIBPDenoms[fam][[densidx]];
+  FFDenseSolve[(#[[2]]-#[[1]]==0)&/@thisdens,Join[LIBPSps[fam],#[[1]]&/@thisdens],"ApplyFunction"->Together]
+];
+
+
 (*to include derivatives w.r.t. mass parameters*)
 LIBPComputeDerivatives[topo_]:=Module[{},
 If[LIBPInvariants[topo]=!={},
