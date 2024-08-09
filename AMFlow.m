@@ -607,10 +607,8 @@ AMFCandidateComponent[info0_, mode_]:=GetFirst@Which[
 True, {}];
 
 
-AMFCandidate[info_, "Prescription"]:=GetFirst[Select[PutFirst[Join@@(GetFirst[AllPossiblePosition[#, "Prescription"]]&/@info)], #=!={}&]];
 AMFCandidate[info_, mode_]:=Module[{candidates},
-candidates = AMFCandidateComponent[#, mode]&/@info;
-If[mode==="Prescription" || mode==="All", candidates = PutFirst[Join@@candidates]];
+If[mode==="Prescription" || mode==="All", candidates = AMFCandidateComponent[#, mode]&/@Select[info, !VacuumQ[#]&]; candidates = PutFirst[Join@@candidates], candidates = AMFCandidateComponent[#, mode]&/@info];
 GetFirst[Select[candidates, #=!={}&]]
 ];
 
