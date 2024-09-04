@@ -16,6 +16,7 @@ New features
  - Users can now compute target integrals with multiple top-sectors.
  - New option for reducer "Kira": "PermutationOrder". This option allows users to change the order of propagators internally during the reduction in Kira (version >= 2.3), by SetReducerOptions["PermutationOrder" -> X], where X can be 1, 2, 3, 4, or None. By default, no permutation will be used (None). See https://gitlab.com/kira-pyred/kira/-/blob/master/ChangeLog.md?ref_type=heads for more details.
  - New option "RationalizePre", allowing users to modify the precision goal for rationalizing numbers in the differential equations solver by SetAMFOptions["RationalizePre" -> n], where n should be a positive integer. By defalut, 100 is used as the precison goal.
+ - New options added for Kira, which allow users to manually remove unexpected master integrals during the preheating stage. Specifically, the following command SetReducerOptions["MasterRank" -> xx, "MasterDot" -> yy] can help remove any master integral from the list if its rank is higher than xx or if its dot is higher than yy. By default, both options are set to Infinity, meaning no selection is performed. NOTE: Only use these options if you believe that some pseudo master integrals have appeared in the list.
 
 Other changes
 -------------
