@@ -454,18 +454,26 @@ Put[str, FileNameJoin[{dir, "results", "masters_mma"}]];
 ];
 
 
-AnalyticReduction[target_]:=Module[{dir,time,masters,file,rule,col,mat},
+AnalyticReduction[target_]:=Module[{dir,masters,time,file,str,rule,col,mat},
 dir = $ReductionDirectory;
-Target[target,dir];
+masters = GetFile[FileNameJoin[{dir, "results", "masters_mma"}]];
+If[Length[masters] === 0, Return[{{}, {}}]];
+
+Target[target, dir];
 ReductionJob[dir];
 DeleteDir[FileNameJoin[{dir, "firefly_saves"}]];
 DeleteDir[FileNameJoin[{dir, "tmp"}]];
 Print[StringTemplate["AnalyticReduction: reducing `1` target integrals."][ToStringInput[Length[target]]]];
 time = runCommand[RunKira[], ProcessDirectory->dir, ProcessEnvironment -> Append[GetEnvironment[], "FERMATPATH" -> fermatExecutable]];
-masters = GetFile[FileNameJoin[{dir, "results", "masters_mma"}]];
+file = FileNameJoin[{dir, "results", ToStringInput[Family], "masters"}];
+If[!FileExistsQ[file], str = {}, 
+str = ReadList[file, String];
+str = StringSplit/@str;
+str = str[[All,1]]//ToExpression;
+str = str/.Family[a___]:>Symbol["j"][Family, a]];
+If[!SubsetQ[masters, str], Print["AnalyticReduction: inconsistent masters from Kira."]; Abort[]];
 Print[StringTemplate["AnalyticReduction: target integrals reduced to `1` master integrals in `2`s."][ToStringInput[Length[masters]], ToStringInput[Ceiling[time]]]];
 
-If[Length[masters] === 0, Return[{{}, {}}]];
 file = FileNameJoin[{dir, "results", ToStringInput[Family], "kira_target.m"}];
 If[!FileExistsQ[file], Return[{masters, Thread[masters -> IdentityMatrix[Length[masters]]]}]];
 
