@@ -40,7 +40,7 @@ SetReducerOptions ("FiniteFlow+LiteRed" used)
 	
 	"MaxPrime" - Maximal number of prime numbers allowed to reconstruct rational numbers. 200 by default.
 
-	"MaxDegree" - Maximal degree of polynomials allowed to be reconstructed. 200 by default.
+	"MaxDegree" - Maximal degree of polynomials allowed to be reconstructed. 1000 by default.
 
 	"EMSymmetry" - A parameter indicating whether symmetries among external legs should be exploited when preparing the topology using LiteRed. False by default.
 
@@ -55,3 +55,7 @@ SetReducerOptions ("Kira" used)
 	"ReductionMode" - Reduction mode for Kira. Available modes include "Kira", "FireFly", "Mixed" and "NoFactorScan". "Kira" by default.
 
 	"PermutationOption" - Preference of internal propagators permutation for Kira. Can be 1, 2, 3, 4, or None. None by default.
+	
+	"MasterRank" - Any integral will be removed from the list of master integrals if its rank is higher than this option. Infinity by default.
+	
+	"MasterDot" - Any integral will be removed from the list of master integrals if its dot is higher than this option. Infinity by default.
