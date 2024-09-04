@@ -416,11 +416,13 @@ Print["Fermat executable" -> FileExistsQ[$FermatExecutable]];
 ];
 
 
-Options[SetReducerOptions] = {"IntegralOrder" -> 5, "ReductionMode" -> "Kira", "PermutationOption" -> None};
+Options[SetReducerOptions] = {"IntegralOrder" -> 5, "ReductionMode" -> "Kira", "PermutationOption" -> None, "MasterRank" -> Infinity, "MasterDot" -> Infinity};
 SetReducerOptions[opt___]:=Block[{},
 If[MemberQ[Keys[{opt}], "IntegralOrder"], $IntegralOrder = "IntegralOrder"/.{opt}];
 If[MemberQ[Keys[{opt}], "ReductionMode"], $ReductionMode = "ReductionMode"/.{opt}];
-If[MemberQ[Keys[{opt}], "PermutationOption"], $PermutationOption = "PermutationOption"/.{opt}]
+If[MemberQ[Keys[{opt}], "PermutationOption"], $PermutationOption = "PermutationOption"/.{opt}];
+If[MemberQ[Keys[{opt}], "MasterRank"], $MasterRank = "MasterRank"/.{opt}];
+If[MemberQ[Keys[{opt}], "MasterDot"], $MasterDot = "MasterDot"/.{opt}];
 
 PrintOptions[SetReducerOptions, $CTX];
 ];
@@ -447,6 +449,7 @@ str = ReadList[file, String];
 str = StringSplit/@str;
 str = str[[All,1]]//ToExpression;
 str = str/.Family[a___]:>Symbol["j"][Family, a]];
+str = Select[str, JRank[#]<=$MasterRank && JDot[#]<=$MasterDot&];
 Put[str, FileNameJoin[{dir, "results", "masters_mma"}]];
 ];
 
