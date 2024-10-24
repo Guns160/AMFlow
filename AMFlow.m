@@ -1227,7 +1227,7 @@ dot = Max[$BlackBoxDot, JDot/@Join[jints, jpreferred]];
 IBPSystem[top, rank, dot, jpreferred, $ComplexMode, dir0];
 res = AnalyticReduction[jints];
 If[$DeleteBlackBoxDirectory===True, DeleteDir[dir0]];
-res
+{res[[1]], Join[res[[2]], # -> ConstantArray[0, Length[res[[1]]]]&/@Complement[jints, Keys[res[[2]]]]]}
 ];
 
 
