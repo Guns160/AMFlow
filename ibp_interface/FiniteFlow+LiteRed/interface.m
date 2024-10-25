@@ -312,7 +312,7 @@ LIBPComputeDerivatives[`fam`];
 computederivative[x_]:=LIBPEliminateZeroSectors[Collect[LIBPDeriv[#,x]&/@mastersexpr,_j,Together]];
 derivatives = computederivative/@invariants/.`ibprule`;
 new = LIBPIntegralsIn[derivatives];
-new = Join[new,mis];",
+new = DeleteDuplicates[Join[new,mis]];",
 
 "If[!SubsetQ[Join[nonmis,mis],new],Print[\"error: current ibp system is not sufficient to reduce all derivatives.\"];Abort[]];
 FFSolverResetNeededVars[graph,ibps,all,new];
