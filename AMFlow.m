@@ -1026,7 +1026,7 @@ AMFSystemSetupMaster[sysid_, preferred_, "Cutkosky"]:=Module[{posi,info,cutcom,t
 posi = GetTopPosition[preferred];
 info = AnalyzeTopSector[posi];
 cutcom = Select[info, PhaseVolumeQ];
-If[!AllTrue[cutcom[[1, 5]], #>=0&], Print["AMFSystemSetupMaster: unable to apply Cutkosky rules due to unphysical masses."]; Abort[]];
+If[!AllTrue[cutcom[[1, 5]]/.AMFlowInfo["Numeric"], #>=0&], Print["AMFSystemSetupMaster: unable to apply Cutkosky rules due to unphysical masses."]; Abort[]];
 SaveGlobalVariables[thisid];
 UnsetGlobalVariables[{"Prescription", "Cut"}];
 prefactor = ConstantArray[2 (Pi^(2-$Eps)*(2Pi)^(2$Eps-4))^cutcom[[1,3]] (-1)^(cutcom[[1,3]]+1), Length[preferred]];
@@ -1454,6 +1454,7 @@ zero[poly_]:=If[#=!={}, symbol/.#, {}]&/@NSolve[poly==0, symbol, WorkingPrecisio
 rationscale = Power[10, -20];
 polelist = Rationalize[#, rationscale]&/@Join@@(zero/@factors);
 Rationalize[#, rationscale]&/@Select[Abs[polelist], #=!=0&]//Min];
+If[min===Infinity, min = 1];
 
 AMFlowInfo["Propagator"] = ReducedPropagator/.symbol -> 1/10*min;
 sol = BlackBoxAMFlow[masterde, epslist, CacheDirectory["solveint_gauge_amflow"]];
