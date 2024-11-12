@@ -122,11 +122,11 @@ Vacuum::usage = "Vacuum[m,n] returns the results of m-loop n-propagator single-m
 
 $AMFDirectory::usage = "$AMFDirectory represents the working directory for auxiliary mass flow.";
 AMFSystemDirectory::usage = "AMFSystemDirectory[sysid] returns the working directory for system with sysid.";
-AMFSystemNextID::usage = "AMFSystemNextID[] returns id of next system in $AMFDirectory.";
 AMFSystemPathTo::usage = "AMFSystemPathTo[sysid, keyword] returns the file path corresponding to the keyword for the system.";
 AMFSystemPath::usage = "AMFSystemPath[keyword] returns the default relative file path corresponding to the keyword.";
 AMFSystemWrite::usage = "AMFSystemWrite[sysid, keyword, exp] writes the expressions into the file specified by AMFSystemPathTo[sysid, keyword].";
 AMFSystemRead::usage = "AMFSystemRead[sysid, keyword] reads the expressions in the file specified by AMFSystemPathTo[sysid, keyword].";
+AMFSystemNextID::usage = "AMFSystemNextID[preferred] returns id of next system in $AMFDirectory.";
 
 
 AMFSystemInitialize::usage = "AMFSystemInitialize[sysid, preferred, etac] writes the necessary information of the system into files.";
@@ -136,7 +136,7 @@ AMFSystemBoundaryCondition::usage = "AMFSystemBoundaryCondition[sysid] reduces t
 AMFSystemDirection::usage = "AMFSystemDirection[sysid] automatically defines the direction of analytic continuation for the system.";
 AMFSystemSetup::usage = "AMFSystemSetup[sysid, preferred, etac] sets up a single system.";
 AMFSystemEndingQ::usage = "AMFSystemEndingQ[preferred, endingscheme] checks whether the system should be an ending system according to the ending scheme, where endingscheme could be a list of defined schems.";
-AMFSystemSetupMaster::usage = "AMFSystemSetupMaster[sysid, preferred, endingscheme] sets up a single syetem according to the ending scheme, where endingscheme could be a list of defined schems.";
+AMFSystemSetupMaster::usage = "AMFSystemSetupMaster[preferred, endingscheme] sets up a single syetem according to the ending scheme, where endingscheme could be a list of defined schems.";
 
 
 AMFSystemsSetup::usage = "AMFSystemsSetup[preferred] sets up systems iteratively.";
@@ -255,7 +255,7 @@ Print[MinusString[50]];
 ];
 
 
-Options[SetAMFOptions] = {"AMFMode" -> {"Prescription", "Mass", "Propagator"}, "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass"}, "D0" -> 4, "WorkingPre" -> 100, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5, "RationalizePre" -> 100};
+Options[SetAMFOptions] = {"AMFMode" -> {"Prescription", "Mass", "Propagator"}, "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass"}, "D0" -> 4, "WorkingPre" -> 100, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5, "RationalizePre" -> 100, "UseCache" -> False};
 SetAMFOptions[opt___]:=Block[{},
 If[MemberQ[Keys[{opt}], "AMFMode"], $AMFMode = "AMFMode"/.{opt}];
 If[MemberQ[Keys[{opt}], "EndingScheme"], $EndingScheme = "EndingScheme"/.{opt}];
@@ -267,6 +267,7 @@ If[MemberQ[Keys[{opt}], "ExtraXOrder"], $ExtraXOrder = "ExtraXOrder"/.{opt}];
 If[MemberQ[Keys[{opt}], "LearnXOrder"], $LearnXOrder = "LearnXOrder"/.{opt}];
 If[MemberQ[Keys[{opt}], "TestXOrder"], $TestXOrder = "TestXOrder"/.{opt}];
 If[MemberQ[Keys[{opt}], "RationalizePre"], $RationalizePre = "RationalizePre"/.{opt}];
+If[MemberQ[Keys[{opt}], "UseCache"], $UseCache = "UseCache"/.{opt}];
 
 PrintOptions[SetAMFOptions, $CTX];
 If[Head[$AMFMode]=!=List, Print["SetAMFOptions: the option value of \"AMFMode\" should be a list."]; Abort[]];
@@ -828,14 +829,14 @@ Vacuum[a___] := (Print["Vacuum: undefined single-mass vacuum integral" -> {a}]; 
 
 
 (* ::Subsubsection::Closed:: *)
-(*file structures*)
+(*file structure*)
 
 
 AMFSystemDirectory[sysid_]:=FileNameJoin[{$AMFDirectory, ToStringInput[sysid]}];
-AMFSystemNextID[]:=Block[{i = 1}, While[DirectoryQ[AMFSystemDirectory[i]], i++]; i];
 AMFSystemPathTo[sysid_, keyword_]:=FileNameJoin[{AMFSystemDirectory[sysid], AMFSystemPath[keyword]}];
 
 
+AMFSystemPath["BareConfig"] = "bareconfig";
 AMFSystemPath["Config"] = "config";
 AMFSystemPath["Preferred"] = "preferred";
 AMFSystemPath["GlobalPreferred"] = "globalpreferred";
@@ -858,29 +859,41 @@ AMFSystemWrite[sysid_, keyword_, exp_]:=PutFile[exp, AMFSystemPathTo[sysid, keyw
 AMFSystemRead[sysid_, keyword_]:=GetFile[AMFSystemPathTo[sysid, keyword]];
 
 
+AMFSystemNextID[preferred_]:=Block[{i = 1}, 
+While[DirectoryQ[AMFSystemDirectory[i]],
+If[$UseCache &&
+SameSetQ[AMFSystemRead[i, "GlobalPreferred"][[1]], preferred] && 
+FilterRules[AMFSystemRead[i, "BareConfig"], _?(# =!= "NThreads" &)] === FilterRules[ExtractGlobalVariables[], _?(# =!= "NThreads" &)],
+Break[],
+i++]];
+i];
+
+
 (* ::Subsubsection::Closed:: *)
 (*setup a system*)
 
 
 AMFSystemInitialize[sysid_, preferred_, etac_]:=Module[{thisid},
+If[!FileExistsQ[AMFSystemPathTo[sysid, "Config"]],
 SaveGlobalVariables[thisid];
 AMFlowInfo["Propagator"] = ReducedPropagator + $Eta*etac;
 PrintGlobalVariables[];
 AMFSystemWrite[sysid, "Config", ExtractGlobalVariables[]];
 AMFSystemWrite[sysid, "Preferred", preferred];
-LoadGlobalVariables[thisid];
+LoadGlobalVariables[thisid]];
 ];
 
 
 AMFSystemDifferentialEquation[sysid_]:=Module[{time1,thisid,res,time2},
 Print[StringTemplate["AMFSystemDifferentialEquation: preparing differential equations for system `1`."][ToStringInput[sysid]]];
 time1 = AbsoluteTime[];
+If[!FileExistsQ[AMFSystemPathTo[sysid, "Diffeq"]], 
 SaveGlobalVariables[thisid];
 DefineGlobalVariables[AMFSystemRead[sysid, "Config"]];
 res = BlackBoxDiffeq[AMFSystemRead[sysid, "Preferred"], {$Eta}, AMFSystemPathTo[sysid, "DiffeqSetup"]];
 AMFSystemWrite[sysid, "Masters", res[[1]]];
 AMFSystemWrite[sysid, "Diffeq", res[[3, 1]]];
-LoadGlobalVariables[thisid];
+LoadGlobalVariables[thisid]];
 time2 = AbsoluteTime[];
 Print[StringTemplate["AMFSystemDifferentialEquation: differential equations for system `1` prepared in `2`s."][ToStringInput[sysid], ToStringInput[Ceiling[time2-time1]]]];
 ];
@@ -889,6 +902,7 @@ Print[StringTemplate["AMFSystemDifferentialEquation: differential equations for 
 AMFSystemBoundaryOrder[sysid_]:=Module[{time1,template,rule,thisid,demi,regions,powers,pattern,name,time2},
 Print[StringTemplate["AMFSystemBoundaryOrder: determining boundary orders for system `1`."][ToStringInput[sysid]]];
 time1 = AbsoluteTime[];
+If[!FileExistsQ[AMFSystemPathTo[sysid, "BOrder"]], 
 template = StringToTemplate[{
 "If[$FrontEnd===Null,$InputFileName,NotebookFileName[]]//DirectoryName//SetDirectory;
 Get[`desolver`];
@@ -927,7 +941,7 @@ LoadGlobalVariables[thisid];
 
 name = AMFSystemPathTo[sysid, "BOrder"];
 FileTemplateApply[template, rule, name<>".wl"];
-RunCommand[{$WolframPath, "-noprompt", "-script", name<>".wl"}, "log" -> name<>".log"];
+RunCommand[{$WolframPath, "-noprompt", "-script", name<>".wl"}, "log" -> name<>".log"]];
 time2 = AbsoluteTime[];
 Print[StringTemplate["AMFSystemBoundaryOrder: boundary orders for system `1` determined in `2`s."][ToStringInput[sysid], ToStringInput[Ceiling[time2-time1]]]];
 ];
@@ -936,6 +950,7 @@ Print[StringTemplate["AMFSystemBoundaryOrder: boundary orders for system `1` det
 AMFSystemBoundaryCondition[sysid_]:=Module[{time1,demi,border,regions,powers,pattern,thisid,boundaries,reduce,time2},
 Print[StringTemplate["AMFSystemBoundaryCondition: preparing boundary integrals for system `1`."][ToStringInput[sysid]]];
 time1 = AbsoluteTime[];
+If[!FileExistsQ[AMFSystemPathTo[sysid, "Boundary"]], 
 demi = AMFSystemRead[sysid, "Masters"];
 border = AMFSystemRead[sysid, "BOrder"];
 {regions, powers, pattern} = AMFSystemRead[sysid, "BPattern"];
@@ -949,13 +964,14 @@ reduce = ReduceBoundary[demi, border[[i]], regions[[i]], AMFSystemPathTo[sysid, 
 Print[StringTemplate["AMFSystemBoundaryCondition: region `1` finished."][ToStringInput[i]]];
 reduce, {i, Length[regions]}];
 AMFSystemWrite[sysid, "Boundary", boundaries];
-LoadGlobalVariables[thisid];
+LoadGlobalVariables[thisid]];
 time2 = AbsoluteTime[];
 Print[StringTemplate["AMFSystemBoundaryCondition: boundary integrals for system `1` prepared in `2`s."][ToStringInput[sysid], ToStringInput[Ceiling[time2-time1]]]];
 ];
 
 
 AMFSystemDirection[sysid_]:=Module[{thisid,prop,pres,direction},
+If[!FileExistsQ[AMFSystemPathTo[sysid, "Direction"]], 
 SaveGlobalVariables[thisid];
 DefineGlobalVariables[AMFSystemRead[sysid, "Config"]];
 prop = Select[ReducedPropagator, !FreeQ[#, $Eta]&];
@@ -963,7 +979,8 @@ pres = PrescriptionOf[Total[Variables[prop]]];
 If[pres===$Failed, Print["AMFSystemDirection: cannot define a self-consistent direction for continuation."]; Abort[]];
 direction = If[pres===-1, "Im", "NegIm"];
 AMFSystemWrite[sysid, "Direction", direction];
-LoadGlobalVariables[thisid];
+LoadGlobalVariables[thisid]];
+direction = AMFSystemRead[sysid, "Direction"];
 Print[StringTemplate["AMFSystemDirection: direction of continuation for system `1` is `2`."][ToStringInput[sysid], ToStringInput[direction]]];
 ];
 
@@ -1006,23 +1023,27 @@ cutcom = Select[info, PhaseVolumeQ];
 ];
 
 
-AMFSystemSetupMaster[sysid_, preferred_, schemes_List]:=Module[{endingQ,scheme},
+AMFSystemSetupMaster[preferred_, schemes_List]:=Module[{endingQ,sysid,scheme},
 endingQ = AMFSystemEndingQ[preferred, #]&/@schemes;
 If[AllTrue[endingQ, TrueQ],
+sysid = AMFSystemNextID[preferred];
+AMFSystemWrite[sysid, "BareConfig", ExtractGlobalVariables[]];
 AMFSystemSetup[sysid, preferred, Table[0, Length[ReducedPropagator]]];
 AMFSystemWrite[sysid, "GlobalPreferred", {preferred, Table[1, Length[preferred]], preferred, Identity}];
 {sysid},
 scheme = Pick[schemes, endingQ, False][[1]];
-AMFSystemSetupMaster[sysid, preferred, scheme]]
+AMFSystemSetupMaster[preferred, scheme]]
 ];
-AMFSystemSetupMaster[sysid_, preferred_, "Tradition"]:=Module[{posi,etac},
+AMFSystemSetupMaster[preferred_, "Tradition"]:=Module[{posi,etac,sysid},
 posi = GetTopPosition[preferred];
 etac = AMFEtaC@AMFPosition[posi, $AMFMode];
+sysid = AMFSystemNextID[preferred];
+AMFSystemWrite[sysid, "BareConfig", ExtractGlobalVariables[]];
 AMFSystemSetup[sysid, preferred, etac];
 AMFSystemWrite[sysid, "GlobalPreferred", {preferred, Table[1, Length[preferred]], preferred, Identity}];
 {sysid}
 ];
-AMFSystemSetupMaster[sysid_, preferred_, "Cutkosky"]:=Module[{posi,info,cutcom,thisid,prefactor,etac},
+AMFSystemSetupMaster[preferred_, "Cutkosky"]:=Module[{posi,info,cutcom,thisid,prefactor,etac,sysid},
 posi = GetTopPosition[preferred];
 info = AnalyzeTopSector[posi];
 cutcom = Select[info, PhaseVolumeQ];
@@ -1031,12 +1052,14 @@ SaveGlobalVariables[thisid];
 UnsetGlobalVariables[{"Prescription", "Cut"}];
 prefactor = ConstantArray[2 (Pi^(2-$Eps)*(2Pi)^(2$Eps-4))^cutcom[[1,3]] (-1)^(cutcom[[1,3]]+1), Length[preferred]];
 etac = AMFEtaC@AMFPosition[posi, $AMFMode];
+sysid = AMFSystemNextID[preferred];
+AMFSystemWrite[sysid, "BareConfig", ExtractGlobalVariables[]];
 AMFSystemSetup[sysid, preferred, etac];
 AMFSystemWrite[sysid, "GlobalPreferred", {preferred, prefactor, preferred, Im}];
 LoadGlobalVariables[thisid];
 {sysid}
 ];
-AMFSystemSetupMaster[sysid_, preferred_, "SingleMass"]:=Module[{posi,faminfo,thisid,loop,prop,mas,drop,droploop,jpre,prefactor,m,n,etac},
+AMFSystemSetupMaster[preferred_, "SingleMass"]:=Module[{posi,faminfo,thisid,loop,prop,mas,drop,droploop,jpre,prefactor,m,n,etac,sysid},
 posi = GetTopPosition[preferred];
 faminfo = FactorizeFamily[ReducedPropagator[[posi]]/.Thread[ReducedLeg -> 0], FromJ[#][[posi]]&/@preferred];
 Table[
@@ -1054,10 +1077,12 @@ UnsetGlobalVariables[{"Prescription", "Cut"}];
 jpre = ToJ[PadRight[Drop[#, {drop}], Length[ReducedPropagator]]]&/@mas;
 prefactor = Simplify[((-1)^(-n)*Gamma[2-$Eps-m]*Gamma[-2+$Eps+m+n])*(Gamma[2-$Eps]*Gamma[n])^-1/.{n -> mas[[All, drop]], m -> Total/@mas-mas[[All, drop]]-(Length[loop]-1)*(2-$Eps)}];
 etac = AMFEtaC@AMFPosition[GetTopPosition[jpre], $AMFMode];
-AMFSystemSetup[sysid+i-1, DeleteDuplicates[jpre], etac];
-AMFSystemWrite[sysid+i-1, "GlobalPreferred", {preferred, prefactor, jpre, Identity}];
+sysid = AMFSystemNextID[preferred];
+AMFSystemWrite[sysid, "BareConfig", ExtractGlobalVariables[]];
+AMFSystemSetup[sysid, DeleteDuplicates[jpre], etac];
+AMFSystemWrite[sysid, "GlobalPreferred", {preferred, prefactor, jpre, Identity}];
 LoadGlobalVariables[thisid];
-sysid+i-1, {i, Length[faminfo]}]
+sysid, {i, Length[faminfo]}]
 ];
 
 
@@ -1068,7 +1093,7 @@ sysid+i-1, {i, Length[faminfo]}]
 AMFSystemsSetup[preferred_]:=Module[{sysids,thisid,boundary,subsystem},
 If[preferred==={}, Print["AMFSystemsSetup: no preferred masters input."]; Abort[]];
 Print[MinusString[30]];
-sysids = AMFSystemSetupMaster[AMFSystemNextID[], preferred, $EndingScheme];
+sysids = AMFSystemSetupMaster[preferred, $EndingScheme];
 
 SaveGlobalVariables[thisid];
 Table[subsystem = {};

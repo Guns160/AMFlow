@@ -102,10 +102,10 @@ SetAMFOptions["EndingScheme" -> {"usr"}];
 AMFSystemEndingQ[masters_, "usr"]:=If[Length[GetTopPosition[masters]]===2, True, AMFSystemEndingQ[masters, {"Tradition", "Cutkosky", "SingleMass"}]];
 
 
-(*AMFSystemSetupMaster[sysid, masters, keyword] sets up system with the ending scheme specified by keyword, should only work when AMFSystemEndingQ[masters, keyword] yields False*)
+(*AMFSystemSetupMaster[masters, keyword] sets up system with the ending scheme specified by keyword, should only work when AMFSystemEndingQ[masters, keyword] yields False*)
 (*built-in keywords: "Tradition", "Cutkosky", "SingleMass"*)
 (*because we aim to introduce an additional ending, so no further coding is needed, we just use the default schemes*)
-AMFSystemSetupMaster[sysid_, masters_, "usr"]:=AMFSystemSetupMaster[sysid, masters, {"Tradition", "Cutkosky", "SingleMass"}];
+AMFSystemSetupMaster[masters_, "usr"]:=AMFSystemSetupMaster[masters, {"Tradition", "Cutkosky", "SingleMass"}];
 
 
 (*define a working directory*)

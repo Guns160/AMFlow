@@ -9,6 +9,10 @@ Get[FileNameJoin[{current, "..", "..", "AMFlow.m"}]];
 SetReductionOptions["IBPReducer" -> "FiniteFlow+LiteRed"];
 
 
+(*read results from cached files whenever possible, False by default*)
+SetAMFOptions["UseCache" -> True];
+
+
 (*configuration of the integral family*)
 AMFlowInfo["Family"] = tt;
 AMFlowInfo["Loop"] = {l1, l2};

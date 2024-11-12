@@ -20,6 +20,8 @@ SetAMFOptions
 
 	"RationalizePre" - Precesion goal for rationalizing numbers used in the differential equations solver. 100 by default.
 
+        "UseCache" - A parameter that indicates whether data from cached files should be used. False by default.
+
 SetReductionOptions
 	
 	"IBPReducer" - Integration-by-parts reducer. Available reducers include "FiniteFlow+LiteRed", "Kira" and "FIRE+LiteRed". "FiniteFlow+LiteRed" by default.
@@ -28,13 +30,13 @@ SetReductionOptions
 
 	"BlackBoxDot" - Suggested maxiaml dot of seed integrals when constructing IBP systems. But if the maximal dot of target integrals r is larger than the value of this option, then the maxiaml dot of seed integrals will be adjusted to r internally. 0 by default.
 
-	"ComplexMode" - A parameter indicating whether complex-valued kinematics are allowed or not during reductions. True by default.
+	"ComplexMode" - A parameter that indicates whether complex-valued kinematics are allowed or not during reductions. True by default.
 
-	"DeleteBlackBoxDirectory" - A parameter indicating whether the temporary working directory for reduction jobs should be deleted or not when the jobs are done. False by default.
+	"DeleteBlackBoxDirectory" - A parameter that indicates whether the temporary working directory for reduction jobs should be deleted or not when the jobs are done. False by default.
 
 SetReducerOptions ("FiniteFlow+LiteRed" used)
 
-	"ExcludeLevel" - A non-negative integer specifying the level of exclusion when identifying master integrals. 0 by default.
+	"ExcludeLevel" - A non-negative integer that specifies the level of exclusion when identifying master integrals. 0 by default.
 
 	"CriticalMasters" - Maxiaml number of master integrals allowed for the reduction jobs. 1000 by default.
 	
@@ -42,15 +44,15 @@ SetReducerOptions ("FiniteFlow+LiteRed" used)
 
 	"MaxDegree" - Maximal degree of polynomials allowed to be reconstructed. 1000 by default.
 
-	"EMSymmetry" - A parameter indicating whether symmetries among external legs should be exploited when preparing the topology using LiteRed. False by default.
+	"EMSymmetry" - A parameter that indicates whether symmetries among external legs should be exploited when preparing the topology using LiteRed. False by default.
 
 SetReducerOptions ("FIRE+LiteRed" used)
 
-	"EMSymmetry" - A parameter indicating whether symmetries among external legs should be exploited when preparing the topology using LiteRed. False by default.
+	"EMSymmetry" - A parameter that indicates whether symmetries among external legs should be exploited when preparing the topology using LiteRed. False by default.
 
 SetReducerOptions ("Kira" used)
 
-	"IntegralOrder" - A positive integer ranging from 1 to 8 specifying the integral ordering for Kira. 5 by default.
+	"IntegralOrder" - A positive integer ranging from 1 to 8 that specifies the integral ordering for Kira. 5 by default.
 
 	"ReductionMode" - Reduction mode for Kira. Available modes include "Kira", "FireFly", "Mixed" and "NoFactorScan". "Kira" by default.
 
