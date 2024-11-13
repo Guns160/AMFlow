@@ -1028,8 +1028,8 @@ endingQ = AMFSystemEndingQ[preferred, #]&/@schemes;
 If[AllTrue[endingQ, TrueQ],
 sysid = AMFSystemNextID[preferred];
 AMFSystemWrite[sysid, "BareConfig", ExtractGlobalVariables[]];
-AMFSystemSetup[sysid, preferred, Table[0, Length[ReducedPropagator]]];
 AMFSystemWrite[sysid, "GlobalPreferred", {preferred, Table[1, Length[preferred]], preferred, Identity}];
+AMFSystemSetup[sysid, preferred, Table[0, Length[ReducedPropagator]]];
 {sysid},
 scheme = Pick[schemes, endingQ, False][[1]];
 AMFSystemSetupMaster[preferred, scheme]]
@@ -1039,8 +1039,8 @@ posi = GetTopPosition[preferred];
 etac = AMFEtaC@AMFPosition[posi, $AMFMode];
 sysid = AMFSystemNextID[preferred];
 AMFSystemWrite[sysid, "BareConfig", ExtractGlobalVariables[]];
-AMFSystemSetup[sysid, preferred, etac];
 AMFSystemWrite[sysid, "GlobalPreferred", {preferred, Table[1, Length[preferred]], preferred, Identity}];
+AMFSystemSetup[sysid, preferred, etac];
 {sysid}
 ];
 AMFSystemSetupMaster[preferred_, "Cutkosky"]:=Module[{posi,info,cutcom,thisid,prefactor,etac,sysid},
@@ -1054,8 +1054,8 @@ prefactor = ConstantArray[2 (Pi^(2-$Eps)*(2Pi)^(2$Eps-4))^cutcom[[1,3]] (-1)^(cu
 etac = AMFEtaC@AMFPosition[posi, $AMFMode];
 sysid = AMFSystemNextID[preferred];
 AMFSystemWrite[sysid, "BareConfig", ExtractGlobalVariables[]];
-AMFSystemSetup[sysid, preferred, etac];
 AMFSystemWrite[sysid, "GlobalPreferred", {preferred, prefactor, preferred, Im}];
+AMFSystemSetup[sysid, preferred, etac];
 LoadGlobalVariables[thisid];
 {sysid}
 ];
@@ -1079,8 +1079,8 @@ prefactor = Simplify[((-1)^(-n)*Gamma[2-$Eps-m]*Gamma[-2+$Eps+m+n])*(Gamma[2-$Ep
 etac = AMFEtaC@AMFPosition[GetTopPosition[jpre], $AMFMode];
 sysid = AMFSystemNextID[preferred];
 AMFSystemWrite[sysid, "BareConfig", ExtractGlobalVariables[]];
-AMFSystemSetup[sysid, DeleteDuplicates[jpre], etac];
 AMFSystemWrite[sysid, "GlobalPreferred", {preferred, prefactor, jpre, Identity}];
+AMFSystemSetup[sysid, DeleteDuplicates[jpre], etac];
 LoadGlobalVariables[thisid];
 sysid, {i, Length[faminfo]}]
 ];
