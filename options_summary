@@ -1,8 +1,8 @@
 SetAMFOptions
 	
-	"AMFMode" - A list of built-in or user-defined keywords specifying the preferred scheme of inserting eta. Built-in keywords include "Prescription", "Mass", "Propagator", "Branch", "Loop" and "All". {"Prescription", "Mass", "Propagator"} by default.
+	"AMFMode" - A list of built-in or user-defined keywords which specify the preferred scheme of inserting eta. Built-in keywords include "Prescription", "Mass", "Propagator", "Branch", "Loop" and "All". {"Prescription", "Mass", "Propagator"} by default.
 	
-	"EndingScheme" - A list of built-in or user-defined keywords specifying the preferred scheme of determining terminal nodes. Built-in keywords include "Tradition", "Cutkosky" and "SingleMass". {"Tradition", "Cutkosky", "SingleMass"} by default.
+	"EndingScheme" - A list of built-in or user-defined keywords which specify the preferred scheme of determining terminal nodes. Built-in keywords include "Tradition", "Cutkosky", "SingleMass" and "Trivial". {"Tradition", "Cutkosky", "SingleMass", "Trivial"} by default.
 
 	"D0" - A rational number D0 such that the integrals will be computed with D = D0-2eps. 4 by default.
 

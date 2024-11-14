@@ -135,8 +135,8 @@ AMFSystemBoundaryOrder::usage = "AMFSystemBoundaryOrder[sysid] computes the boun
 AMFSystemBoundaryCondition::usage = "AMFSystemBoundaryCondition[sysid] reduces the boundary integrals for the system.";
 AMFSystemDirection::usage = "AMFSystemDirection[sysid] automatically defines the direction of analytic continuation for the system.";
 AMFSystemSetup::usage = "AMFSystemSetup[sysid, preferred, etac] sets up a single system.";
-AMFSystemEndingQ::usage = "AMFSystemEndingQ[preferred, endingscheme] checks whether the system should be an ending system according to the ending scheme, where endingscheme could be a list of defined schems.";
-AMFSystemSetupMaster::usage = "AMFSystemSetupMaster[preferred, endingscheme] sets up a single syetem according to the ending scheme, where endingscheme could be a list of defined schems.";
+AMFSystemEndingQ::usage = "AMFSystemEndingQ[preferred, endingscheme] checks whether the system is an ending system with respect to the chosen scheme.";
+AMFSystemSetupMaster::usage = "AMFSystemSetupMaster[preferred, endingscheme] sets up a single syetem with respect to the chosen scheme. The endingscheme can be a list of schemes.";
 
 
 AMFSystemsSetup::usage = "AMFSystemsSetup[preferred] sets up systems iteratively.";
@@ -170,7 +170,7 @@ Begin["`Private`"];
 
 
 (* ::Subsection::Closed:: *)
-(*common*)
+(*common function*)
 
 
 (* ::Subsubsection::Closed:: *)
@@ -255,7 +255,7 @@ Print[MinusString[50]];
 ];
 
 
-Options[SetAMFOptions] = {"AMFMode" -> {"Prescription", "Mass", "Propagator"}, "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass"}, "D0" -> 4, "WorkingPre" -> 100, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5, "RationalizePre" -> 100, "UseCache" -> False};
+Options[SetAMFOptions] = {"AMFMode" -> {"Prescription", "Mass", "Propagator"}, "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass", "Trivial"}, "D0" -> 4, "WorkingPre" -> 100, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5, "RationalizePre" -> 100, "UseCache" -> False};
 SetAMFOptions[opt___]:=Block[{},
 If[MemberQ[Keys[{opt}], "AMFMode"], $AMFMode = "AMFMode"/.{opt}];
 If[MemberQ[Keys[{opt}], "EndingScheme"], $EndingScheme = "EndingScheme"/.{opt}];
@@ -874,7 +874,7 @@ sysid
 
 
 (* ::Subsubsection::Closed:: *)
-(*setup a system*)
+(*setup of a single system*)
 
 
 AMFSystemPrintConfig[sysid_]:=Module[{thisid},
@@ -956,7 +956,7 @@ If[!FileExistsQ[AMFSystemPathTo[sysid, "Boundary"]],
 demi = AMFSystemRead[sysid, "Masters"];
 border = AMFSystemRead[sysid, "BOrder"];
 {regions, powers, pattern} = AMFSystemRead[sysid, "BPattern"];
-Print[StringTemplate["AMFSystemBoundaryCondition: `1` possible integration regions near the Infinity."][ToStringInput[Length[regions]]]];
+Print[StringTemplate["AMFSystemBoundaryCondition: `1` possible integration regions around eta = Infinity."][ToStringInput[Length[regions]]]];
 
 SaveGlobalVariables[thisid];
 DefineGlobalVariables[AMFSystemRead[sysid, "Config"]];
@@ -982,8 +982,6 @@ If[pres===$Failed, Print["AMFSystemDirection: cannot define a self-consistent di
 direction = If[pres===-1, "Im", "NegIm"];
 AMFSystemWrite[sysid, "Direction", direction];
 LoadGlobalVariables[thisid]];
-direction = AMFSystemRead[sysid, "Direction"];
-Print[StringTemplate["AMFSystemDirection: direction of continuation for system `1` is `2`."][ToStringInput[sysid], ToStringInput[direction]]];
 ];
 
 
@@ -994,21 +992,22 @@ time1 = AbsoluteTime[];
 AMFSystemPrintConfig[sysid];
 If[FreeQ[AMFSystemRead[sysid, "Config"], $Eta], Print["AMFSystemSetup: this is an ending system."],
 AMFSystemDifferentialEquation[sysid];
-Print[MinusString[15]];
 AMFSystemBoundaryOrder[sysid];
-Print[MinusString[15]];
 AMFSystemBoundaryCondition[sysid];
-Print[MinusString[15]];
 AMFSystemDirection[sysid]];
 time2 = AbsoluteTime[];
 Print[StringTemplate["AMFSystemSetup: system `1` set up in `2`s."][ToStringInput[sysid], ToStringInput[Ceiling[time2-time1]]]];
 ];
 
 
-(*"Tradition": deal with integrals which have propagators to insert eta*)
-(*"Cutkosky": deal with integrals which are treated as ending by "Tradition" and have only one cut component*)
-(*"SingleMass": deal with single-mass vacuum integrals or product of single-mass vacuum integrals*)
-AMFSystemEndingQ[preferred_, schemes_List]:=AllTrue[AMFSystemEndingQ[preferred, #]&/@schemes, TrueQ];
+(* ::Subsubsection::Closed:: *)
+(*ending scheme*)
+
+
+(*"Tradition": to deal with integrals which have possible propagators to insert eta*)
+(*"Cutkosky": to deal with integrals which are treated as ending by "Tradition" and have only one cut component*)
+(*"SingleMass": to deal with integrals which are treated as ending by "Tradition" and "Cutkosky",i.e., product of single-mass vacuum integrals*)
+(*"Trivial": to deal with integrals which are treated as ending by all the other schemes*)
 AMFSystemEndingQ[preferred_, "Tradition"]:=AMFPosition[GetTopPosition[preferred], $AMFMode]==={};
 AMFSystemEndingQ[preferred_, "Cutkosky"]:=Module[{posi,info,cutcom},
 posi = GetTopPosition[preferred];
@@ -1022,21 +1021,13 @@ info = AnalyzeTopSector[posi];
 cutcom = Select[info, PhaseVolumeQ];
 !(AllTrue[EndingQ/@info, TrueQ] && Length[cutcom]===0 && Length[Loop]>0 && AllTrue[Join@@(FromJ/@preferred), #>=0&])
 ];
+AMFSystemEndingQ[preferred_, "Trivial"]:=False;
 
 
-AMFSystemSetupMaster[preferred_, schemes_List]:=Module[{endingQ,scheme},
-endingQ = AMFSystemEndingQ[preferred, #]&/@schemes;
-scheme = If[AllTrue[endingQ, TrueQ], "Trivial", Pick[schemes, endingQ, False][[1]]];
-AMFSystemSetupMaster[preferred, scheme]
-];
-AMFSystemSetupMaster[preferred_, "Trivial"]:=Module[{global,prefer,config,sysid},
-global = ExtractGlobalVariables[];
-prefer = {preferred, Table[1, Length[preferred]], preferred, Identity};
-config = ExtractGlobalVariables[];
-sysid = AMFSystemNextID[global, prefer, config];
-AMFSystemSetup[sysid];
-{sysid}
-];
+(*append the "Trivial" scheme, ensuring that there is always a scheme to deal with integrals which others cannot handle*)
+AMFSystemSetupMaster[preferred_, schemes_List]:=AMFSystemSetupMaster[preferred, Select[Append[schemes, "Trivial"], AMFSystemEndingQ[preferred, #] === False&][[1]]];
+
+
 AMFSystemSetupMaster[preferred_, "Tradition"]:=Module[{global,prefer,thisid,config,sysid},
 global = ExtractGlobalVariables[];
 prefer = {preferred, Table[1, Length[preferred]], preferred, Identity};
@@ -1088,6 +1079,14 @@ sysid = AMFSystemNextID[global, prefer, config];
 AMFSystemSetup[sysid];
 sysid, {i, Length[faminfo]}]
 ];
+AMFSystemSetupMaster[preferred_, "Trivial"]:=Module[{global,prefer,config,sysid},
+global = ExtractGlobalVariables[];
+prefer = {preferred, Table[1, Length[preferred]], preferred, Identity};
+config = ExtractGlobalVariables[];
+sysid = AMFSystemNextID[global, prefer, config];
+AMFSystemSetup[sysid];
+{sysid}
+];
 
 
 (* ::Subsubsection::Closed:: *)
@@ -1095,11 +1094,11 @@ sysid, {i, Length[faminfo]}]
 
 
 AMFSystemsSetup[preferred_]:=Module[{sysids,thisid,boundary,subsystem},
-If[preferred==={}, Print["AMFSystemsSetup: no preferred masters input."]; Abort[]];
 sysids = AMFSystemSetupMaster[preferred, $EndingScheme];
 
 SaveGlobalVariables[thisid];
-Table[subsystem = {};
+Table[
+subsystem = {};
 If[FileExistsQ[AMFSystemPathTo[sysid, "Masters"]],
 boundary = AMFSystemRead[sysid, "Boundary"];
 Table[
@@ -1122,7 +1121,7 @@ AMFSystemsEnding[headsysid_]:=Keys@Select[AMFSystemsTree[headsysid], #[[2]]==={}
 
 
 (* ::Subsubsection::Closed:: *)
-(*solve*)
+(*solution*)
 
 
 AMFSystemSolution[sysid_, epslist_]:=Module[{time1,preferred,subsystem,template,rule,name,time2},
@@ -1134,13 +1133,13 @@ subsystem = AMFSystemRead[sysid, "SubSystem"];
 AMFSystemWrite[sysid, "EpsList", epslist];
 
 If[subsystem==={} && GetTopPosition[preferred]==={}, 
-Print[StringTemplate["AMFSystemSolution: boundary integrals of system `1` are trivial."][ToStringInput[sysid]]];
+Print[StringTemplate["AMFSystemSolution: integrals of system `1` are trivial."][ToStringInput[sysid]]];
 AMFSystemWrite[sysid, "Solution", Thread[preferred -> ConstantArray[1, {Length[preferred], Length[epslist]}]]]];
 
-If[subsystem==={} && GetTopPosition[preferred]=!={},
-Print[StringTemplate["AMFSystemSolution: boundary integrals of system `1` cannot be solved with built-in functions."][ToStringInput[sysid]]];
+If[subsystem==={} && GetTopPosition[preferred]=!={} && !FileExistsQ[AMFSystemPathTo[sysid, "Solution"]],
+Print[StringTemplate["AMFSystemSolution: integrals of system `1` cannot be solved with built-in functions."][ToStringInput[sysid]]];
 Print[StringTemplate["AMFSystemSolution: you can either input the solutions by hand in advance using AMFSystemWrite[`1`, \"Solution\", yoursolutions], or set \"AMFMode\" and \"EndingScheme\" to their default values by SetAMFOptions before running."][ToStringInput[sysid]]];
-Print["AMFSystemSolution: use Options[SetAMFOptions] to check the default option values."]];
+Abort[]];
 
 If[subsystem=!={},
 Print[StringTemplate["AMFSystemSolution: boundary integrals of system `1` read from subsystems `2`."][ToStringInput[sysid], ToStringInput[subsystem]]];
@@ -1214,13 +1213,12 @@ sol = AMFSystemRead[sysid, "Solution"];
 If[!SubsetQ[Keys[sol], local], Print["AMFSystemCombineSolution: some boundary integrals have not been solved yet in this system" -> sysid]; Abort[]];
 Thread[global -> GeneralizedTranspose[coe/.$Eps -> #&/@epslist]*op[local/.sol]], {sysid, sysids}];
 If[SameQ@@Keys[all]=!=True, Print["AMFSystemCombineSolution: unmatched systems" -> sysids]; Abort[]];
-Thread[Keys[all][[1]] -> Times@@Values[all]]
+If[all==={}, {}, Thread[Keys[all][[1]] -> Times@@Values[all]]]
 ];
 
 
-AMFSystemsSolution[sysids_, epslist_]:=Block[{all},
-all = DeleteDuplicates[Keys[Join@@AMFSystemsTree/@sysids]];
-AMFSystemSolution[#, epslist]&/@all;
+AMFSystemsSolution[sysids_, epslist_]:=Block[{},
+AMFSystemSolution[#, epslist]&/@DeleteDuplicates[Keys[Join@@AMFSystemsTree/@sysids]];
 AMFSystemCombineSolution[sysids]
 ];
 

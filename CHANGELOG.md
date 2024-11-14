@@ -27,6 +27,7 @@ Other changes
  - Optimized the recognition of boundary regions. Now the trivial regions will be excluded before the IBP reduction.
  - Optimized 'AnalyzeBlock' in DESolver.m. Now the function can determine the blocks correctly even if the differential equations are not cast into block-triangular form.
  - Optimized 'AnalyzeBlock' in DESolver.m. Now the function works much more efficiently for differential equations that contain large expressions.
+ - Changed default option for "EndingScheme" from {"Tradition", "Cutkosky", "SingleMass"} to {"Tradition", "Cutkosky", "SingleMass", "Trivial"}, where "Trivial" is a new scheme defined for integrals that cannot be handled by other schemes.
 
 
 v1.1

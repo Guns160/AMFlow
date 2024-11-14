@@ -4,9 +4,9 @@
 
 
 (*kira executable, version 2.2 or later*)
-$KiraExecutable = "/mnt/zfsusers/xiao6/research/local/kira/kira-2.3";
+$KiraExecutable = "/afs/cern.ch/user/x/xiaol/research/local/kira/kira-2.3";
 (*fermat executable*)
-$FermatExecutable = "/mnt/zfsusers/xiao6/research/local/ferl6/fer64";
+$FermatExecutable = "/afs/cern.ch/user/x/xiaol/research/local/fermat/ferl6/fer64";
 
 
 (*For Window with WSL*)

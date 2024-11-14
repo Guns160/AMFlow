@@ -33,17 +33,18 @@ epsorder = 5;
 SetAMFOptions["XOrder" -> xorder, "WorkingPre" -> wkpre];
 
 
-(*SetAMFOptions["EndingScheme" \[Rule] {keyword1, keyword2,...}], default (built-in) keywords: {"Tradition", "Cutkosky", "SingleMass"}*)
+(*SetAMFOptions["EndingScheme" \[Rule] {keyword1, keyword2,...}], default (built-in) keywords: {"Tradition", "Cutkosky", "SingleMass", "Trivial"}*)
 (*each keyword corresponds to an ending scheme, which will define a type of ending boundary integrals*)
 (*"Tradition": the ending boundary integrals are either single-mass vacuum integrals or pure phase-space volumes*)
 (*"Cutkosky": pure phase-space volumes will be transformed to loop integrals and evaluated using Cutkosky rules*)
 (*"SingleMass": single-mass vacuum integrals will be transformed to p-integrals and evaluated*)
+(*"Trivial": defined to deal with other type of integrals*)
 (*so by default, we won't need to input any boundary integrals. The ending systems are trivial (0-loop).*)
 (*here we first try the traditional scheme which will end up with single-mass vacuum integrals*)
 SetAMFOptions["EndingScheme" -> {"Tradition"}];
 
 
-(*define a working directory*)
+(*choose a working directory*)
 $AMFDirectory = CacheDirectory["test1"]
 
 
@@ -51,27 +52,27 @@ $AMFDirectory = CacheDirectory["test1"]
 sysids = AMFSystemsSetup[masters]
 
 
-(*check the tree structure of systems*)
-amftree = Join@@(AMFSystemsTree/@sysids)
+(*evaluate the systems to obtain numerical results. however, this cannot be successful due to lack of boundary integrals*)
+sol = AMFSystemsSolution[sysids, epslist];
 
 
 (*check the ending systems*)
 ending = Join@@(AMFSystemsEnding/@sysids)
 
 
-(*read from files the information of desired boundary integrals for system 3*)
-(*it can be straightforwardly seen that this integral is a one-loop tadpole, whose result is -Gamma[-1+eps]*)
+(*read the information of integrals for system 3, using AMFSystemRead[systemID, keyword]*)
+(*it can be straightforwardly seen that this integral is an one-loop tadpole, whose result is -Gamma[-1+eps]*)
 AMFSystemRead[3, "Config"]
-AMFSystemRead[3, "Preferred"]
+AMFSystemRead[3, "Preferred"][[3]]
 
 
-(*write the results of boundary integrals to system 3*)
+(*write the results of integrals to system 3, using AMFSystemWrite[systemID, keyword, expression]*)
 AMFSystemWrite[3, "Solution", {j[box1,1,0,0,0] -> -Gamma[-1+epslist]}]
 
 
 (*also for system 4*)
 AMFSystemRead[4, "Config"]
-AMFSystemRead[4, "Preferred"]
+AMFSystemRead[4, "Preferred"][[3]]
 AMFSystemWrite[4, "Solution", {j[box1,1,0,0,0] -> -Gamma[-1+epslist]}]
 
 
@@ -90,25 +91,23 @@ final = Thread[Keys[rules] -> Chop@N[Normal@Series[exp, {eps, 0, leading+epsorde
 Put[final, FileNameJoin[{current, "final_Tradition"}]];
 
 
-(*next we try to define a new ending scheme named "usr", which will have an additional ending at one-loop massless bubble integrals*)
-(*two functions should be defined for this scheme: AMFSystemEndingQ[masters_, "usr"] and AMFSystemSetupMaster[sysid_, masters_, "usr"]*)
-SetAMFOptions["EndingScheme" -> {"usr"}];
+(*next we try to define a new ending scheme named "usr", which has an additional ending at one-loop massless bubble integrals*)
+(*built-in schemes: "Tradition", "Cutkosky", "SingleMass", "Trivial"*)
+SetAMFOptions["EndingScheme" -> {"user"}];
 
 
-(*AMFSystemEndingQ[masters, keyword] judges whether the system should be an ending system. True means an ending and False means not an ending.*)
-(*AMFSystemEndingQ[masters, {keyword1, keyword2,...}] judges the system by the list of schemes specified by the keywords in sequence and returns False if any one of the scheme yields False*)
-(*built-in keywords: "Tradition", "Cutkosky", "SingleMass"*)
-(*if the number of propagators is 2, then end, else use the default ending schemes to judge*)
-AMFSystemEndingQ[masters_, "usr"]:=If[Length[GetTopPosition[masters]]===2, True, AMFSystemEndingQ[masters, {"Tradition", "Cutkosky", "SingleMass"}]];
+(*two functions should be defined for this scheme: AMFSystemEndingQ[masters_, "user"] and AMFSystemSetupMaster[masters_, "user"]*)
+(*AMFSystemEndingQ[masters, scheme] checks whether the system is an ending system with respect to the chosen scheme. True means an ending and False means not an ending.*)
+(*for our purpose, it suffices to define a function which treated integrals with two propagators as ending*)
+AMFSystemEndingQ[masters_, "user"]:=Length[GetTopPosition[masters]]===2;
 
 
-(*AMFSystemSetupMaster[masters, keyword] sets up system with the ending scheme specified by keyword, should only work when AMFSystemEndingQ[masters, keyword] yields False*)
-(*built-in keywords: "Tradition", "Cutkosky", "SingleMass"*)
-(*because we aim to introduce an additional ending, so no further coding is needed, we just use the default schemes*)
-AMFSystemSetupMaster[masters_, "usr"]:=AMFSystemSetupMaster[masters, {"Tradition", "Cutkosky", "SingleMass"}];
+(*AMFSystemSetupMaster[masters, scheme] sets up system with the chosen ending scheme, should only work when AMFSystemEndingQ[masters, scheme] yields False*)
+(*because we aim to introduce an additional ending, so no further coding is needed, we just use the default schemes to deal with integrals that are not treated as ending by "user"*)
+AMFSystemSetupMaster[masters_, "user"]:=AMFSystemSetupMaster[masters, {"Tradition", "Cutkosky", "SingleMass", "Tivial"}];
 
 
-(*define a working directory*)
+(*choose a working directory*)
 $AMFDirectory = CacheDirectory["test2"]
 
 
@@ -116,28 +115,24 @@ $AMFDirectory = CacheDirectory["test2"]
 sysids = AMFSystemsSetup[masters]
 
 
-(*check the tree structure of systems*)
-amftree = Join@@(AMFSystemsTree/@sysids)
-
-
 (*check the ending systems*)
 ending = Join@@(AMFSystemsEnding/@sysids)
 
 
-(*read from files the information of desired boundary integrals for system 2*)
+(*read the information of integrals for system 2*)
 (*it can be straightforwardly seen that this integral is a one-loop massless bubble, whose result is Gamma[1-eps]^2Gamma[eps]/Gamma[2-2eps]*)
 AMFSystemRead[2, "Config"]
-AMFSystemRead[2, "Preferred"]
+AMFSystemRead[2, "Preferred"][[3]]
 
 
-(*write the results of boundary integrals to system 2*)
+(*write the results of integrals to system 2*)
 AMFSystemWrite[2, "Solution", {j[box1,1,0,1,0] -> Gamma[1-eps]^2Gamma[eps]/Gamma[2-2eps]/.eps->epslist}]
 
 
-(*read from files the information of desired boundary integrals for system 3*)
-(*this is the so-called 0-loop integral, so we don't need to input anything*)
+(*read the information of integrals for system 3*)
+(*this is the so-called 0-loop integral, whose result can be generated automatically by AMFlow, so we don't need to input anything*)
 AMFSystemRead[3, "Config"]
-AMFSystemRead[3, "Preferred"]
+AMFSystemRead[3, "Preferred"][[3]]
 
 
 (*next we can evaluate the systems to obtain numerical results*)

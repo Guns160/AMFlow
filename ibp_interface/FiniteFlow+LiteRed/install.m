@@ -4,13 +4,13 @@
 
 
 (*path to FiniteFlow.m*)
-$FFPath = "/mnt/zfsusers/xiao6/research/mmapkg/external/finiteflow";
+$FFPath = "/afs/cern.ch/user/x/xiaol/research/mmapkg/external/finiteflow";
 (*path to fflowmlink.so (in Linux) or fflowmlink.dylib (in MacOS)*)
-$FFLibraryPath = "/mnt/zfsusers/xiao6/research/local/ffmath";
+$FFLibraryPath = "/afs/cern.ch/user/x/xiaol/research/local/ffmath";
 (*path to LiteIBP.m*)
-$LiteIBPPath = "/mnt/zfsusers/xiao6/research/mmapkg/external/finiteflow-mathtools-master/packages";
+$LiteIBPPath = "/afs/cern.ch/user/x/xiaol/research/mmapkg/external/finiteflow-mathtools-master/packages";
 (*path to LiteRed.m*)
-$LiteRedPath = "/mnt/zfsusers/xiao6/research/mmapkg/external/LiteRed";
+$LiteRedPath = "/afs/cern.ch/user/x/xiaol/research/mmapkg/external/LiteRed/Setup";
 
 
 (*For Windows with WSL:*)
