@@ -76,7 +76,7 @@ Momentum:=ToSquareAll[Propagator][[1]]/.IBPRule;
 Mass:=ToSquareAll[Propagator][[2]]/.IBPRule;
 
 
-MassScale:=Join[Variables[Values[SPToSTU]], Complement[Join[Variables[Momentum], Variables[Mass]], Loop, IndepLeg]]//DeleteDuplicates;
+MassScale:=Join[Variables[Values[SPToSTU]], Complement[Variables[Propagator/.IBPRule], Loop, IndepLeg]]//DeleteDuplicates;
 
 
 $CTX = $Context;
@@ -122,7 +122,8 @@ templatekin = StringToTemplate[{
 }];
 
 top = ToStringInput[Total@Table[If[TopSector[[i]]===_,Power[2,i-1],0],{i,Length@TopSector}]];
-props = StringJoin@Table["\n      - [ \""<>ToStringInput[Momentum[[i]]]<>"\", "<>ToStringInput[Expand[-Mass[[i]]]]<>" ]",{i,Length@Momentum}];
+(*props = StringJoin@Table["\n      - [ \""<>ToStringInput[Momentum[[i]]]<>"\", "<>ToStringInput[Expand[-Mass[[i]]]]<>" ]",{i,Length@Momentum}];*)
+props = StringJoin["\n      - [ \""<>ToStringInput[#]<>"\", 0 ]"&/@Propagator];
 cut = ListToString[Flatten[Position[Cut,1]]];
 kin = StringJoin["\n    - ["<>ToStringInput[#]<>", 2]"&/@MassScale];
 
