@@ -51,7 +51,7 @@ If[MatrixRank[bare]<Length[complete], Print["SPToSTU: insufficient replacement r
 If[MatrixRank[full]>Length[complete], Print["SPToSTU: inconsistent replacement rules."]; Abort[]];
 Thread[complete -> RowReduce[full][[;;Length[complete], -1]]]
 ]/.IBPRule;
-Propagator := AMFlowInfo["Propagator"]/.AMFlowInfo["Conservation"];
+Propagator := AMFlowInfo["Propagator"]/.AMFlowInfo["Conservation"]/.IBPRule;
 Cut := If[Head[AMFlowInfo["Cut"]]===List, AMFlowInfo["Cut"], ConstantArray[0, Length[Propagator]]];
 IBPRule := If[!TrueQ[ComplexMode], AMFlowInfo["Numeric"], Select[AMFlowInfo["Numeric"], Im[#[[2]]]===0&]];
 CompensateRule := Complement[AMFlowInfo["Numeric"], IBPRule];
@@ -76,7 +76,7 @@ Momentum:=ToSquareAll[Propagator][[1]]/.IBPRule;
 Mass:=ToSquareAll[Propagator][[2]]/.IBPRule;
 
 
-MassScale:=Join[Variables[Values[SPToSTU]], Complement[Variables[Propagator/.IBPRule], Loop, IndepLeg]]//DeleteDuplicates;
+MassScale:=Join[Variables[Values[SPToSTU]], Complement[Variables[Propagator], Loop, IndepLeg]]//DeleteDuplicates;
 
 
 $CTX = $Context;
