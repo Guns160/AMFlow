@@ -255,7 +255,7 @@ Print[MinusString[50]];
 ];
 
 
-Options[SetAMFOptions] = {"AMFMode" -> {"Prescription", "Mass", "Propagator"}, "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass", "Trivial"}, "D0" -> 4, "WorkingPre" -> 100, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5, "RationalizePre" -> 100, "UseCache" -> False};
+Options[SetAMFOptions] = {"AMFMode" -> {"Prescription", "Mass", "Propagator"}, "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass", "Trivial"}, "D0" -> 4, "WorkingPre" -> 100, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5, "RationalizePre" -> 100, "UseCache" -> False, "SkipReduction" -> False};
 SetAMFOptions[opt___]:=Block[{},
 If[MemberQ[Keys[{opt}], "AMFMode"], $AMFMode = "AMFMode"/.{opt}];
 If[MemberQ[Keys[{opt}], "EndingScheme"], $EndingScheme = "EndingScheme"/.{opt}];
@@ -268,6 +268,7 @@ If[MemberQ[Keys[{opt}], "LearnXOrder"], $LearnXOrder = "LearnXOrder"/.{opt}];
 If[MemberQ[Keys[{opt}], "TestXOrder"], $TestXOrder = "TestXOrder"/.{opt}];
 If[MemberQ[Keys[{opt}], "RationalizePre"], $RationalizePre = "RationalizePre"/.{opt}];
 If[MemberQ[Keys[{opt}], "UseCache"], $UseCache = "UseCache"/.{opt}];
+If[MemberQ[Keys[{opt}], "SkipReduction"], $SkipReduction = "SkipReduction"/.{opt}];
 
 PrintOptions[SetAMFOptions, $CTX];
 If[Head[$AMFMode]=!=List, Print["SetAMFOptions: the option value of \"AMFMode\" should be a list."]; Abort[]];
@@ -701,7 +702,7 @@ Factor[Times@@factorsum[[All,1]]*others]*Times@@factorsum[[All,2]]
 ];
 
 
-BoundaryIntegrands[integrals_, border_, region_]:=Module[{trans,scale,fullde,factor,expde,completede,sptoD,structure,rules,x,rulex,rules0,powers,p,integrand,behavior,int,integrands},
+BoundaryIntegrands[integrals_, border_, region_]:=Module[{trans,scale,fullde,factor,expde,completede,sptoD,structure,rules,x,rulex,rules0,powers,p,integrand,behavior,int,integrands,jacobian},
 {trans, scale} = region;
 fullde = Expand[ReducedPropagator/.trans/.RegionRule[scale]];
 factor = If[FreeQ[#, $Eta], 1, $Eta]&/@fullde;
@@ -724,6 +725,9 @@ integrand = integrand/.rules;
 
 int[k_]:=integrand[[;;border[[k]]+1]]/.Thread[powers -> FromJ[integrals[[k]]]];
 integrands = int/@Range[Length[integrals]];
+
+jacobian = Abs[Det[Coefficient[#, Loop]&/@Values[trans]]]^(4-2$Eps);
+integrands = jacobian * integrands;
 
 {SquaredDenominators[completede], SimplifyIntegrand[integrands]}
 ];
@@ -1276,7 +1280,7 @@ Print[StringTemplate["BlackBoxAMFlowSingle: working directory is `1`."][ToString
 
 Print["BlackBoxAMFlowSingle: reducing target integrals."];
 time1 = AbsoluteTime[];
-{masters, rules} = BlackBoxReduce[jints, {}, AMFSystemDirectory[0]];
+{masters, rules} = If[$SkipReduction, {jints, Thread[jints -> IdentityMatrix[Length[jints]]]}, BlackBoxReduce[jints, {}, AMFSystemDirectory[0]]];
 time2 = AbsoluteTime[];
 Print[StringTemplate["BlackBoxAMFlowSingle: target integrals reduced in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
 

@@ -21,6 +21,8 @@ SetAMFOptions
 	"RationalizePre" - Precesion goal for rationalizing numbers used in the differential equations solver. 100 by default.
 
         "UseCache" - A parameter that indicates whether data from cached files should be used. False by default.
+        
+        "SkipReduction" - A parameter that indicates whether first-step integrals reduction should be skipped. False by default.
 
 SetReductionOptions
 	

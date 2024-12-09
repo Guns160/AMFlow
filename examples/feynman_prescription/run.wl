@@ -5,6 +5,10 @@ current = If[$FrontEnd===Null,$InputFileName,NotebookFileName[]]//DirectoryName;
 Get[FileNameJoin[{current, "..", "..", "AMFlow.m"}]];
 
 
+(*use cache and skip the first-step reduction*)
+SetAMFOptions["UseCache" -> True, "SkipReduction" -> True];
+
+
 (*set ibp reducer, could be "Blade", "FiniteFlow+LiteRed", "FIRE+LiteRed" or "Kira"*)
 SetReductionOptions["IBPReducer" -> "Blade"];
 
