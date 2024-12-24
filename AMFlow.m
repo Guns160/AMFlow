@@ -639,7 +639,7 @@ cutbranch = If[Head[Cut]===List, Pick[branch0, Cut, 1], {}];
 cutposi = Flatten@Table[Position[Expand[branch-cutbranch[[i]]], 0], {i, Length@cutbranch}];
 trans = Select[BranchToLoop/@Tuples[branch, Length@Loop], #=!=$Failed&];
 patt = Tuples[{0, 1}, Length@Loop];
-regions = Join@@Table[{trans[[i]], patt[[j]], BranchScale[branch/.trans[[i]], patt[[j]]]}, {i, Length@trans}, {j, Length@patt}];
+regions = Join@@Table[{trans[[i]], patt[[j]], BranchScale[Expand[branch/.trans[[i]]], patt[[j]]]}, {i, Length@trans}, {j, Length@patt}];
 regions = Select[regions, AllTrue[#[[-1, cutposi]], #===0&]&];
 regions = GatherBy[regions, Last][[All, All, ;;2]];
 pres = PrescriptionOf/@branch;
