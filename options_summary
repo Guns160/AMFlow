@@ -19,6 +19,8 @@ SetAMFOptions
 	"TestXOrder" - Number of orders used when identifying trivial regions near eta = 0 (if learning phase is not skipped). 5 by default.
 
 	"RationalizePre" - Precesion goal for rationalizing numbers used in the differential equations solver. 100 by default.
+	
+	"RunLength" - The maximally allowed number of steps during the analytic continuation of eta from Infinity to -i0. 1000 by default.
 
         "UseCache" - A parameter that indicates whether data from cached files should be used. False by default.
         

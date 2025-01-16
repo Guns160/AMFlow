@@ -163,6 +163,7 @@ SolveIntegrals::usage = "SolveIntegrals[jints, goal, order] solves given integra
 
 ExpandGaugeX::usage = "ExpandGaugeX[dir] computes the asymptotic expansion of integrals near gaugex=0, where dir is the working directory.";
 GenerateSquare::usage = "GenerateSquare[prop, symbol] transforms a linear propagator like l.p+m to l^2+(l.p+m)/symbol.";
+SolveIntegralsGaugeLinkSingle::usage = "SolveIntegralsGaugeLinkSingle[jints, goal, order] solves integrals with gauge link, where jints should live in a single physical top-sector.";
 SolveIntegralsGaugeLink::usage = "SolveIntegralsGaugeLink[jints, goal, order] solves integrals with gauge link.";
 
 
@@ -255,7 +256,7 @@ Print[MinusString[50]];
 ];
 
 
-Options[SetAMFOptions] = {"AMFMode" -> {"Prescription", "Mass", "Propagator"}, "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass", "Trivial"}, "D0" -> 4, "WorkingPre" -> 100, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5, "RationalizePre" -> 100, "UseCache" -> False, "SkipReduction" -> False};
+Options[SetAMFOptions] = {"AMFMode" -> {"Prescription", "Mass", "Propagator"}, "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass", "Trivial"}, "D0" -> 4, "WorkingPre" -> 100, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5, "RationalizePre" -> 100, "RunLength" -> 1000, "UseCache" -> False, "SkipReduction" -> False};
 SetAMFOptions[opt___]:=Block[{},
 If[MemberQ[Keys[{opt}], "AMFMode"], $AMFMode = "AMFMode"/.{opt}];
 If[MemberQ[Keys[{opt}], "EndingScheme"], $EndingScheme = "EndingScheme"/.{opt}];
@@ -267,6 +268,7 @@ If[MemberQ[Keys[{opt}], "ExtraXOrder"], $ExtraXOrder = "ExtraXOrder"/.{opt}];
 If[MemberQ[Keys[{opt}], "LearnXOrder"], $LearnXOrder = "LearnXOrder"/.{opt}];
 If[MemberQ[Keys[{opt}], "TestXOrder"], $TestXOrder = "TestXOrder"/.{opt}];
 If[MemberQ[Keys[{opt}], "RationalizePre"], $RationalizePre = "RationalizePre"/.{opt}];
+If[MemberQ[Keys[{opt}], "RunLength"], $RunLength = "RunLength"/.{opt}];
 If[MemberQ[Keys[{opt}], "UseCache"], $UseCache = "UseCache"/.{opt}];
 If[MemberQ[Keys[{opt}], "SkipReduction"], $SkipReduction = "SkipReduction"/.{opt}];
 
@@ -1164,7 +1166,7 @@ boundaryMI = Get[`boundarymi`];
 SetDefaultOptions[];
 SetGlobalOptions[\"WorkingPre\" -> `wkpre`, \"ChopPre\" -> `cppre`, \"RationalizePre\" -> `ratpre`];
 SetExpansionOptions[\"XOrder\" -> `xorder`, \"ExtraXOrder\" -> `exorder`, \"LearnXOrder\" -> `lorder`, \"TestXOrder\" -> `torder`];
-SetRunningOptions[\"RunDirection\" -> direction];
+SetRunningOptions[\"RunLength\" -> `runleng`, \"RunDirection\" -> direction];
 evaluate[tab_,list_]:=Map[#.list&,tab/.epsrule,{2}];
 tobcs[beh_,tab_]:=MapThread[Thread[#1-Range[0,Length@#2-1]->#2]& ,{beh/.epsrule,tab}];
 epsrule = {eps -> epslist[[n]]};
@@ -1196,6 +1198,7 @@ rule = <|
 "exorder" -> ToStringInput[$ExtraXOrder],
 "lorder" -> ToStringInput[$LearnXOrder],
 "torder" -> ToStringInput[$TestXOrder],
+"runleng" -> ToStringInput[$RunLength],
 "kernel" -> ToStringInput[NThread],
 "solution" -> ToStringInput[AMFSystemPath["Solution"]]
 |>;
@@ -1317,7 +1320,7 @@ BlackBoxAMFlow[jints_, epslist_, dir_:Unevaluated[CacheDirectory["amflow"]]]:=Bl
 Print["BlackBoxAMFlow: started."];
 times = AbsoluteTime[];
 targets = SplitTarget[jints];
-Print[StringTemplate["BlackBoxAMFlow: target integrals split into in `1` parts."][ToStringInput[Length[targets]]]];
+Print[StringTemplate["BlackBoxAMFlow: target integrals split into `1` parts."][ToStringInput[Length[targets]]]];
 sol = Join@@Table[
 Print[StringTemplate["BlackBoxAMFlow: computing part `1`."][ToStringInput[i]]];
 sol = BlackBoxAMFlowSingle[targets[[i]], epslist, dir];
@@ -1398,7 +1401,7 @@ Get[`desolver`];
 {point, boundary} = Get[\"boundary\"];",
 "sol[n_]:=Module[{tablecoe,de,bc,masterexp,allexp},
 SetDefaultOptions[];
-SetGlobalOptions[\"WorkingPre\" -> `wkpre`, \"ChopPre\" -> `cppre`];
+SetGlobalOptions[\"WorkingPre\" -> `wkpre`, \"ChopPre\" -> `cppre`, \"RationalizePre\" -> `ratpre`];
 SetExpansionOptions[\"XOrder\" -> `xorder`, \"LearnXOrder\" -> `lorder`, \"TestXOrder\" -> `torder`];
 tablecoe = Values[table]/.{variables[[1]] -> eta, eps -> boundary[[n,1]]}//Factor;
 de = diffeq[[1]]/.{variables[[1]] -> eta, eps -> boundary[[n,1]]}//Factor;
@@ -1418,6 +1421,7 @@ rule = <|
 "desolver" -> ToStringInput[$DESolverPath],
 "wkpre" -> ToStringInput[$WorkingPre],
 "cppre" -> ToStringInput[$ChopPre],
+"ratpre" -> ToStringInput[$RationalizePre],
 "xorder" -> ToStringInput[$XOrder],
 "lorder" -> ToStringInput[$LearnXOrder],
 "torder" -> ToStringInput[$TestXOrder],
@@ -1442,20 +1446,20 @@ factor[[1]]^2+prop*symbol^-1
 ];
 
 
-SolveIntegralsGaugeLink[jints_, goal_, order_]:=Block[{time1,symbol,posi,dir,master,table,extra,masterde,vars,diffeq,epslist0,$WorkingPre,$XOrder,epslist,min,sol,fit,time2},
-Print["SolveIntegralsGaugeLink: please note that the option value of \"WorkingPre\" and \"XOrder\" will not affect this function at all."];
-Print["SolveIntegralsGaugeLink: started."];
+SolveIntegralsGaugeLinkSingle[jints_, goal_, order_]:=Block[{time1,symbol,posi,dir,master,table,extra,masterde,vars,diffeq,epslist0,$WorkingPre,$XOrder,epslist,min,sol,fit,time2},
+Print["SolveIntegralsGaugeLinkSingle: please note that the option value of \"WorkingPre\" and \"XOrder\" will not affect this function at all."];
+Print["SolveIntegralsGaugeLinkSingle: started."];
 time1 = AbsoluteTime[];
 symbol = Symbol[ToStringInput[Family]<>"x"];
 SaveGlobalVariables[symbol];
 AMFlowInfo["Propagator"] = GenerateSquare[#, symbol]&/@ReducedPropagator;
 posi = If[!FreeQ[ReducedPropagator[[#]], symbol], #, Nothing[]]&/@Range[Length[ReducedPropagator]];
 If[posi==={}, 
-Print["SolveIntegralsGaugeLink: nothing to do with the propagators. Use SolveIntegrals instead."]; 
+Print["SolveIntegralsGaugeLinkSingle: nothing to do with the propagators. Use SolveIntegrals instead."]; 
 Return[SolveIntegrals[jints, goal, order]]];
 
 dir = CacheDirectory["solveint_gauge_asyexp"];
-Print["SolveIntegralsGaugeLink: temporary family created."];
+Print["SolveIntegralsGaugeLinkSingle: temporary family created."];
 PrintGlobalVariables[];
 
 {master, table} = BlackBoxReduce[jints, {}, CacheDirectory["solveint_gauge_reduce"]];
@@ -1464,12 +1468,12 @@ PutFile[{master, Thread[Keys[table] -> extra/@Keys[table]*Values[table]]}, FileN
 
 {masterde, vars, diffeq} = BlackBoxDiffeq[master, {symbol}, CacheDirectory["solveint_gauge_diffeq"]];
 PutFile[{masterde, vars, diffeq}, FileNameJoin[{dir, "diffeq"}]];
-If[!SubsetQ[masterde, master], Print["SolveIntegralsGaugeLink: some master integrals are not included in the differential equations."]; Abort[]];
+If[!SubsetQ[masterde, master], Print["SolveIntegralsGaugeLinkSingle: some master integrals are not included in the differential equations."]; Abort[]];
 
 {epslist0, $WorkingPre, $XOrder} = GenerateNumericalConfig[goal, order];
 epslist = epslist0 + 1/2 * (4-$D0);
-Print[StringTemplate["SolveIntegralsGaugeLink: integrals will be evaluated at `1` different eps values `2`."][ToStringInput[Length[epslist]], ToStringInput[epslist]]];
-Print[StringTemplate["SolveIntegralsGaugeLink: working precision is `1` and truncated order is `2`."][ToStringInput[$WorkingPre], ToStringInput[$XOrder]]];
+Print[StringTemplate["SolveIntegralsGaugeLinkSingle: integrals will be evaluated at `1` different eps values `2`."][ToStringInput[Length[epslist]], ToStringInput[epslist]]];
+Print[StringTemplate["SolveIntegralsGaugeLinkSingle: working precision is `1` and truncated order is `2`."][ToStringInput[$WorkingPre], ToStringInput[$XOrder]]];
 
 min = Block[{factors, zero, rationscale, polelist}, 
 factors = FactorList[Times@@(diffeq/.$Eps -> epslist[[1]]//Denominator//Flatten)][[2;;,1]];
@@ -1481,7 +1485,7 @@ If[min===Infinity, min = 1];
 
 AMFlowInfo["Propagator"] = ReducedPropagator/.symbol -> 1/10*min;
 sol = BlackBoxAMFlow[masterde, epslist, CacheDirectory["solveint_gauge_amflow"]];
-If[!SubsetQ[Keys[sol], masterde], Print["SolveIntegralsGaugeLink: some master integrals have not been solved yet."]; Abort[]];
+If[!SubsetQ[Keys[sol], masterde], Print["SolveIntegralsGaugeLinkSingle: some master integrals have not been solved yet."]; Abort[]];
 sol = Thread[epslist -> GeneralizedTranspose[masterde/.sol]];
 PutFile[{symbol -> 1/10*min, sol}, FileNameJoin[{dir, "boundary"}]];
 LoadGlobalVariables[symbol];
@@ -1494,9 +1498,25 @@ jintsvalue = FitEps[epslist0, #, leading]&/@Values[sol];
 Chop[Series[#, {$Eps, 0, leading + order}]&/@jintsvalue//Normal, 10^-$ChopPre]];
 
 time2 = AbsoluteTime[];
-Print[StringTemplate["SolveIntegralsGaugeLink: finished in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
+Print[StringTemplate["SolveIntegralsGaugeLinkSingle: finished in `1`s."][ToStringInput[Ceiling[time2-time1]]]];
 If[$DeleteBlackBoxDirectory===True, DeleteDir[dir]];
 Join[Thread[Keys[sol] -> N[fit, goal]], Thread[Complement[jints, Keys[sol]] -> 0]]
+];
+
+
+SolveIntegralsGaugeLink[jints_, goal_, order_]:=Block[{times,targets,sol,timef},
+Print["SolveIntegralsGaugeLink: started."];
+times = AbsoluteTime[];
+targets = SplitTarget[jints];
+Print[StringTemplate["SolveIntegralsGaugeLink: target integrals split into `1` parts."][ToStringInput[Length[targets]]]];
+sol = Join@@Table[
+Print[StringTemplate["SolveIntegralsGaugeLink: computing part `1`."][ToStringInput[i]]];
+sol = SolveIntegralsGaugeLinkSingle[targets[[i]], goal, order];
+Print[StringTemplate["SolveIntegralsGaugeLink: part `1` done."][ToStringInput[i]]];
+sol, {i, Length[targets]}];
+timef = AbsoluteTime[];
+Print[StringTemplate["SolveIntegralsGaugeLink: finished in `1`s."][ToStringInput[Ceiling[timef-times]]]];
+sol
 ];
 
 

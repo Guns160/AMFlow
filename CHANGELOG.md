@@ -21,6 +21,7 @@ New features
  - New options added for Kira, which allow users to manually remove unexpected master integrals during the preheating stage. Specifically, the following command SetReducerOptions["MasterRank" -> xx, "MasterDot" -> yy] can help remove any master integral from the list if its rank is higher than xx or if its dot is higher than yy. By default, both options are set to Infinity, meaning no selection is performed. NOTE: Only use these options if you believe that some pseudo master integrals have appeared in the list.
  - New option: "UseCache". Users can use it to let AMFlow read data from cached files, by SetAMFOptions["UseCache" -> True]. It is useful when the computation is unexpectedly interrupted. By default, this option is disabled ( -> False). See examples/automatic_vs_manual for more detailed information.
  - New option: "SkipReduction". Users can use it to skip first-step integrals reduction when running functions like SolveIntegrals and BlackBoxAMFlow, by SetAMFOptions["SkipReduction" -> True]. It is assumed the integrals to be computed already form a basis of or a subset of master integrals.
+ - New option: "RunLength". Users can use it to specify the maximally allowed number of steps during the analytic continuation of eta, by SetAMFOptions["RunLength" -> xxx]. The default value is 1000. We set a finite value as default to avoid infinite loop. If it turns out 1000 is not enough (the results can contain expressions like Transpose[$Aborted]), users can set it to be Infinity.
 
 Other changes
 -------------

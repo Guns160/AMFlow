@@ -94,7 +94,7 @@ PrintOptions[SetExpansionOptions];
 ];
 
 
-Options[SetRunningOptions] = {"RunRadius" -> 2, "RunLength" -> 200, "RunCandidate" -> 10, "RunDirection" -> "NegIm"};
+Options[SetRunningOptions] = {"RunRadius" -> 2, "RunLength" -> 1000, "RunCandidate" -> 10, "RunDirection" -> "NegIm"};
 SetRunningOptions[opt___]:=Block[{},
 (*the ratio of convergence radius and distance between estimating point*)
 If[MemberQ[Keys[{opt}], "RunRadius"], RunRadius = "RunRadius"/.{opt}];
@@ -402,7 +402,7 @@ neigen = NormalEigen/@eigen;
 ele = If[Max@neigen[[All,2]]>0,If[#>0,eta,1]&/@neigen[[All,2]],If[#<0,1/eta,1]&/@neigen[[All,2]]];
 T = Transpose[ele*Transpose[u]];
 invT = invu/ele;
-B = Together[invT . mat . T-DiagonalMatrix[D[ele,eta]/ele]];
+B = Together[invT . Together[mat . T] - DiagonalMatrix[D[ele,eta]/ele]];
 {T,invT,B}
 ];
 
@@ -434,12 +434,12 @@ B[[ints,ints]] = normal[[3]];
 invu = Inverse[u];
 T[[ints,ints]] = Together[T[[ints,ints]] . u];
 invT[[ints,ints]] = Together[invu . invT[[ints,ints]]];
-B[[ints,ints]] = Together[invu . B[[ints,ints]] . u], {ints, blocks}];
+B[[ints,ints]] = Together[invu . Together[B[[ints,ints]] . u]], {ints, blocks}];
 
 Table[
 rows = blocks[[i]];
 cols = blocks[[j]];
-B[[rows,cols]] = Together[invT[[rows,rows]] . mat[[rows,cols]] . T[[cols,cols]]];
+B[[rows,cols]] = Together[invT[[rows,rows]] . Together[mat[[rows,cols]] . T[[cols,cols]]]];
 ,{i,Length[blocks]},{j,i-1}];
 
 {T,invT,B}
