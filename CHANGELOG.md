@@ -9,6 +9,7 @@ Bug fixes
  - Fixed a bug of defining cache directories, which would cause privilege violation when using interactive command line.
  - Fixed a bug of "FiniteFlow+LiteRed" interface, which might result in failure when constructing differential equations.
  - Fixed a bug of boundary conditions generator, which might give incorrect result when dealing with integrals with unnormalized loop momenta.
+ - Fixed a bug of AnalyzeBlock in the DESolver, which might result in incorrect numerical results.
 
 New features
 ------------
