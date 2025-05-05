@@ -63,7 +63,7 @@ Begin["`Private`"];
 (*options*)
 
 
-Options[SetGlobalOptions] = {"WorkingPre" -> 100, "ChopPre" -> 20, "SilentMode" -> False, "RationalizePre" -> 20};
+Options[SetGlobalOptions] = {"WorkingPre" -> 100, "ChopPre" -> 20, "SilentMode" -> False, "RationalizePre" -> 100};
 SetGlobalOptions[opt___]:=Block[{},
 (*working precision*)
 If[MemberQ[Keys[{opt}], "WorkingPre"], WorkingPre = "WorkingPre"/.{opt}];
