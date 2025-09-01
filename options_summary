@@ -22,9 +22,9 @@ SetAMFOptions
 	
 	"RunLength" - The maximally allowed number of steps during the analytic continuation of eta from Infinity to -i0. 1000 by default.
 
-        "UseCache" - A parameter that indicates whether data from cached files should be used. False by default.
+	"UseCache" - A parameter that indicates whether data from cached files should be used. False by default.
         
-        "SkipReduction" - A parameter that indicates whether first-step integrals reduction should be skipped. False by default.
+	"SkipReduction" - A parameter that indicates whether first-step integrals reduction should be skipped. False by default.
 
 SetReductionOptions
 	
