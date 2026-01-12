@@ -1,4 +1,4 @@
-AMFlow 1.1
+AMFlow 1.2
 ==========
 
 #### Descriptions

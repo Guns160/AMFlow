@@ -178,7 +178,7 @@ Begin["`Private`"];
 (*package*)
 
 
-$PackageInfo = {"1.1", "5-Jun-2022"};
+$PackageInfo = {"1.2", "12-Jan-2026"};
 $Eps = Symbol["Global`eps"];
 $Eta = Symbol["Global`eta"];
 $JHead = Symbol["Global`j"];
