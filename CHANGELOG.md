@@ -1,3 +1,26 @@
+Changes since v1.2
+==================
+
+Bug fixes
+---------
+ - Fixed a bug of "All" mode, which might result in unexpected terminations at vacuum topologies.
+
+New features
+------------
+ - Added a C++ differential equations solver, which is the default solver now. Users can also use the traditional Mathematica solver by setting the option: SetAMFOptions["DESolver" -> "MMA"].
+ - New option for reducer "Kira": "Tuning". This allows the Kira interface to automatically tune the IBP systems, in order to generate as few IBP equations as possible. This means that users' input to control the generation of IBP systems, like "BlackBoxRank" or "BlackBoxDot" will no longer take effect. By default, "Tuning" is tuned on. Users can also turn off this option by: SetReducerOptions["Tuning" -> False], to recover (probably) the old behaviour. Please note that "Tuning" is only functional if Kira version is 3.0 or higher and will be disabled otherwise.
+ - New option for reducer "Kira": "BadMasterIdentifier", whose value is a non-negative integer. When "Tuning" is turned on, master integrals are also detected in a fully automatic way. Sometimes, "bad master integrals" --- integrals that could be reduced if the IBP system is large enough, might appear. By increasing the value of this option, bad master integrals are less tolerated during the tuning procedure. By default, "BadMasterIdentifier" is 0, and can be changed by: SetReducerOptions["BadMasterIdentifier" -> n].
+ - New option: "RefineBasis"...
+
+
+Other changes
+-------------
+ - Optimized the generation of log files. Now they are generated in real time during the calculation process.
+ - Optimized the behaviour after (interactive) abort. Now the input 'AMFlowInfo[xxx]' will remain unchanged even if the calculation is aborted.
+ - Optimized the kernel launch process when solving the differential equations. Now if the number of epsilon values N1 is less than the number of threads N2, it will launch N1 kernels only.
+ - Optimized the choice of expansion point in SolveIntegralsGaugeLink.
+ - Removed option for reducer "Kira": "PermutationOrder", since it is applied by default in Kira 3.
+
 v1.2
 ====
 

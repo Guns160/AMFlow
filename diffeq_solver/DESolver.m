@@ -29,14 +29,19 @@ NHEquations::usage = "NHEquations[mat,mode] gives the non-homogeneous form for m
 NHEquationsNum::usage = "NHEquationsNum[nheqs] gives the numerical form of a set of non-homogeneous equations.";
 NormalizeMat::usage = "NormalizeMat[mat] gives the normalized matrix along with transformation matrix.";
 GetPoles::usage = "GetPoles[mat] gets the list of poles of mat.";
+GetPolesExact::usage = "GetPolesExact[mat] gets the list of exact poles of mat.";
 RunSegment::usage = "RunSegment[polelist,ini,fin] gives a run list joining ini and fin.";
+RunSegmentAnyway::usage = "RunSegmentAnyway[polelist, ini, fin] gives a run list joining ini and fin, taking into account the contour deformation.";
 RunEta::usage = "RunEta[polelist] obtians a list of points for eta running based on the list of poles of differential equations.";
+MatchingSegmentAnyway::usage = "MatchingSegmentAnyway[poles, x0, x1] gives a list of matching points and a list of expanison points.";
 DetermineBoundaryOrder::usage = "DetermineBoundaryOrder[mat, power] determines the boundary order for each integrals in specified region.";
 CalcInf::usage = "CalcInf[de,bcs] gives the expansion near x = 0, where x := 1/eta.";
 CalcRun::usage = "CalcRun[de,bc,run] evaluates the integrals at the list of points and only the last one is returned.";
 CalcZero::usage = "CalcZero[de,bc,x0] gives the expansion near eta = 0 from boundary at eta = x0.";
 TimesAsyExp::usage = "TimesAsyExp[rational, asyexp] computes the production of a rational function and an asymptotic expansion.";
 PlusAsyExp::usage = "PlusAsyExp[asyexplist] computes the sum of a list of asymptotic expansion.";
+ComputeExpansion::usage = "ComputeExpansion[coetable, x0, asyexplist] computes dot[coetable, asyexplist] @ x=x0.";
+IntegrateAsyExp::usage = "IntegrateAsyExp[asy, x0, x1] integrates the asyexp at x0 from x0 to x1.";
 
 
 LoadSystem::usage = "LoadSystem[sysid,de,bc,point] defines the original system with the identifier sysid.";
@@ -45,10 +50,14 @@ DE::usage = "DE[sysid] -- differential equation in matrix form.";
 BC::usage = "BC[sysid] -- boundary conditions either in singular form or in regular form.";
 P::usage = "P[sysid] -- boundary point.";
 AsyExp::usage = "AsyExp[sysid] -- asymptotic expansion near a singular point.";
+RegExp::usage = "RegExp[sysid] -- Taylor expansion near a regular point.";
 InfToRegular::usage = "InfToRegular[sysid,x0] expands the integrals near the Infinity and evaluates the values regular point at eta = x0.";
 RegularRun::usage = "RegularRun[sysid, run] evaluates the integrals at the list of points and only the last one is saved.";
 RegularInterpolation::usage = "RegularInterpolation[sysid, samples] evaluates and returns the values of integrals at samples.";
 SolveAsyExp::usage = "SolveAsyExp[sysid] solves the expansion near eta = 0.";
+SolveRegExp::usage = "SolveRegExp[sysid] solves the expansion around eta = P[sysid]. SolveRegExp[sysid, point] solves the expansion around eta = 'point' through matching with BC at P[sysid].";
+RegularExpand::usage = "RegularExpand[sysid, run] carries out the same computation as RegularRun, but with expansions at each point (except the last one) returned.";
+RegularRunMatching::usage = "RegularRunMatching[sysid, mlist, elist] solves the system along 'mlist' via matching, expansions around 'elist' are returned.";
 
 
 PickZeroRuleS::usage = "PickZeroRuleS[rules] picks leading order of analytic region in an asymptotic expansion.";
@@ -63,7 +72,7 @@ Begin["`Private`"];
 (*options*)
 
 
-Options[SetGlobalOptions] = {"WorkingPre" -> 100, "ChopPre" -> 20, "SilentMode" -> False, "RationalizePre" -> 100};
+Options[SetGlobalOptions] = {"WorkingPre" -> 100, "ChopPre" -> 20, "SilentMode" -> False, "RationalizePre" -> 100, "Solver" -> "CPP"};
 SetGlobalOptions[opt___]:=Block[{},
 (*working precision*)
 If[MemberQ[Keys[{opt}], "WorkingPre"], WorkingPre = "WorkingPre"/.{opt}];
@@ -73,13 +82,17 @@ If[MemberQ[Keys[{opt}], "ChopPre"], ChopPre = "ChopPre"/.{opt}];
 If[MemberQ[Keys[{opt}], "SilentMode"], SilentMode = "SilentMode"/.{opt}];
 (*precision of rational numbers*)
 If[MemberQ[Keys[{opt}], "RationalizePre"], RationalizePre = "RationalizePre"/.{opt}];
+(*backend solver*)
+If[MemberQ[Keys[{opt}], "Solver"], Solver = "Solver"/.{opt}];
 
+If[Solver === "CPP" && Head[DESolverLink[$KernelID]] =!= LinkObject, LoadLink[]];
+If[Solver === "MMA" && Head[DESolverLink[$KernelID]] === LinkObject, ClearLink[]];
 SetWorkingPrecision[WorkingPre];
 PrintOptions[SetGlobalOptions];
 ];
 
 
-Options[SetExpansionOptions] = {"XOrder" -> 100, "ExtraXOrder" -> 20, "LearnXOrder" -> -1, "TestXOrder" -> 5};
+Options[SetExpansionOptions] = {"XOrder" -> 100, "ExtraXOrder" -> 30, "LearnXOrder" -> -1, "TestXOrder" -> 5};
 SetExpansionOptions[opt___]:=Block[{},
 (*basic expansion order*)
 If[MemberQ[Keys[{opt}], "XOrder"], XOrder = "XOrder"/.{opt}];
@@ -119,6 +132,7 @@ AMFRationalize[a_]:=Rationalize[a, Power[10, -RationalizePre]];
 
 
 $CTX = $Context;
+$Current = DirectoryName[$InputFileName];
 PrintOptions[func_]:=AMFPrint[func -> Thread[Keys[Options[func]] -> ToExpression[$CTX<>#&/@Keys[Options[func]]]]];
 
 
@@ -130,6 +144,11 @@ SetRunningOptions@@Options[SetRunningOptions];
 
 
 $MaxExtraPrecision = Infinity;
+
+
+LoadLink[] := Block[{path = FileNameJoin[{$Current, "link"}]}, If[!FileExistsQ[path] || TimeConstrained[DESolverLink[$KernelID] = Install[path], 10] === $Aborted, AMFPrint["LoadLink: failed loading WSTP link! Use traditional solver instead."]; Solver = "MMA"]];
+ClearLink[] := Block[{}, LinkClose[DESolverLink[$KernelID]]; Unset[DESolverLink[$KernelID]]];
+WSTPOptions[name_, pres_, var_, num_] := {name, WorkingPre, XOrder, RationalizePre, ExtraXOrder, (*RunLength*)0, RunDirection, pres, var, Sequence@@num, SilentMode};
 
 
 (* ::Subsection::Closed:: *)
@@ -183,7 +202,7 @@ InnerRationalExpansion[nums_, des_, expansions_]:=Total[MapThread[RationalExpans
 MapRationalExpansion[nummap_, demap_, expansions_]:=InnerRationalExpansion[nummap[[#]], demap[[#]], expansions]&/@Range@Length@nummap;
 
 
-ToStringInput[exp_]:=ToString[exp, InputForm];
+ToStringInput[exp_] := ToString[exp, InputForm, NumberMarks -> False];
 
 
 (* ::Subsubsection::Closed:: *)
@@ -537,6 +556,9 @@ Zeros[poly_]:=If[#=!={}, eta/.#, {}]&/@NSolve[poly==0, eta, WorkingPrecision -> 
 GetPoles[mat_]:=AMFRationalize[Join@@(Zeros/@AllFactors[mat])];
 
 
+GetPolesExact[mat_] := Join @@ (If[# =!= {}, eta /. #, {}]& @ Solve[# == 0, eta]& /@ AllFactors[mat]);
+
+
 (*real*)
 FirstStep[polelist_]:=If[Length[polelist]===1 && polelist[[1]]===0, 1, AMFRationalize[RunRadius*Max[polelist//Abs]]];
 
@@ -568,6 +590,23 @@ run
 RunSegment[polelist_, ini_, fin_]:=RunUnit[(polelist-ini)/(fin-ini)]*(fin-ini)+ini;
 
 
+RunSegmentMidPoint[polelist_, ini_, fin_, mid_] := Block[{run1, run2},
+run1 = RunSegment[polelist, ini, mid];
+run2 = RunSegment[polelist, mid, fin];
+If[run1 === {} || run2 === {}, Return[{}]];
+Join[run1, run2[[2;;]]]
+];
+
+
+RunSegmentAnyway[polelist_, ini_, fin_] := Block[{midlist, runlist},
+midlist = ini + (1 + I*Range[-RunCandidate, RunCandidate]/RunCandidate) * (fin-ini)/2;
+runlist = Prepend[RunSegmentMidPoint[polelist, ini, fin, #]& /@ midlist, RunSegment[polelist, ini, fin]];
+runlist = Select[runlist, # =!= {}&];
+If[runlist === {}, AMFPrint["RunSegmentAnyway: cannot generate a path."]; Abort[]];
+SortBy[runlist, Length][[1]]
+];
+
+
 RunEtaDirection[polelist_, 1]:=Block[{ini, fin},
 ini = FirstStep[polelist];
 fin = LastStep[polelist];
@@ -597,6 +636,40 @@ Sort[runlist, Length@#1 <= Length@#2&][[1]]
 
 
 RunEta[polelist_]:=RunEtaDirection[polelist, RunDirection];
+
+
+CoveredQ[poles_, x0_, x1_] := Min[Abs[Select[x0 - poles, # =!= 0&]]] >= RunRadius * Abs[x1 - x0];
+MatchingUnit[poles_] := Block[{mlist, elist, next, matching, step}, 
+If[poles === {}, Return[{{0, 1}, {1/2}}]];
+If[Select[poles, Im[#] === 0 && 0 <= Re[#] <= 1&] =!= {}, Return[{}]];
+
+mlist = {0};
+elist = {};
+While[AMFRationalize[mlist[[-1]]] =!= 1,
+next = matching = mlist[[-1]];
+step = AMFN[1/1000 * Min[Abs[poles - matching]]]; (*a bit hard coded, but should be harmless*)
+While[CoveredQ[poles, next, matching], next = next + step];
+next = next - step;
+AppendTo[mlist, Min[1, 2 * next - matching]]; (*If next = 0.50000, and matching = 0, then this is 1.000000 =!= 1*)
+AppendTo[elist, next]];
+elist[[-1]] = Mean[mlist[[-2;;]]];
+AMFRationalize[{mlist, elist}]
+];
+
+
+MatchingSegment[poles_, x0_, x1_] := MatchingUnit[(poles - x0) / (x1 - x0)] * (x1 - x0) + x0;
+
+
+MatchingSegmentAnyway[poles_, x0_, x1_] := Block[{midlist, all, seg1, seg2},
+midlist = x0 + (1 + I*Range[-RunCandidate, RunCandidate]/RunCandidate) * (x1-x0)/2;
+all = Prepend[Table[
+seg1 = MatchingSegment[poles, x0, mid];
+seg2 = MatchingSegment[poles, mid, x1];
+If[seg1 =!= {} && seg2 =!= {}, {Join[seg1[[1]], seg2[[1, 2;;]]], Join[seg1[[2]], seg2[[2]]]}, {}], {mid, midlist}], MatchingSegment[poles, x0, x1]];
+all = Select[all, # =!= {}&];
+If[all === {}, AMFPrint["MatchingSegmentAnyway: cannot generate a path."]; Abort[]];
+SortBy[all, Length[#[[1]]]&][[1]]
+];
 
 
 (* ::Subsubsection::Closed:: *)
@@ -730,7 +803,7 @@ getorder/@Range[Length[mat]]
 
 
 (*mat: the whole matrix*)
-DetermineBoundaryOrder[mat_, power_]:=Range[Length[mat]]/.Thread[Join@@AnalyzeBlock[mat] -> Join@@(DetermineBlockBoundaryOrder[mat[[#, #]], power[[#]]]&/@AnalyzeBlock[mat])];
+DetermineBoundaryOrder[mat_, power_]:=If[Solver === "CPP", ToExpression[boundaryorder[Sequence@@ToStringInput/@{mat, {power}, 0, WSTPOptions[Null, 1, eta, {}]}]][[1]], Range[Length[mat]]/.Thread[Join@@AnalyzeBlock[mat] -> Join@@(DetermineBlockBoundaryOrder[mat[[#, #]], power[[#]]]&/@AnalyzeBlock[mat])]];
 
 
 ReverseBCS[bcs_]:=Thread[-Keys[bcs] -> Values[bcs]];
@@ -742,6 +815,14 @@ bcregion = Select[bcs, IntegerQ[#[[1]]-region]&];
 ini = If[bcregion==={}, region, Min[Keys[bcregion]-region]+region];
 {ini, Thread[Keys[bcregion]-ini -> Values[bcregion]]}
 ];
+
+
+(*select only nonzero elements to be compatible with the MMA solver; this is safe, since the CPP solver will treat the missing input as zeroes*)
+SelectBCS[bcs_, min_] := Block[{region}, region = Select[UnionBCS[bcs], IntegerQ[Keys[#] - min] && Values[#] =!= 0&]; Riffle[Together[Keys[region] - min], AMFN[Values[region]]]];
+ConvertBCS[bcs_] := Block[{powers, bmap},
+powers = Min /@ GatherBy[Flatten[Keys[bcs]], # - Floor[Re[#]]&];
+bmap = Table[SelectBCS[#, power]& /@ bcs, {power, powers}]; 
+{powers, bmap}];
 
 
 (* ::Subsubsection::Closed:: *)
@@ -780,7 +861,7 @@ unsolved = Complement[Range[sp[[1, 2]]], Keys[reduce][[All, 1]]];
 fids = Select[fid/@unsolved, #[[2]] <= XOrder&];
 If[AnyTrue[getboundary@@@fids, #===Null&], AMFPrint["error: unsolved variables encountered" -> fids]; Abort[]];
 
-(*insert boundary consitions and solve*)
+(*insert boundary conditions and solve*)
 Table[f0[id[[1]], id[[2]]] = getboundary@@id; 
 AMFPrint["boundary condition inserted" -> {Sequence@@id, N@AMFChop[getboundary@@id]}], {id, fids}];
 Table[cfid = fid[rel[[1,1]]]; f0[cfid[[1]], cfid[[2]]] = Total[-#[[2]]*f0@@fid[#[[1]]]&/@rel[[2;;]]];
@@ -991,6 +1072,50 @@ num = ToNum[Numerator[Together[rational]]];
 PlusAsyExp[asyexplist_]:=UnionRuleS[Join@@asyexplist];
 
 
+ExpandPolynomialAtX0[poly_, x0_] := Block[{npoly, powerx0},
+npoly = ToNum[poly];
+powerx0 = Join[{1}, Power[AMFN[x0], Range[Length[npoly] - 1]]];
+Table[Total[Table[npoly[[n + 1]] * Binomial[n, k] * powerx0[[n - k + 1]], {n, k, Length[npoly] - 1}]], {k, 0, Length[npoly] - 1}]
+];
+TimesAsyExp[coe_, Infinity, asyexp_] := TimesAsyExp[Together[coe/.eta -> 1 / eta], 0, asyexp];
+TimesAsyExp[coe_, x0_, asyexp_] := Block[{num, den, numexp, denexp},
+If[coe === 0, Return[Nothing[]]];
+num = ExpandPolynomialAtX0[Numerator[coe], x0];
+den = ExpandPolynomialAtX0[Denominator[coe], x0];
+numexp = FirstPosition[num, _?(# =!= 0&), Heads -> False][[1]] - 1;
+denexp = FirstPosition[den, _?(# =!= 0&), Heads -> False][[1]] - 1;
+num = num[[numexp + 1;;]];
+den = den[[denexp + 1;;]];
+#[[1]] + numexp - denexp -> (RationalExpansion[num, den, #]&/@#[[2]])&/@asyexp
+];
+
+
+ParseAsyExpList[asyexplist_] := Sequence[AMFN[asyexplist[[All, All, 2]]], Flatten /@ Map[{#[[1]], Length[#[[2]]]}&, asyexplist, {2}]];
+ComputeExpansion[{}, x0_, asyexplist_] := {}; (*cpp version doestn't accept {}*)
+ComputeExpansion[coetable_, x0_, asyexplist_] := If[Solver === "CPP", ToExpression[computesingularseries[Sequence @@ ToStringInput /@ {coetable, ParseAsyExpList[asyexplist], AMFN[x0], WSTPOptions[Null, 1, eta, {}]}]], PlusAsyExp[MapThread[TimesAsyExp[#1, x0, #2]&, {#, asyexplist}]]& /@ coetable];
+
+
+(* ::Subsubsection::Closed:: *)
+(*integrate*)
+
+
+(*this means the integration from Infinity to x1*)
+IntegrateAsyExp[mu_ -> exp_, Infinity, x1_] := IntegrateAsyExp[mu - 2 -> -exp, 0, 1 / x1];
+IntegrateAsyExp[mu_ -> exp_, x0_, x1_] := Block[{mu0, exp0, x0N, F},
+mu0 = mu;
+exp0 = exp;
+If[IntegerQ[mu0] && mu0 < 0, exp0 = Join[#, Table[0, Abs[mu0]]]& /@ exp0; AMFPrint["IntegrateAsyExp: dropped terms" -> N[AMFChop[exp0[[All, ;;Abs[mu0]]]]]]; exp0 = exp0[[All, Abs[mu0] + 1;;]]; mu0 = 0];
+x0N = AMFN[x1 - x0];
+F[0, n_] := 1 / (mu0 + n + 1) * x0N ^ (mu0 + n + 1);
+F[k_, n_] := F[k, n] = 1 / (mu0 + n + 1) * x0N ^ (mu0 + n + 1) * Log[x0N] ^ k - 1 / (mu0 + n + 1) * k * F[k - 1, n];
+Total[Total /@ (exp0 * Array[F, Dimensions[exp0], {0, 0}])]
+];
+IntegrateAsyExp[asy_List, x0_, x1_] := Total[IntegrateAsyExp[#, x0, x1]& /@ asy];
+IntegrateAsyExp[asy_List, x0_, x1_, x2_] := IntegrateAsyExp[asy, x0, x2] - IntegrateAsyExp[asy, x0, x1]; 
+IntegrateAsyExp[coetable_List, asylist_List, x0_, x1_] := IntegrateAsyExp[#, x0, x1]& /@ ComputeExpansion[coetable, x0, asylist];
+IntegrateAsyExp[coetable_List, asylist_List, x0_, x1_, x2_] := IntegrateAsyExp[#, x0, x1, x2]& /@ ComputeExpansion[coetable, x0, asylist];
+
+
 (* ::Subsection::Closed:: *)
 (*operations*)
 
@@ -999,11 +1124,20 @@ PlusAsyExp[asyexplist_]:=UnionRuleS[Join@@asyexplist];
 (*login & logout*)
 
 
+CheckInput[de_, bc_] := Block[{}, 
+If[Length[bc] =!= Length[de], AMFPrint["CheckInput: DE and BC differ in length!"]; Abort[]];
+If[!SubsetQ[{eta}, Variables[de]], AMFPrint["CheckInput: DE involves symbols other than eta" -> Variables[de]]; Abort[]];
+If[Length[Variables[bc]] =!= 0, AMFPrint["CheckInput: BC contains symbols" -> Variables[bc]]; Abort[]]];
+
+
 LoadSystem[sysid_, de_, bc_, point_]:=Block[{},
+CheckInput[de, bc];
 DE[sysid] = de;
 BC[sysid] = bc;
 P[sysid] = point;
 AsyExp[sysid] = Null;
+RegExp[sysid] = Null;
+If[Solver === "CPP", diffeqcache[Sequence@@ToStringInput/@{de, WSTPOptions[sysid, 1, eta, {}]}]];
 
 AMFPrint@StringTemplate[
 "system loaded: `sysid`
@@ -1025,6 +1159,8 @@ DE[sysid] =.;
 BC[sysid] =.;
 P[sysid] =.;
 AsyExp[sysid] =.;
+RegExp[sysid] =.;
+If[Solver === "CPP", clearcache[ToStringInput[sysid]]];
 
 AMFPrint["system cleared: "<>ToStringInput[sysid]];
 ];
@@ -1035,9 +1171,9 @@ AMFPrint["system cleared: "<>ToStringInput[sysid]];
 
 
 (*x0: rational number near the Infinity*)
-InfToRegular[sysid_, x0_]:=Block[{},
+InfToRegular[sysid_, x0_]:=Block[{powers, bmap},
 If[P[sysid]=!=Infinity, AMFPrint["error: current boundary is not at the Infinity."]; Abort[]]; 
-AsyExp[sysid] = CalcInf[DE[sysid], BC[sysid]];
+AsyExp[sysid] = If[Solver === "CPP", {powers, bmap} = ConvertBCS[ReverseBCS/@BC[sysid]]; ToExpression[singularexpansion[Sequence@@ToStringInput/@{Null, -powers, AMFN[bmap], Infinity, WSTPOptions[sysid, 1, eta, {}]}]], CalcInf[DE[sysid], BC[sysid]]];
 BC[sysid] = Total/@EvaluateAsymptoticExpansion[AsyExp[sysid], AMFN[1/x0]];
 P[sysid] = x0;
 ];
@@ -1046,7 +1182,7 @@ P[sysid] = x0;
 (*run: rational numbers*)
 RegularRun[sysid_, run_]:=Block[{},
 If[P[sysid]=!=run[[1]], AMFPrint["error: current boundary is not the same as the initial point in run list."]; Abort[]];
-BC[sysid] = CalcRun[DE[sysid], BC[sysid], AMFN[run]];
+BC[sysid] = If[Solver === "CPP", ToExpression[calcrun[Sequence@@ToStringInput/@{Null, AMFN[BC[sysid]], AMFN[run], WSTPOptions[sysid, 1, eta, {}]}]], CalcRun[DE[sysid], BC[sysid], AMFN[run]]];
 P[sysid] = run[[-1]];
 ];
 
@@ -1088,8 +1224,43 @@ vsets
 ];
 
 
-SolveAsyExp[sysid_]:=Block[{},
-AsyExp[sysid] = CalcZero[DE[sysid], BC[sysid], AMFN[P[sysid]]];
+SolveAsyExp[sysid_, pres_ : 1] := Block[{},
+AsyExp[sysid] = If[Solver === "CPP", ToExpression[singularmatching[Sequence@@ToStringInput/@{Null, AMFN[BC[sysid]], 0, AMFN[P[sysid]], WSTPOptions[sysid, pres, eta, {}]}]], CalcZero[DE[sysid], BC[sysid], AMFN[P[sysid]]]];
+];
+
+
+(*regular expanding*)
+SolveRegExp[sysid_] := Block[{},
+RegExp[sysid] = If[Solver === "CPP", ToExpression[regularexpansion[Sequence@@ToStringInput/@{Null, AMFN[BC[sysid]], AMFN[P[sysid]], WSTPOptions[sysid, 1, eta, {}]}]], Calcx1x2[NHEquationsNum[NHEquations[DE[sysid], "Regular"]], BC[sysid], AMFN[P[sysid]]]];
+];
+(*regular matching: current boundary point is the matching point*)
+(*epoint is the target expanding point*)
+SolveRegExp[sysid_, epoint_] := Block[{},
+RegExp[sysid] = If[Solver === "CPP", ToExpression[regularmatching[Sequence @@ ToStringInput /@ {Null, AMFN[BC[sysid]], AMFN[epoint], AMFN[P[sysid]], WSTPOptions[sysid, 1, eta, {}]}]], (0 /. CalcZero[DE[sysid] /. eta -> eta + epoint, BC[sysid], AMFN[P[sysid] - epoint]])[[All, 1]]];
+BC[sysid] = RegExp[sysid][[All, 1]];
+P[sysid] = epoint;
+];
+
+
+RegularExpand[sysid_, run_] := Block[{},
+If[P[sysid] =!= run[[1]], AMFPrint["RegularExpand: unmatched boundary point" -> {P[sysid], run}]; Abort[]];
+Table[
+AMFPrint["RegularExpand: current regular point" -> N[run[[j]]]];
+SolveRegExp[sysid];
+BC[sysid] = RegExp[sysid] . Power[AMFN[run[[j+1]] - run[[j]]], Range[0, XOrder]];
+P[sysid] = run[[j+1]];
+RegExp[sysid], {j, Length[run] - 1}]
+];
+
+
+RegularRunMatching[sysid_, mlist_, elist_] := Block[{},
+If[P[sysid] =!= mlist[[1]], AMFPrint["RegularRunMatching: inconsistent boundary point" -> {P[sysid], mlist[[1]]}]; Abort[]];
+Table[
+AMFPrint[StringTemplate["RegularRunMatching: current regular point `1` connecting `2` and `3`"][N[elist[[id]]], N[mlist[[id]]], N[mlist[[id+1]]]]];
+SolveRegExp[sysid, elist[[id]]];
+BC[sysid] = RegExp[sysid] . Power[AMFN[mlist[[id+1]] - elist[[id]]], Range[0, XOrder]];
+P[sysid] = mlist[[id+1]];
+RegExp[sysid], {id, Length[elist]}]
 ];
 
 
@@ -1143,7 +1314,7 @@ SolveAsyExp[$InternalSystem];
 time2 = AbsoluteTime[];
 AMFPrint["AMFlow: last point solved in "<>ToStringInput[IntegerPart[time2-time1]]<>"s."];
 
-sol = PickZeroRuleS/@AsyExp[$InternalSystem];
+sol = AsyExp[$InternalSystem];
 ClearSystem[$InternalSystem];
 timef = AbsoluteTime[];
 AMFPrint["AMFlow: finished in "<>ToStringInput[IntegerPart[timef-times]]<>"s."];

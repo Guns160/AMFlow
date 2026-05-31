@@ -55,7 +55,7 @@ If[MatrixRank[bare]<Length[complete], Print["SPToSTU: insufficient replacement r
 If[MatrixRank[full]>Length[complete], Print["SPToSTU: inconsistent replacement rules."]; Abort[]];
 Thread[complete -> RowReduce[full][[;;Length[complete], -1]]]
 ]/.IBPRule;
-Propagator := AMFlowInfo["Propagator"]/.AMFlowInfo["Conservation"];
+Propagator := AMFlowInfo["Propagator"]/.AMFlowInfo["Conservation"] /. IBPRule;
 Cut := If[Head[AMFlowInfo["Cut"]]===List, AMFlowInfo["Cut"], ConstantArray[0, Length[Propagator]]];
 IBPRule := If[!TrueQ[ComplexMode], AMFlowInfo["Numeric"], Select[AMFlowInfo["Numeric"], Im[#[[2]]]===0&]];
 CompensateRule := Complement[AMFlowInfo["Numeric"], IBPRule];
@@ -76,11 +76,7 @@ group = MaximalGroup[mat];
 Solve[Thread[Keys[SPToSTU]==Values[SPToSTU]][[group]], var][[1]]//Expand];
 
 
-Momentum:=ToSquareAll[Propagator][[1]]/.IBPRule;
-Mass:=ToSquareAll[Propagator][[2]]/.IBPRule;
-
-
-MassScale:=Join[Variables[Values[SPToSTU]], Complement[Join[Variables[Momentum], Variables[Mass]], Loop, IndepLeg]]//DeleteDuplicates;
+MassScale:=Join[Variables[Values[SPToSTU]], Complement[Variables[Propagator], Loop, IndepLeg]]//DeleteDuplicates;
 
 
 IBPParameter:=Symbol["x"<>ToString[#]]&/@Range[Length[MassScale]];
@@ -123,7 +119,7 @@ cut = `cut`;"}];
 rule = <|
 "loop" -> ToStringInput[Loop],
 "leg" -> ToStringInput[IndepLeg],
-"props" -> ToStringInput[Expand[Momentum^2+Mass]/.Thread[MassScale -> IBPParameter]],
+"props" -> ToStringInput[Expand[Propagator]/.Thread[MassScale -> IBPParameter]],
 "rep" -> ToStringInput[SPToSTU/.Thread[MassScale -> IBPParameter]],
 "topsec" -> ToStringInput[TopSector],
 "cut" -> ToStringInput[Cut]
@@ -195,53 +191,39 @@ FileTemplateApply[template, rule, FileNameJoin[{dir, "litered_cxx.wl"}]];
 ];
 
 
-FIRECXX[dir_, mode_]:=Module[{template,rule},
+FIRECXX[dir_]:=Module[{template,rule},
 template = StringToTemplate[{
 "#threads `ibpkernel`
 #variables `variables`
 #start
+#folder `dir`
 #problem 0 `sbases`
 #lbases `lbases`
 #preferred preferred
-#integrals target",
-If[mode==="Master", "#masters `out`", 
-"#rules `rule`
-#output `out`"]}];
+#integrals target
+#output `out`"}];
 rule = <|
 "ibpkernel" -> ToStringInput[NThread],
 "variables" -> ListToString[Prepend[IBPParameter, If[MemberQ[Keys[IBPRule], ep], Symbol["d"] -> (4-2*ep/.IBPRule), Symbol["d"]]]],
+"dir" -> dir <> $PathnameSeparator,
 "sbases" -> ToStringInput[Family]<>".sbases",
 "lbases" -> ToStringInput[Family]<>".lbases",
-"out" -> ToStringInput[Family]<>".tables",
-"rule" -> ToStringInput[Family]<>".rules"
+"out" -> ToStringInput[Family]<>".tables"
 |>;
 
 FileTemplateApply[template, rule, FileNameJoin[{dir, ToStringInput[Family]<>".config"}]];
 ];
 
 
-FIREResult[dir_, mode_]:=Module[{template,rule},
+FIREResult[dir_]:=Module[{template,rule},
 template = StringToTemplate[{
 "If[$FrontEnd===Null, $InputFileName, NotebookFileName[]]//DirectoryName//SetDirectory;
 Get[`FIRE`];
 Get[\"topology.wl\"];
 If[!FileExistsQ[ToString[`fam`]<>\".tables\"], Print[\"error: reduction tables not found.\"]; Abort[]];",
-If[mode==="Master", 
-"LoadStart[ToString[`fam`], 0];
-Burn[];
-LoadTables[ToString[`fam`]<>\".tables\"];
-rules = FindRules[MasterIntegrals[]];
-SaveRulesToFile[rules, ToString[`fam`]];
-masters = j[`fam`, Sequence@@#]&/@Complement[MasterIntegrals[][[All,2]], Keys[rules][[All,2]]];
-Put[masters, \"results/masters_mma\"];",
-"masters = Get[\"results/masters_mma\"];
-rules = Tables2Rules[ToString[`fam`]<>\".tables\", Together, True];
+"rules = Tables2Rules[ToString[`fam`]<>\".tables\", Together, True];
 rules = rules/.G[0, a_]:>j[`fam`, Sequence@@a];
-rules = Join[rules, # -> #&/@masters];
-ints = Cases[Values[rules], _j, Infinity]//DeleteDuplicates;
-If[!SubsetQ[masters, ints], Print[\"error: integrals reduced to non-masters.\"]; Abort[]];
-rules = Thread[Keys[rules] -> (Coefficient[#, masters]&/@Values[rules]/.d -> 4-2eps//Together)];
-Put[{masters, rules}, \"results/table\"];"],
+Put[rules, \"results/table\"];",
 "Quit[];"}];
 
 rule = <|
@@ -319,11 +301,11 @@ IndexedMomExpr[mm[a__],mu_]:=mm[a][mu];
 
 LIBPLoopMomenta[fam_]:=Loop;
 LIBPIndepExtMomenta[fam_]:=IndepLeg;
-SPRule[fam_]:=Join@@Table[If[i===j,Leg[[i]]Leg[[j]]->mmp2[Leg[[i]]],Leg[[i]]Leg[[j]]->mmp[Leg[[i]],Leg[[j]]]],{i,Length@Leg},{j,i,Length@Leg}];
-Props[fam_]:=mp2/@(Momentum/.Thread[Join[Loop,Leg]->mm/@Join[Loop,Leg]])+Mass/.LIBPIds[fam]//Expand;
+SPRule[fam_] := DeleteDuplicates[Join @@ Outer[#1 * #2 -> mmp[#1, #2]&, Join[Loop, IndepLeg], Join[Loop, IndepLeg], 1]];
+Props[fam_] := Expand[Expand[Propagator]/.SPRule[fam]/.LIBPIds[fam]];
 LIBPIds[fam_]:=Thread[(SPToSTU[[All,1]]/.SPRule[fam])->SPToSTU[[All,2]]];
 LIBPInvariants[fam_]:=Thread[STUToSP[[All,1]]->(Expand@STUToSP[[All,2]]/.SPRule[fam])];
-LIBPDenoms[fam_]:=Table[Symbol["j"][fam, Sequence@@(-UnitVector[Length[Momentum],i])]->Together[Props[fam][[i]]/.LIBPIds[fam]],{i,1,Length[Momentum]}];
+LIBPDenoms[fam_]:=Table[Symbol["j"][fam, Sequence@@(-UnitVector[Length[Propagator],i])]->Together[Props[fam][[i]]/.LIBPIds[fam]],{i,1,Length[Propagator]}];
 
 
 LIBPSps[fam_]:= Join[DeleteDuplicates[Flatten[Outer[mmp[#1,#2]&,LIBPLoopMomenta[fam],LIBPLoopMomenta[fam]]]],
@@ -403,7 +385,7 @@ PrintOptions[SetReducerOptions, $CTX];
 ];
 
 
-IBPSystem[top_,rank_,dot_,preferred_,complexmode_,dir_]:=Block[{time,target},
+IBPSystem[top_,rank_,dot_,preferred_,complexmode_,dir_]:=Block[{masters},
 CheckCompleteness[];
 $ReductionDirectory = dir;
 DeleteDir[dir];
@@ -416,44 +398,43 @@ TopologyDefinition[dir];
 FIREStart[dir];
 LiteRedStart[dir];
 LiteRedCXX[dir];
-FIRECXX[dir, "Master"];
-FIREResult[dir, "Master"];
+FIRECXX[dir];
+FIREResult[dir];
 (*probe for masters*)
-target = Flatten[JSectorDownCollect[#, IBPRank]&/@(JLowerSector@ToJ[If[#===_,1,0]&/@TopSector])];
+(*target = Flatten[JSectorDownCollect[#, IBPRank]&/@(JLowerSector@ToJ[If[#===_,1,0]&/@TopSector])];*)
 PutFile[{0, FromJ[#]}&/@preferred, FileNameJoin[{dir, "preferred"}]];
-PutFile[{0, FromJ[#]}&/@target, FileNameJoin[{dir, "target"}]];
+PutFile[{0, FromJ[#]}&/@AMFlow`Private`SampleIntegrals[top, 1, 1], FileNameJoin[{dir, "target"}]];
 CreateDir[FileNameJoin[{dir, "results"}]];
-time = 0;
-Print[StringTemplate["IBPSystem: generating ibp system with rank `1` and dot `2`."][ToStringInput[IBPRank], ToStringInput[IBPDot]]];
-time = time + RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "FIRE_start.wl"}]}, "log" -> FileNameJoin[{dir, "FIRE_start.log"}]];
-time = time + RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "litered_start.wl"}]}, "log" -> FileNameJoin[{dir, "litered_start.log"}]];
-time = time + RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "litered_cxx.wl"}]}, "log" -> FileNameJoin[{dir, "litered_cxx.log"}]];
-time = time + RunCommand[{wsl,fireExecutable, "-c", fileNameJoin[{dir, ToStringInput[Family]}]}, "log" -> FileNameJoin[{dir, ToStringInput[Family]<>".config.log"}], ProcessDirectory -> dir];
-time = time + RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "FIRE_result.wl"}]}, "log" -> FileNameJoin[{dir, "FIRE_result.log"}]];
-Print[StringTemplate["IBPSystem: ibp system generated in `1`s."][ToStringInput[Ceiling[time]]]];
+RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "FIRE_start.wl"}]}, "log" -> FileNameJoin[{dir, "FIRE_start.log"}]];
+RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "litered_start.wl"}]}, "log" -> FileNameJoin[{dir, "litered_start.log"}]];
+RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "litered_cxx.wl"}]}, "log" -> FileNameJoin[{dir, "litered_cxx.log"}]];
+RunCommand[{wsl,fireExecutable, "-c", fileNameJoin[{dir, ToStringInput[Family]}]}, "log" -> FileNameJoin[{dir, ToStringInput[Family]<>".config.log"}], ProcessDirectory -> dir];
+RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "FIRE_result.wl"}]}, "log" -> FileNameJoin[{dir, "FIRE_result.log"}]];
+masters = AMFlow`Private`IntegralsIn @ Values[GetFile[FileNameJoin[{dir, "results", "table"}]]];
+PutFile[masters, FileNameJoin[{dir, "results", "masters_mma"}]];
+masters
 ];
 
 
-AnalyticReduction[target_]:=Module[{dir,time,masters,rules},
+AnalyticReduction[target_]:=Module[{dir,masters,rule,col,mat},
 dir = $ReductionDirectory;
-PutFile[{0, FromJ[#]}&/@target, FileNameJoin[{dir, "target"}]];
-FIRECXX[dir, "Reduction"];
-FIREResult[dir, "Reduction"];
-time = 0;
-Print[StringTemplate["AnalyticReduction: reducing `1` target integrals."][ToStringInput[Length[target]]]];
-time = time + RunCommand[{wsl,fireExecutable, "-c", fileNameJoin[{dir, ToStringInput[Family]}]}, "log" -> FileNameJoin[{dir, ToStringInput[Family]<>".config.log"}], ProcessDirectory -> dir];
-time = time + RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "FIRE_result.wl"}]}, "log" -> FileNameJoin[{dir, "FIRE_result.log"}]];
-{masters, rules} = GetFile[FileNameJoin[{dir, "results/table"}]];
-Print[StringTemplate["AnalyticReduction: target integrals reduced to `1` master integrals in `2`s."][ToStringInput[Length[masters]], ToStringInput[Ceiling[time]]]];
-{masters, Thread[Keys[rules] -> (Values[rules]/.Thread[IBPParameter -> MassScale]/.CompensateRule)]}
+masters = Get[FileNameJoin[{dir, "results", "masters_mma"}]];
+If[Length[masters] === 0, Return[{{}, {}}]];
+PutFile[{0, FromJ[#]}&/@DeleteDuplicates[Join[target, masters]], FileNameJoin[{dir, "target"}]];
+FIRECXX[dir];
+FIREResult[dir];
+RunCommand[{wsl,fireExecutable, "-c", fileNameJoin[{dir, ToStringInput[Family]}]}, "log" -> FileNameJoin[{dir, ToStringInput[Family]<>".config.log"}], ProcessDirectory -> dir];
+RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "FIRE_result.wl"}]}, "log" -> FileNameJoin[{dir, "FIRE_result.log"}]];
+rule = GetFile[FileNameJoin[{dir, "results/table"}]];
+rule = Join[rule, Thread[masters -> masters]];
+{col, mat} = Normal[CoefficientArrays[Values[rule], masters]];
+If[AnyTrue[col, # =!= 0&], Print["AnalyticReduction: wrong reduction results."]; Abort[]];
+{masters, Thread[Keys[rule] -> (mat/.Symbol["d"] -> 4-2ep/.Thread[IBPParameter -> MassScale]/.CompensateRule)]}
 ];
 
 
-DifferentialEquation[vars_]:=Module[{time1,time2,masters,der,integrals,masnew,rules,red,diffeq,sortmasters,pindex,perm},
-Print[StringTemplate["DifferentialEquation: constructing differential equations with respect to `1`."][ToStringInput[vars]]];
-time1 = AbsoluteTime[];
+DifferentialEquation[vars_]:=Module[{masters,der,integrals,masnew,rules,red,diffeq,sortmasters,pindex,perm},
 masters = GetFile[FileNameJoin[{$ReductionDirectory, "results", "masters_mma"}]];
-
 LIBPComputeDerivatives[Family];
 der = ComputeDerivative[masters, #]&/@vars/.IBPRule;
 
@@ -471,8 +452,7 @@ pindex = PositionIndex[masters];
 perm = Flatten[sortmasters/.pindex];
 Table[diffeq[[i]] = diffeq[[i,perm,perm]],{i,Length@diffeq}];
 Put[{sortmasters, vars, diffeq}, FileNameJoin[{$ReductionDirectory, "results", "diffeq"}]];
-time2 = AbsoluteTime[];
-Print[StringTemplate["DifferentialEquation: differential equations constructed with `1` master integrals in `2`s."][ToStringInput[Length[sortmasters]], ToStringInput[Ceiling[time2-time1]]]];
+
 {sortmasters, vars, diffeq/.CompensateRule}
 ];
 

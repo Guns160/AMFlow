@@ -9,6 +9,7 @@ BeginPackage["Kira`", {"AMFlow`"}];
 
 $KiraExecutable::usage = "path to kira executable.";
 $FermatExecutable::usage = "path to fermat executable.";
+$RatracerExecutable::usage = "path to ratracer executable.";
 
 
 Begin["`Private`"];
@@ -28,6 +29,7 @@ fileNameJoin:=If[wslQ,
 
 kiraExecutable:=$KiraExecutable//pathChange;
 fermatExecutable:=$FermatExecutable//pathChange;
+ratracerExecutable:=$RatracerExecutable//pathChange;
 
 runCommand[comm_, opts___]:=If[wslQ,
 	RunCommand["Sequence"["wsl",All,"export FERMATPATH=\""<>fermatExecutable<>"\""<>"
@@ -72,10 +74,6 @@ group = MaximalGroup[mat];
 Solve[Thread[Keys[SPToSTU]==Values[SPToSTU]][[group]], var][[1]]//Expand];
 
 
-Momentum:=ToSquareAll[Propagator][[1]]/.IBPRule;
-Mass:=ToSquareAll[Propagator][[2]]/.IBPRule;
-
-
 MassScale:=Join[Variables[Values[SPToSTU]], Complement[Variables[Propagator], Loop, IndepLeg]]//DeleteDuplicates;
 
 
@@ -84,196 +82,318 @@ ep = Symbol["Global`eps"];
 
 
 (* ::Subsubsection::Closed:: *)
-(*config*)
+(*kira*)
 
 
-ListToString[list_]:=StringJoin@Riffle[ToStringInput/@list,", "];
-
-
-Config[dir_]:=Module[{templatefam,templatekin,top,props,cut,kin,kirarule,rep,rule,configdir},
-templatefam = If[$PermutationOption===None, 
-StringToTemplate[{
+KiraConfig[dir_] := Module[{famtemp, kintemp, ListToString, name, loop, top, props, cut, leg, momcon, kin, rep, rule},
+famtemp = StringToTemplate[{
 "integralfamilies:
   - name: \"`name`\"
     loop_momenta: [`loop`]
     top_level_sectors: [`top`]
     propagators:`props`
-    cut_propagators: [`cut`]"
-}],
+    cut_propagators: [`cut`]"}];
 
-StringToTemplate[{
-"integralfamilies:
-  - name: \"`name`\"
-    loop_momenta: [`loop`]
-    top_level_sectors: [`top`]
-    permutation_option: `perm`
-    propagators:`props`
-    cut_propagators: [`cut`]"
-}]];
-
-
-templatekin = StringToTemplate[{
+kintemp = StringToTemplate[{
 "kinematics:
   incoming_momenta: [`leg`]
   outgoing_momenta: []
   momentum_conservation: [`momcon`]
   kinematic_invariants:`kin`
-  scalarproduct_rules:`rep`"
-}];
+  scalarproduct_rules:`rep`"}];
 
-top = ToStringInput[Total@Table[If[TopSector[[i]]===_,Power[2,i-1],0],{i,Length@TopSector}]];
-(*props = StringJoin@Table["\n      - [ \""<>ToStringInput[Momentum[[i]]]<>"\", "<>ToStringInput[Expand[-Mass[[i]]]]<>" ]",{i,Length@Momentum}];*)
-props = StringJoin["\n      - [ \""<>ToStringInput[#]<>"\", 0 ]"&/@Propagator];
-cut = ListToString[Flatten[Position[Cut,1]]];
-kin = StringJoin["\n    - ["<>ToStringInput[#]<>", 2]"&/@MassScale];
-
-kirarule[rule0_]:=Module[{str,p1,p2},
-Which[
-Head[rule0[[1]]]===Power, p1 = ToStringInput[rule0[[1,1]]];
-str = "\n    - [["<>p1<>","<>p1<>"], "<>ToStringInput[Expand[rule0[[2]]]]<>"]",
-
-Head[rule0[[1]]]===Times, p1 = ToStringInput[rule0[[1,1]]]; p2 = ToStringInput[rule0[[1,2]]];
-str = "\n    - [["<>p1<>","<>p2<>"], "<>ToStringInput[Expand[rule0[[2]]]]<>"]",
-
-True, Print["Config: unspecified rule of Kira" -> rule0]; Abort[]
-];
-str
-];
-rep = StringJoin[kirarule/@SPToSTU];
+ListToString[list_] := StringJoin @ Riffle[ToStringInput /@ list, ", "];
+name = ToStringInput[Family];
+loop = ListToString[Loop];
+top = ToStringInput[Total @ Table[If[TopSector[[i]] === _, Power[2, i - 1], 0], {i, Length @ TopSector}]];
+props = StringJoin["\n      - [ \"" <> ToStringInput[#] <> "\", 0 ]"& /@ Propagator];
+cut = ListToString[Flatten[Position[Cut, 1]]];
+leg = ListToString[Leg];
+momcon = ListToString[List @@ Conservation[[1]]];
+kin = StringJoin["\n    - [" <> ToStringInput[#] <> ", 2]"& /@ MassScale];
+rep = StringJoin[Which[
+Head[#[[1]]] === Power, "\n    - [[" <> ToStringInput[#[[1, 1]]] <> "," <> ToStringInput[#[[1, 1]]] <> "], " <> ToStringInput[Expand[#[[2]]]] <> "]",
+Head[#[[1]]] === Times, "\n    - [[" <> ToStringInput[#[[1, 1]]] <> "," <> ToStringInput[#[[1, 2]]] <> "], " <> ToStringInput[Expand[#[[2]]]] <> "]",
+True, Print["KiraConfig: unknown replacement rule" -> {#}]; Abort[]]& /@ SPToSTU];
 
 rule = <|
-"name" -> ToStringInput[Family],
-"loop" -> ListToString[Loop],
+"name" -> name,
+"loop" -> loop,
 "top" -> top,
-"perm" -> ToStringInput[$PermutationOption],
 "props" -> props,
 "cut" -> cut,
-"leg" -> ListToString[Leg],
-"momcon" -> ListToString[List@@Conservation[[1]]],
+"leg" -> leg,
+"momcon" -> momcon,
 "kin" -> kin,
-"rep" -> rep
-|>;
+"rep" -> rep|>;
 
-configdir = FileNameJoin[{dir,"config"}];
-CreateDir[configdir];
-FileTemplateApply[templatefam,rule,FileNameJoin[{configdir,"integralfamilies.yaml"}]];
-FileTemplateApply[templatekin,rule,FileNameJoin[{configdir,"kinematics.yaml"}]];
+CreateDir[FileNameJoin[{dir, "config"}]];
+FileTemplateApply[famtemp, rule, FileNameJoin[{dir, "config", "integralfamilies.yaml"}]];
+FileTemplateApply[kintemp, rule, FileNameJoin[{dir, "config", "kinematics.yaml"}]];
 ];
 
 
-Preferred[preferred_,dir_]:=Module[{kpre,fp},
-kpre = preferred/.Symbol["j"][fam_,a___]:>fam[a];
-
-fp = OpenWrite[FileNameJoin[{dir,"preferred"}],BinaryFormat->True];
-Table[WriteLine[fp,kpre[[i]]]; WriteLine[fp,""],{i,Length@kpre}];
-Close[fp];
+(*sectorseeds: {{sec1, s1, d1}, {sec2, s2, d2}, ...}*)
+WriteSectorSeeds[dir_, sectorseeds_, mode_] := Block[{file, out},
+file = FileNameJoin[{dir, "jobs.yaml"}];
+out = {" - kira2math:", "    target:", "     - [" <> ToStringInput[Family] <> ", target]"};
+WriteStringSafe[StringJoin @ StringRiffle[Flatten @ {
+"jobs:",
+" - reduce_sectors:",
+"    reduce:",
+"      - {topologies: [" <> ToStringInput[Family] <> "], sectors: [" <> ToStringInput[#[[1]]] <> "], r: " <> ToStringInput[JPropFromSectorNumber[#[[1]]] + #[[3]]] <> ", s: " <> ToStringInput[#[[2]]] <> ", d: " <> ToStringInput[#[[3]]] <> "} # " <> ToStringInput[JPropFromSectorNumber[#[[1]]]]& /@ sectorseeds,
+"    select_integrals:",
+"      select_mandatory_list:",
+"        - [" <> ToStringInput[Family] <> ", target]",
+"    preferred_masters: preferred",
+"    integral_ordering: " <> ToStringInput[$IntegralOrder],
+"    truncate_sp:",
+"      - {l : " <> ToStringInput[JPropFromSectorNumber[sectorseeds[[All, 1]]]] <> "}",
+Switch[mode, "Symmetry", {
+"    run_symmetries: true"},
+"Masters", {
+"    run_initiate: masters"},
+"Kira", {
+"    run_initiate: true",
+"    run_triangular: true",
+"    run_back_substitution: true", out},
+"FireFly", {
+"    run_initiate: true",
+"    run_firefly: true", out},
+"Mixed", {
+"    run_initiate: true",
+"    run_triangular: true",
+"    run_firefly: back", out},
+"NoFactorScan", {
+"    run_initiate: true",
+"    run_triangular: true",
+"    run_firefly: back",
+"    factor_scan: false", out},
+"Ratracer", {
+"    run_initiate: input"},
+"FastRec", {
+"    run_initiate: true",
+"    data_file: true"},
+_, Print[StringTemplate["WriteSectorSeeds: unknown reduction mode for Kira: `1`. Use \"Kira\" instead."][ToStringInput[mode]]]; {
+"    run_initiate: true",
+"    run_triangular: true",
+"    run_back_substitution: true", out}]}, "\n"], file];
 ];
 
 
-(* ::Subsubsection::Closed:: *)
-(*job*)
+ReadSectorSeeds[dir_] := Block[{read},
+read = StringSplit[StringDelete[ReadString[FileNameJoin[{dir, "jobs.yaml"}]], {"[", "]", "{", "}", ","}], "\n"];
+ToExpression[StringSplit[#, " "][[{5, 9, 11}]]]& /@ Select[read, StringContainsQ[#, "topologies"]&]
+];
 
 
-ReductionJob[dir_]:=Module[{target,red,out,template,top,rule},
-target = Which[
-$ReductionMode === "Masters", {
-"    select_integrals:
-      select_mandatory_recursively:
-        - {topologies: [`fam`], sectors: [`top`], r: `r`, s: `s`, d: `d`}"
-},
+RunKira[dir_] := Block[{paraopt, ruleopt},
+DeleteDir[FileNameJoin[{dir, "firefly_saves"}]];
+DeleteDir[FileNameJoin[{dir, "tmp"}]];
+DeleteDir[FileNameJoin[{dir, "results"}]];
+If[FileExistsQ[#], DeleteFile[#]]& @ FileNameJoin[{dir, "sectormappings", "auxiliary.yaml"}];
+paraopt = "-p" <> ToStringInput[NThread];
+ruleopt = If[#[[1]] =!= ep, "-s" <> ToStringInput[#[[1]]] <> "=" <> ToStringInput[#[[2]]], "-sd=" <> ToStringInput[4 - 2 * #[[2]]]]& /@ FilterRules[IBPRule, Prepend[MassScale, ep]];
+runCommand[{kiraExecutable, paraopt, "jobs.yaml", Sequence @@ ruleopt}, ProcessDirectory -> dir, ProcessEnvironment -> Append[GetEnvironment[], "FERMATPATH" -> fermatExecutable]]
+];
 
-True, {
-"    select_integrals:
-      select_mandatory_list:
-        - [`fam`, target]"
-}];
 
-red = Which[
-$ReductionMode === "Masters", {
-"    run_initiate: masters"
-},
+RunRatracer[dir_] := Block[{variables, masters, target, cmdfunc},
+variables = StringRiffle[ToStringInput /@ (Complement[Join[MassScale, {ep, 1}], Keys[IBPRule]] /. ep -> Symbol["Global`d"]), "*"]; (*this is to tell Ratracer how many variables there are*)
+masters = StringDelete[ToStringInput[#], " "]& /@ (ReadMasters[dir] /. AMFlowToKira[]);
+target = StringDelete[ToStringInput[#], " "]& /@ (ReadTarget[dir] /. AMFlowToKira[]);
+WriteStringSafe[StringJoin @ MapThread[StringTemplate["RATRACERmaster@``*(" <> variables <> ")\n``*(-" <> variables <> ")\n\n"][#1, #2]&, {Range[Length[masters]], masters}], FileNameJoin[{dir, "master-equations.txt"}]];
+WriteStringSafe[StringJoin @ (StringTemplate["CO[``,*]\n"] /@ target), FileNameJoin[{dir, "output-list.txt"}]];
+cmdfunc = Flatten @ {
+ratracerExecutable,
+If[#[[1]] =!= ep, {"set", ToStringInput[#[[1]]], ToStringInput[#[[2]]]}, {"set", "d", ToStringInput[4 - 2 * #[[2]]]}]& /@ FilterRules[IBPRule, Prepend[MassScale, ep]],
+{"load-equations", #}& /@ Prepend[FileNames[FileNameJoin[{dir, "input_kira/*/*kira.gz"}]], "master-equations.txt"],
+"solve-equations",
+"choose-equation-outputs",
+{"keep-outputs", "output-list.txt"},
+"optimize",
+"finalize",
+If[variables === "1" (*----> no variables*), 
+{"reconstruct0", "--to=ibp-tables.txt", "--threads=" <> ToStringInput[NThread]},
+{"reconstruct", "--to=ibp-tables.txt", "--threads=" <> ToStringInput[NThread], "--inmem", (*"--factor-scan",*) "--shift-scan"}]};
+WriteStringSafe[StringRiffle[cmdfunc, " "], FileNameJoin[{dir, "ratracer.sh"}]];
+runCommand[{"sh", "ratracer.sh"}, ProcessDirectory -> dir]
+];
 
-$ReductionMode === "Kira", {
-"    run_initiate: true
-    run_triangular: true
-    run_back_substitution: true"
-},
 
-$ReductionMode === "FireFly", {
-"    run_initiate: true
-    run_firefly: true"
-},
-
-$ReductionMode === "Mixed", {
-"    run_initiate: true
-    run_triangular: true
-    run_firefly: back"
-},
-
-$ReductionMode === "NoFactorScan", {
-"    run_initiate: true
-    run_triangular: true
-    run_firefly: back
-    factor_scan: false"
-},
-
-True, Print["ReductionJob: undefined ReductionMode of Kira" -> $ReductionMode]; Abort[]];
-
-out = Which[
-$ReductionMode === "Masters", {},
-
-True, {
-" - kira2math:
-    target:
-     - [`fam`, target]"
-}];
-
+RunFastRec[dir_] := Block[{template, rule, name},
 template = StringToTemplate[{
-"jobs:
- - reduce_sectors:
-    reduce:
-     - {topologies: [`fam`], sectors: [`top`], r: `r`, s: `s`}",
-Sequence@@target,
-"    preferred_masters: preferred
-    integral_ordering: `order`",
-Sequence@@red,
-Sequence@@out
-}];
+"SetDirectory[DirectoryName[If[$FrontEnd === Null, $InputFileName, NotebookFileName[]]]];
+$FFlow = `finiteflow`;
+Get[`fastrec`];
+FRSetOptions[\"NThread\" -> `nthread`];",
 
-top = ToStringInput[Total@Table[If[TopSector[[i]]===_,Power[2,i-1],0],{i,Length@TopSector}]];
+"files = FileNames[\"tmp/`fam`/*.gz\"];
+readfile[file_] := Block[{read},
+read = Import[file];
+read = Append[StringSplit[read], \"Eq\"];
+read = MapThread[read[[#1;;#2]]&, {Most[#], Rest[# - 1]}&[Flatten[Position[read, \"Eq\"]]]];
+read = ToExpression[Partition[#[[4;;]], 6][[All, 2;;3]]]&/@read;
+read = Total[#[[1]] * topo[#[[2]]]&/@#]&/@read;
+read/.d -> 4 - 2 * eps];
+eqs = Join@@FRParallelMap[readfile, files];",
+
+"id2int = ReadString[\"results/`fam`/id2int\"];
+id2int = StringReplace[id2int, {\"- [\" -> \"{\", \"]\" -> \"} \"}];
+id2int = ToExpression[StringSplit[id2int]];
+id2int = Thread[topo/@id2int[[All, 1]] -> (j[`fam`, Sequence@@#]&/@id2int[[All, 2;;`leng`]])];
+ints = Reverse[Sort[DeleteDuplicates[Join[Keys[id2int], Cases[eqs, _topo, Infinity]]]]];
+target = If[!FileExistsQ[\"to_red\"], Keys[id2int], FRGetFile[\"to_red\"]/.Reverse/@id2int/.j[a___] :> 0];",
+
+"name = \"graph\";
+learn = FRRegisterFunctionsFromLinearSystem[name, {eqs, ints, target}];
+permint = Flatten[Range[Length[target]]/.PositionIndex[learn[[1]]]];
+masters0 = FRGetFile[\"masters_mma\"];
+masters1 = learn[[2]]/.id2int;
+If[ContainsAll[masters0, masters1] =!= True, Print[\"inconsistent masters.\"]; Abort[]];
+permmas = Flatten[masters0/.PositionIndex[masters1]]/.j[a___] :> 0;
+dim = {Length[target], Length[masters1] + 1};
+configs = ArrayReshape[Range[Times@@dim], dim];
+Table[FRSetFunction[name, \"int-\" <> ToString[i], configs[[i]]], {i, Length[configs]}];
+rec = Most/@FRReconstruct[name, Keys[FRConfig[name]]];
+rec = Map[#/.List -> 0&, rec[[permint, permmas]], {2}];
+FRClear[name];",
+
+"WriteString[\"table\", Thread[(target /. id2int) -> Dot[rec /. \"0\" -> 0, masters0]]];"}];
+
 rule = <|
+"finiteflow" -> ToStringInput[$FiniteFlow],
+"fastrec" -> ToStringInput[$FastRec],
+"nthread" -> ToStringInput[NThread],
 "fam" -> ToStringInput[Family],
-"top" -> top,
-"r" -> ToStringInput[Length@TopSector-Count[TopSector,0]+IBPDot],
-"s" -> ToStringInput[IBPRank],
-"d" -> ToStringInput[IBPDot],
-"order" -> ToStringInput[$IntegralOrder]
-|>;
+"leng" -> ToStringInput[Length[Propagator] + 1]|>;
 
-FileTemplateApply[template,rule,FileNameJoin[{dir,"jobs.yaml"}]];
+name = FileNameJoin[{dir, "fastrec"}];
+FileTemplateApply[template, rule, name <> ".wl"];
+runCommand[{First[$CommandLine], "-noprompt", "-script", name <> ".wl"}, "log" -> name <> ".log"]
 ];
 
 
-Target[target_, dir_]:=Module[{ktar,fp},
-ktar = target/.Symbol["j"][fam_,a___]:>fam[a];
+LoadResults[dir_, "Symmetry"] := Block[{mapped, preferred}, mapped = ReadMappedSectors[dir]; preferred = JSectorNumber /@ ReadPreferred[dir]; Select[ReadNonTrivialSectors[dir], !MemberQ[mapped, #] || MemberQ[preferred, #]&]];
+LoadResults[dir_, "Masters"] := BadMasters[dir];
+LoadResults[dir_, mode_] := Block[{file = FileNameJoin[{dir, "results", ToStringInput[Family], "kira_target.m"}]}, Join[If[!FileExistsQ[file], {}, GetFile[file]], Thread[# -> #]& @ ReadMasters[dir]] /. KiraToAMFlow[]];
+LoadResults[dir_, "Ratracer"] := Block[{masters, file, read, RATRACERmaster},
+masters = ReadMasters[dir];
+file = FileNameJoin[{dir, "ibp-tables.txt"}];
+If[!FileExistsQ[file], Print["LoadResults: ratracer ibp-tables not found."]; Abort[]];
+read = ToExpression @ StringSplit[StringReplace[ReadString[file], {"CO" -> $CTX <> "CO", "RATRACERmaster" -> $CTX <> "RATRACERmaster", "=" -> "->"}], ";"];
+Table[RATRACERmaster[i] = masters[[i]], {i, Length[masters]}];
+#[[1, 1]] -> Total[#[[All, 2]]]& /@ GatherBy[If[# =!= Null, {#[[1, 1]], #[[1, 2]] * #[[2]]}, Nothing[]]& /@ read, First] /. KiraToAMFlow[]];
+LoadResults[dir_, "FastRec"] := GetFile[FileNameJoin[{dir, "table"}]];
 
-fp = OpenWrite[FileNameJoin[{dir,"target"}],BinaryFormat->True];
-Table[
-	WriteLine[fp,ktar[[i]]]; WriteLine[fp,""]
-	,{i,Length@ktar}];
-Close[fp];
-];
+
+RunExternalMode[dir_, mode_] := Switch[mode, "Ratracer", RunRatracer[dir], "FastRec", RunFastRec[dir], _, 0];
+RunReduction[dir_, sectorseeds_, mode_] := Block[{}, WriteSectorSeeds[dir, sectorseeds, mode]; RunKira[dir]; RunExternalMode[dir, mode]; LoadResults[dir, mode]];
 
 
 (* ::Subsubsection::Closed:: *)
-(*run kira*)
+(*tune a single system*)
 
 
-RunKira[]:=Module[{paraopt,ruleopt,cmd},
-paraopt = "-p"<>ToStringInput[NThread];
-ruleopt = If[#[[1]]=!=ep, "-s"<>ToStringInput[#[[1]]]<>"="<>ToStringInput[#[[2]]],"-sd="<>ToStringInput[4-2*#[[2]]]]&/@FilterRules[IBPRule, Prepend[MassScale, ep]];
-cmd = {kiraExecutable, paraopt, "jobs.yaml", Sequence@@ruleopt}
+(*general functions*)
+KiraToAMFlow[] := Family[a___] :> Symbol["j"][Family, a];
+AMFlowToKira[] := Symbol["j"][Family, a___] :> Family[a];
+JSectorNumber[jint_] := FromDigits[Reverse[If[# > 0, 1, 0]& /@ FromJ[jint]], 2];
+JSectorNumber[jints_List] := Max[0, JSectorNumber /@ jints];
+JPropFromSectorNumber[num_] := Total[IntegerDigits[num, 2]];
+JPropFromSectorNumber[num_List] := Max[0, JPropFromSectorNumber /@ num];
+JSectorFromSectorNumber[num_] := ReplaceAll[PadRight[Reverse[IntegerDigits[num, 2]], Length[Propagator]], 1 -> _];
+WriteStringSafe[expr_, file_] := WithCleanup[OpenWrite[file], WriteString[file, expr], Close[file]];
+WriteIntegrals[ints_, file_] := WriteStringSafe[StringRiffle[ToStringInput /@ (ints /. AMFlowToKira[]), "\n"], file];
+ReadIntegrals[file_] := ToExpression[If[# === EndOfFile, {}, StringSplit[#, "\n"]]& @ ReadString[file]] /. KiraToAMFlow[];
+WritePreferred[ints_, dir_] := WriteIntegrals[ints, FileNameJoin[{dir, "preferred"}]];
+ReadPreferred[dir_] := ReadIntegrals[FileNameJoin[{dir, "preferred"}]];
+WriteTarget[ints_, dir_] := WriteIntegrals[ints, FileNameJoin[{dir, "target"}]];
+ReadTarget[dir_] := ReadIntegrals[FileNameJoin[{dir, "target"}]];
+ReadMasters[dir_] := Block[{file = FileNameJoin[{dir, "results", ToStringInput[Family], "masters"}]}, If[!FileExistsQ[file], {}, ToExpression[First /@ StringSplit /@ ReadList[file, String]] /. KiraToAMFlow[]]];
+WriteMastersMMA[dir_] := PutFile[ReadMasters[dir], FileNameJoin[{dir, "masters_mma"}]];
+ReadMastersMMA[dir_] := GetFile[FileNameJoin[{dir, "masters_mma"}]];
+
+
+(*prepare integrals and seeds*)
+(*cannot just use top sector integrals to detect masters, a counter example: {l1^2, l2^2, m + l1 v1, m - l2 v1, m - l1 v2, m + l2 v2, (l1 + l2)^2}, j[1,1,1,1,1,1,0]*)
+ProbeIntegrals[s_Integer, d_Integer] := AMFlow`Private`SampleIntegrals[TopSector, s, d];
+ProbeIntegrals[s_Integer, d_Integer, 1] := AMFlow`Private`SectorSampleUpTo[TopSector, s, d];
+ProbeIntegrals[] := If[$UseMaximalCut, ProbeIntegrals[$ProbeLevel, $ProbeLevel, 1], ProbeIntegrals[$ProbeLevel, $ProbeLevel]];
+(*generate the list of integrals which can cover the first order derivatives of the input integrals*)
+ProbeIntegrals[integrals_List] := Join @@ (AMFlow`Private`SectorSampleUpTo[FromJ[JSector[#[[1]]]], JRank[#] + 1, JDot[#] + 1]& /@ GatherBy[integrals, JSector]);
+AllSectorNumbers[sec_] := FromDigits[#, 2]& /@ Tuples[If[# === 1, {0, 1}, {0}]& /@ IntegerDigits[sec, 2]];
+SectorInfo[integrals_] := {JSectorNumber[integrals], JRank[integrals], JDot[integrals]};
+SortSeeds[seeds_] := Reverse @ SortBy[seeds, JPropFromSectorNumber[First[#]]&];
+UnionSeeds[seeds1_, seeds2_] := SortSeeds[{#[[1, 1]], Max[#[[All, 2]]], Max[#[[All, 3]]]}& /@ GatherBy[Join[seeds1, seeds2], First]];
+CoveredBySeedsQ[seeds_, secinfo_] := Block[{posi = Position[seeds[[All, 1]], secinfo[[1]]]}, posi =!= {} && And @@ Thread[seeds[[posi[[1, 1]], 2;;]] >= secinfo[[2;;]]]];
+SectorSeeds[secinfo_] := Block[{all, nprops, sparas, dparas},
+all = AllSectorNumbers[secinfo[[1]]];
+nprops = JPropFromSectorNumber /@ all;
+sparas = If[# < 0, 0, #]& /@ (secinfo[[2]] + nprops - Max[nprops]);
+dparas = If[# < 0, 0, #]& /@ (secinfo[[3]] + nprops - Max[nprops]);
+SortSeeds @ GeneralizedTranspose[{all, sparas, dparas}]];
+AllSeeds[infolist_] := Block[{seeds = {}}, If[!CoveredBySeedsQ[seeds, #], seeds = UnionSeeds[seeds, SectorSeeds[#]]]& /@ infolist; seeds];
+UpgradeSectorInfo[seeds_, secinfo_] := Block[{posi}, If[!CoveredBySeedsQ[seeds, secinfo], secinfo, posi = Position[seeds[[All, 1]], secinfo[[1]]][[1, 1]]; seeds[[posi]] + If[seeds[[posi, 2]] - secinfo[[2]] < seeds[[posi, 3]] - secinfo[[3]], {0, 1, 0}, {0, 0, 1}]]];
+UpgradeSeeds[seeds_, integrals_] := UnionSeeds[seeds, AllSeeds[UpgradeSectorInfo[seeds, #]& /@ SortSeeds[SectorInfo /@ GatherBy[integrals, JSector]]]];
+
+
+(*detect bad masters*)
+SystemTunedQ[dir_] := FileExistsQ[FileNameJoin[{dir, "masters_mma"}]];
+UnexpectedMasters[dir_] := Select[Complement[ReadMasters[dir], ReadPreferred[dir]], MemberQ[{1, 5}, $IntegralOrder] && JDot[#] > 0 || MemberQ[{2, 6}, $IntegralOrder] && JRank[#] > 0&];
+OutOfRangeMasters[dir_] := Select[ReadMasters[dir], !CoveredBySeedsQ[ReadSectorSeeds[dir], SectorInfo[{#}]]&];
+NotInListMasters[dir_] := Complement[ReadMasters[dir], ReadMastersMMA[dir]];
+SelectIntegrals[integrals_, seclist_] := Select[integrals, MemberQ[seclist, JSectorNumber[#]]&];
+BadMasters[dir_] := SelectIntegrals[ReadMasters[dir], JSectorNumber /@ If[SystemTunedQ[dir], NotInListMasters[dir], Join[UnexpectedMasters[dir], OutOfRangeMasters[dir]]]];
+TuneSystem[dir_] := Block[{sectorseeds = {}, bad = Join[ReadPreferred[dir], ReadTarget[dir], ProbeIntegrals[0, 0, 1]]}, While[bad =!= {}, bad = RunReduction[dir, sectorseeds = UpgradeSeeds[sectorseeds, bad], "Masters"]]];
+
+
+(* ::Subsubsection::Closed:: *)
+(*find masters*)
+
+
+FindMasters[top_, preferred_, dir_] := Block[{},
+(*prepare files*)
+TopSector = top;
+DeleteDir[dir];
+CreateDir[dir];
+KiraConfig[dir];
+
+(*test with probe integrals and get masters0*)
+WriteTarget[ProbeIntegrals[], dir];
+WritePreferred[preferred, dir];
+TuneSystem[dir];
+WriteMastersMMA[dir];
+
+(*test with integrals which can cover the derivatives of masters0 and get masters1*)
+WriteTarget[ProbeIntegrals[ReadMastersMMA[dir]], dir];
+WritePreferred[ReadMastersMMA[dir], dir]; (*sometimes different set of masters can appear if we don't write preferred masters -> infinite loop since BadMasters never gives an empty list*)
+TuneSystem[dir];
+WriteMastersMMA[dir];
 ];
+
+
+ReadNonTrivialSectors[dir_] := If[# === EndOfFile, {}, Intersection[ToExpression[StringSplit[#][[1]]]& /@ StringSplit[#, "\n"], AllSectorNumbers[JSectorNumber[ProbeIntegrals[0, 0, 1]]]]]& @ ReadString[FileNameJoin[{dir, "sectormappings", ToString[Family], "nonTrivialSector"}]];
+ReadMappedSectors[dir_] := If[# === EndOfFile, {}, ToExpression[StringSplit[StringSplit[#, "\n"][[2]]][[2]]]& /@ StringSplit[#, "\n\n"]]& @ ReadString[FileNameJoin[{dir, "sectormappings", ToString[Family], "relations"}]];
+FindMastersForSector[sec_, preferred_, dir_] := Block[{TopSector, Cut = If[# === _, 1, 0]& /@ sec}, FindMasters[sec, preferred, dir]];
+
+
+FindMastersMaximalCut[top_, preferred_, dir_] := Block[{},
+(*prepare files*)
+TopSector = top;
+DeleteDir[dir];
+CreateDir[dir];
+KiraConfig[dir];
+WritePreferred[preferred, dir];
+
+(*run kira in parallel*)
+WriteTarget[ProbeIntegrals[0, 0, 1], dir];
+AMFParallelMap[FindMastersForSector[JSectorFromSectorNumber[#], SelectIntegrals[preferred, {#}], FileNameJoin[{dir, "cut", ToString[#]}]]&, RunReduction[dir, {}, "Symmetry"]];
+Put[Join @@ GetFile /@ FileNames[FileNameJoin[{dir, "cut", "*", "masters_mma"}]], FileNameJoin[{dir, "masters_mma"}]];
+];
+
+
+CheckMasters[dir_] := Block[{mas0, mas1}, mas0 = ReadMastersMMA[dir]; mas1 = ReadMasters[dir]; If[!ContainsAll[mas0, mas1], Print["CheckMasters: unexpected masters" -> Complement[mas1, mas0]]; Abort[]]];
 
 
 (* ::Subsubsection::Closed:: *)
@@ -342,11 +462,11 @@ IndexedMomExpr[mm[a__],mu_]:=mm[a][mu];
 
 LIBPLoopMomenta[fam_]:=Loop;
 LIBPIndepExtMomenta[fam_]:=IndepLeg;
-SPRule[fam_]:=Join@@Table[If[i===j,Leg[[i]]Leg[[j]]->mmp2[Leg[[i]]],Leg[[i]]Leg[[j]]->mmp[Leg[[i]],Leg[[j]]]],{i,Length@Leg},{j,i,Length@Leg}];
-Props[fam_]:=mp2/@(Momentum/.Thread[Join[Loop,Leg]->mm/@Join[Loop,Leg]])+Mass/.LIBPIds[fam]//Expand;
+SPRule[fam_] := DeleteDuplicates[Join @@ Outer[#1 * #2 -> mmp[#1, #2]&, Join[Loop, IndepLeg], Join[Loop, IndepLeg], 1]];
+Props[fam_] := Expand[Expand[Propagator]/.SPRule[fam]/.LIBPIds[fam]];
 LIBPIds[fam_]:=Thread[(SPToSTU[[All,1]]/.SPRule[fam])->SPToSTU[[All,2]]];
 LIBPInvariants[fam_]:=Thread[STUToSP[[All,1]]->(Expand@STUToSP[[All,2]]/.SPRule[fam])];
-LIBPDenoms[fam_]:=Table[Symbol["j"][fam, Sequence@@(-UnitVector[Length[Momentum],i])]->Together[Props[fam][[i]]/.LIBPIds[fam]],{i,1,Length[Momentum]}];
+LIBPDenoms[fam_]:=Table[Symbol["j"][fam, Sequence@@(-UnitVector[Length[Propagator],i])]->Together[Props[fam][[i]]/.LIBPIds[fam]],{i,1,Length[Propagator]}];
 
 
 LIBPSps[fam_]:= Join[DeleteDuplicates[Flatten[Outer[mmp[#1,#2]&,LIBPLoopMomenta[fam],LIBPLoopMomenta[fam]]]],
@@ -410,110 +530,81 @@ ComputeDerivative[target_, x_]:=Collect[Expand[LIBPDeriv[#,x]&/@target]//. Symbo
 (*usage*)
 
 
-CheckDep[]:=Module[{},
-Print["CheckDep: dependencies of current reducer:"];
-Print["Kira executable" -> FileExistsQ[$KiraExecutable]];
-Print["Fermat executable" -> FileExistsQ[$FermatExecutable]];
+KiraVersion[] := Block[{run, version},
+If[!FileExistsQ[kiraExecutable], Print["KiraVersion: kira not found."]; Abort[]];
+run = RunProcess[{kiraExecutable, "-v"}, ProcessDirectory -> DirectoryName[kiraExecutable]]["StandardOutput"];
+If[Head[run] =!= String, Print["KiraVersion: cannot read kira version. Please make sure your kira executable has the corresponding permissions."]; Abort[]];
+version = ToExpression[StringSplit[run][[3]]];
+If[Head[version] =!= Real, Print["KiraVersion: unexpected output" -> run]; Abort[]];
+version
 ];
 
 
-Options[SetReducerOptions] = {"IntegralOrder" -> 5, "ReductionMode" -> "Kira", "PermutationOption" -> None, "MasterRank" -> Infinity, "MasterDot" -> Infinity};
-SetReducerOptions[opt___]:=Block[{},
-If[MemberQ[Keys[{opt}], "IntegralOrder"], $IntegralOrder = "IntegralOrder"/.{opt}];
-If[MemberQ[Keys[{opt}], "ReductionMode"], $ReductionMode = "ReductionMode"/.{opt}];
-If[MemberQ[Keys[{opt}], "PermutationOption"], $PermutationOption = "PermutationOption"/.{opt}];
-If[MemberQ[Keys[{opt}], "MasterRank"], $MasterRank = "MasterRank"/.{opt}];
-If[MemberQ[Keys[{opt}], "MasterDot"], $MasterDot = "MasterDot"/.{opt}];
+CheckDep[] := Block[{},
+Print["CheckDep: dependencies of current reducer:"];
+Print["Kira executable" -> FileExistsQ[kiraExecutable]];
+Print["Fermat executable" -> FileExistsQ[fermatExecutable]];
+Print["Ratracer executable (optional)" -> FileExistsQ[ratracerExecutable]];
+Print["FastRec (optional; private at the moment)" -> DirectoryQ[$FiniteFlow] && FileExistsQ[$FastRec]];
+];
 
+
+Options[SetReducerOptions] = {"IntegralOrder" -> 5, "ReductionMode" -> "Kira", "UseMaximalCut" -> True, "ProbeLevel" -> 1};
+SetReducerOptions[opt___] := Block[{},
+If[MemberQ[Keys[{opt}], "IntegralOrder"], $IntegralOrder = "IntegralOrder" /. {opt}];
+If[MemberQ[Keys[{opt}], "ReductionMode"], $ReductionMode = "ReductionMode" /. {opt}];
+If[MemberQ[Keys[{opt}], "UseMaximalCut"], $UseMaximalCut = "UseMaximalCut" /. {opt}];
+If[MemberQ[Keys[{opt}], "ProbeLevel"], $ProbeLevel = "ProbeLevel" /. {opt}];
+
+If[KiraVersion[] < 3, Print["SetReducerOptions: kira version is lower than 3. Please consider updating Kira to the latest version, or downloading the old kira interface from AMFlow 1.2 if you prefer Kira 2."]; Abort[]];
+If[$ReductionMode === "Ratracer" && !FileExistsQ[ratracerExecutable], Print["SetReducerOptions: ratracer not found, change to default reduction mode."]; $ReductionMode = "ReductionMode" /. Options[SetReducerOptions]];
+If[$ReductionMode === "FastRec" && !(DirectoryQ[$FiniteFlow] && FileExistsQ[$FastRec]), Print["SetReducerOptions: fastrec not found, change to default reduction mode."]; $ReductionMode = "ReductionMode" /. Options[SetReducerOptions]];
 PrintOptions[SetReducerOptions, $CTX];
 ];
 
 
-IBPSystem[top_,rank_,dot_,preferred_,complexmode_,dir_]:=Block[{time, $ReductionMode = "Masters", file, str},
-CheckCompleteness[];
+IBPSystem[top_, rank_, dot_, preferred_, complexmode_, dir_] := Block[{masters},
+CheckCompleteness[Propagator];
 $ReductionDirectory = dir;
-DeleteDir[dir];
-CreateDir[dir];
-TopSector = top;
-IBPRank = rank;
-IBPDot = dot;
 ComplexMode = complexmode;
-Config[dir];
-ReductionJob[dir];
-Preferred[preferred, dir];
-Print[StringTemplate["IBPSystem: generating ibp system with rank `1` and dot `2`."][ToStringInput[IBPRank], ToStringInput[IBPDot]]];
-time = runCommand[RunKira[], ProcessDirectory -> dir, ProcessEnvironment -> Append[GetEnvironment[], "FERMATPATH" -> fermatExecutable]];
-Print[StringTemplate["IBPSystem: ibp system generated in `1`s."][ToStringInput[Ceiling[time]]]];
-file = FileNameJoin[{dir, "results", ToStringInput[Family], "masters"}];
-If[!FileExistsQ[file], str = {}, 
-str = ReadList[file, String];
-str = StringSplit/@str;
-str = str[[All,1]]//ToExpression;
-str = str/.Family[a___]:>Symbol["j"][Family, a]];
-str = Select[str, JRank[#]<=$MasterRank && JDot[#]<=$MasterDot&];
-Put[str, FileNameJoin[{dir, "results", "masters_mma"}]];
+If[$UseMaximalCut, FindMastersMaximalCut, FindMasters][top, preferred, dir];
+WritePreferred[masters = ReadMastersMMA[dir], dir]; (*update preferred masters, otherwise different masters will be obtained due to permutation of the propagators in kira*)
+masters
 ];
 
 
-AnalyticReduction[target_]:=Module[{dir,masters,time,file,str,rule,col,mat},
+AnalyticReduction[target_] := Block[{dir, masters, rule, col, mat},
 dir = $ReductionDirectory;
-masters = GetFile[FileNameJoin[{dir, "results", "masters_mma"}]];
+masters = ReadMastersMMA[dir];
 If[Length[masters] === 0, Return[{{}, {}}]];
-
-Target[target, dir];
-ReductionJob[dir];
-DeleteDir[FileNameJoin[{dir, "firefly_saves"}]];
-DeleteDir[FileNameJoin[{dir, "tmp"}]];
-Print[StringTemplate["AnalyticReduction: reducing `1` target integrals."][ToStringInput[Length[target]]]];
-time = runCommand[RunKira[], ProcessDirectory->dir, ProcessEnvironment -> Append[GetEnvironment[], "FERMATPATH" -> fermatExecutable]];
-file = FileNameJoin[{dir, "results", ToStringInput[Family], "masters"}];
-If[!FileExistsQ[file], str = {}, 
-str = ReadList[file, String];
-str = StringSplit/@str;
-str = str[[All,1]]//ToExpression;
-str = str/.Family[a___]:>Symbol["j"][Family, a]];
-If[!SubsetQ[masters, str], Print["AnalyticReduction: inconsistent masters from Kira."]; Abort[]];
-Print[StringTemplate["AnalyticReduction: target integrals reduced to `1` master integrals in `2`s."][ToStringInput[Length[masters]], ToStringInput[Ceiling[time]]]];
-
-file = FileNameJoin[{dir, "results", ToStringInput[Family], "kira_target.m"}];
-If[!FileExistsQ[file], Return[{masters, Thread[masters -> IdentityMatrix[Length[masters]]]}]];
-
-rule = GetFile[file]/.Family[a___] :> Symbol["j"][Family, a];
-rule = Select[rule, #[[2]] =!= 0&];
-If[rule === {}, Return[{masters, Thread[masters -> IdentityMatrix[Length[masters]]]}]];
-
-{col, mat} = CoefficientArrays[Values[rule], masters]//Normal;
-If[AnyTrue[col, #=!=0&], Print["AnalyticReduction: wrong reduction results from Kira."]; Abort[]];
-mat = Join[mat/.Symbol["d"] -> 4-2ep, IdentityMatrix[Length@masters]];
-{masters, Thread[Join[Keys[rule], masters] -> (mat/.CompensateRule)]}
+WriteTarget[Join[target, masters], dir];
+TuneSystem[dir];
+CheckMasters[dir];
+rule = RunReduction[dir, ReadSectorSeeds[dir], $ReductionMode];
+{col, mat} = Normal[CoefficientArrays[Values[rule], masters]];
+If[AnyTrue[col, # =!= 0&], Print["AnalyticReduction: wrong reduction results."]; Abort[]];
+{masters, Thread[Keys[rule] -> (mat /. Symbol["d"] -> 4 - 2 * ep /. CompensateRule)]}
 ];
 
 
-DifferentialEquation[vars_]:=Module[{time1,time2,masters,der,integrals,masnew,rules,red,diffeq,sortmasters,pindex,perm},
-Print[StringTemplate["DifferentialEquation: constructing differential equations with respect to `1`."][ToStringInput[vars]]];
-time1 = AbsoluteTime[];
-masters = GetFile[FileNameJoin[{$ReductionDirectory, "results", "masters_mma"}]];
-
+DifferentialEquation[vars_] := Block[{dir, masters, der, integrals, rules, red, diffeq, sortmasters, perm},
+dir = $ReductionDirectory;
+masters = ReadMastersMMA[dir];
 LIBPComputeDerivatives[Family];
-der = ComputeDerivative[masters, #]&/@vars/.IBPRule;
+der = ComputeDerivative[masters, #]& /@ vars /. IBPRule /. CompensateRule;
+integrals = DeleteDuplicates[Cases[der, _?(Head[#] === Symbol["j"]&), Infinity]];
+rules = AnalyticReduction[integrals][[2]];
 
-integrals = Cases[der,_?(Head[#]===Symbol["j"]&),Infinity]//DeleteDuplicates;
-{masnew, rules} = AnalyticReduction[integrals];
-If[masnew=!=masters, Print["DifferentialEquation: masters of Kira are not well-defined."]; Abort[]];
-red[___]:=ConstantArray[0, Length[masnew]];
-Table[red[rules[[i,1]]] = rules[[i,2]], {i,Length[rules]}];
-diffeq = Together[der/.Symbol["j"][a___]:>red[Symbol["j"][a]]];
-Table[If[diffeq[[i,j]]===0,diffeq[[i,j]] = ConstantArray[0,Length@masters]],{i,Length@diffeq},{j,Length@diffeq[[i]]}];
-
+red[___] := ConstantArray[0, Length[masters]];
+(red[#[[1]]] = #[[2]])& /@ rules;
+diffeq = Together[der /. Symbol["j"][a___] :> red[Symbol["j"][a]]];
+Table[If[diffeq[[i, j]] === 0, diffeq[[i, j]] = Table[0, Length[masters]]], {i, Length[diffeq]}, {j, Length[masters]}];
 sortmasters = SortIntegrals[masters];
-sortmasters = Join@@Reverse[Reverse/@GatherBy[sortmasters, JSector]];
-pindex = PositionIndex[masters];
-perm = Flatten[sortmasters/.pindex];
-Table[diffeq[[i]] = diffeq[[i,perm,perm]],{i,Length@diffeq}];
-Put[{sortmasters, vars, diffeq}, FileNameJoin[{$ReductionDirectory, "results", "diffeq"}]];
-time2 = AbsoluteTime[];
-Print[StringTemplate["DifferentialEquation: differential equations constructed with `1` master integrals in `2`s."][ToStringInput[Length[sortmasters]], ToStringInput[Ceiling[time2-time1]]]];
-{sortmasters, vars, diffeq/.CompensateRule}
+sortmasters = Join @@ Reverse[Reverse /@ GatherBy[sortmasters, JSector]];
+perm = Flatten[sortmasters /. PositionIndex[masters]];
+Table[diffeq[[i]] = diffeq[[i, perm, perm]], {i, Length[diffeq]}];
+
+{sortmasters, vars, diffeq}
 ];
 
 
@@ -523,7 +614,7 @@ Print[StringTemplate["DifferentialEquation: differential equations constructed w
 
 GetFile[FileNameJoin[{DirectoryName[$InputFileName], "install.m"}]];
 CheckDep[];
-SetReducerOptions@@Options[SetReducerOptions];
+SetReducerOptions @@ Options[SetReducerOptions];
 
 
 End[];

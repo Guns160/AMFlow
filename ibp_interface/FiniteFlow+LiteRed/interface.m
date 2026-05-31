@@ -208,7 +208,40 @@ FileTemplateApply[template, rule, FileNameJoin[{dir, "ibp.wl"}]];
 (*reduction-basic*)
 
 
-BasicCode[]:={
+BasicCode[] := {
+"Unprotect[TypeOf];
+Remove[TypeOf];
+AppendTo[$Path, `litered`];
+AppendTo[$Path, `liteibp`];
+AppendTo[$Path, `ff`];
+AppendTo[$Path, `sup`];
+AppendTo[$LibraryPath, `fflib`];
+If[$FrontEnd === Null, $InputFileName, NotebookFileName[]] // DirectoryName // SetDirectory;
+If[FileExistsQ[\"trivial\"], Put[{}, \"results/masters_mma\"]; Abort[]];
+If[!DirectoryQ[\"ibps\"], Abort[]];
+<<LiteIBP.m;
+<<sup.m;
+<<topology.wl;",
+
+"target = Select[LIBPEliminateZeroSectors[Get[\"target\"]], # =!= 0&];
+exints = Import[\"ibps/exints_def.m\"];
+all = Join[LIBPGetAllInts[FileNames[\"ibps/ints_`fam`_*.mx\"]], First /@ exints];
+eqsfiles = FileNames[\"ibps/sids_*.json\"];
+vars = `IBPParameter`;
+LIBPWriteSystemJSON[eqsfiles, all, target, vars, \"FileName\" -> \"system.json\"];",
+
+"FFNewGraph[graph, in, vars];
+FFAlgJSONSparseSolver[graph, ibps, {in}, \"system.json\"];
+FFSolverOnlyHomogeneous[graph, ibps];
+FFGraphOutput[graph, ibps];
+ibplearn = FFSparseSolverLearn[graph, all];
+{nonmis, mis} = {\"DepVars\", \"IndepVars\"} /. ibplearn;
+mastersexpr = mis /. exints;
+Put[mastersexpr, \"results/masters_mma\"];"
+};
+
+
+(*BasicCode[]:={
 "Unprotect[TypeOf];
 Remove[TypeOf];
 AppendTo[$Path, `litered`];
@@ -244,20 +277,59 @@ ibplearn = FFSparseSolverLearn[graph,all];
 {nonmis, mis} = {\"DepVars\", \"IndepVars\"}/.ibplearn;
 Print[\"number of master integrals\" -> Length[mis]];
 mastersexpr = mis/.exints;"
-};
+};*)
 
 
-QuitCode[]:={
-"FFDeleteGraph[graph];
-Quit[];"
-};
+QuitCode[] := {"FFDeleteGraph[graph]; Quit[];"};
+
+
+DetermineMastersTemplate[dir_] := Block[{template, rule},
+template = StringToTemplate[Join[BasicCode[], QuitCode[]]];
+rule = <|
+"litered" -> ToStringInput[liteRedPath],
+"liteibp" -> ToStringInput[liteIBPPath],
+"ff" -> ToStringInput[ffPath],
+"fflib" -> ToStringInput[ffLibraryPath],
+"sup" -> ToStringInput[current],
+"fam" -> ToStringInput[Family],
+"IBPParameter" -> ToStringInput[IBPParameter]|>;
+FileTemplateApply[template, rule, FileNameJoin[{dir, "masters.wl"}]];
+];
 
 
 (* ::Subsubsection::Closed:: *)
 (*reduction-analytic*)
 
 
-AnalyticReductionTemplate[dir_]:=Module[{extra,template,rule},
+AnalyticReductionTemplate[dir_] := Block[{extra, template, rule},
+extra = {
+"FFSparseSolverMarkAndSweepEqs[graph, ibps];
+FFSparseSolverDeleteUnneededEqs[graph, ibps];
+Print[\"number of independent eqs.\" -> FFSolverNIndepEqs[graph, ibps]];
+sol = FFReconstructFunction[graph, vars, \"MaxPrimes\" -> `maxp`, \"MaxDegree\" -> `maxd`];
+sol = Partition[sol, Length @ mis] // Factor;
+sol = Join[sol, IdentityMatrix[Length @ mis]];
+rule = Thread[Join[nonmis, mastersexpr] -> sol];
+Put[{mastersexpr, rule}, \"results/table\"];"
+};
+template = StringToTemplate[Join[BasicCode[], extra, QuitCode[]]];
+rule = <|
+"litered" -> ToStringInput[liteRedPath],
+"liteibp" -> ToStringInput[liteIBPPath],
+"ff" -> ToStringInput[ffPath],
+"fflib" -> ToStringInput[ffLibraryPath],
+"sup" -> ToStringInput[current],
+"fam" -> ToStringInput[Family],
+"IBPParameter" -> ToStringInput[IBPParameter],
+"maxp" -> ToStringInput[$MaxPrime],
+"maxd" -> ToStringInput[$MaxDegree]
+|>;
+
+FileTemplateApply[template, rule, FileNameJoin[{dir, "reductionAna.wl"}]];
+];
+
+
+(*AnalyticReductionTemplate[dir_]:=Module[{extra,template,rule},
 extra = {
 "If[mis === {}, Put[{{},{}}, \"results/table\"]; Abort[]];",
 
@@ -286,14 +358,77 @@ rule = <|
 |>;
 
 FileTemplateApply[template, rule, FileNameJoin[{dir, "reductionAna.wl"}]];
-];
+];*)
 
 
 (* ::Subsubsection::Closed:: *)
 (*reduction-diffeq*)
 
 
-CheckCode[]:={
+CheckCode[] := {
+"max[int_] := LIBPIntegralsIn[int][[1]];
+maxlist = max /@ mastersexpr;
+sortmaxlist = Reverse[Join @@ GatherBy[SortBy[maxlist, LIBPDefaultWeight], LIBPSectorOf]];
+perm = Position[maxlist, #]& /@ sortmaxlist // Flatten;
+mastersexpr = mastersexpr[[perm]];",
+
+"invariants = `inv`;
+LIBPComputeDerivatives[`fam`];
+computederivative[x_] := LIBPEliminateZeroSectors[Collect[LIBPDeriv[#, x]& /@ mastersexpr, _j, Together]];
+derivatives = computederivative /@ invariants /. `ibprule`;
+new = LIBPIntegralsIn[derivatives];
+new = DeleteDuplicates[Join[new, mis]];",
+
+"If[!SubsetQ[Join[nonmis, mis], new], Print[\"error: current ibp system is not sufficient to reduce all derivatives.\"]; Abort[]];
+FFSolverResetNeededVars[graph, ibps, all, new];
+newibplearn = FFSparseSolverLearn[graph, all];
+If[mis =!= (\"IndepVars\"/.newibplearn), Print[\"error: derivatives are reduced to a different set of master integrals.\"]; Abort[]];
+{nonmis, mis} = {\"DepVars\", \"IndepVars\"} /. newibplearn;
+Put[{mastersexpr, invariants, derivatives}, \"results/diffeqinfo\"];"
+};
+
+
+DifferentialEquationTemplate[inv_, dir_] := Block[{extra, template, rule},
+extra = {
+"FFSparseSolverMarkAndSweepEqs[graph, ibps];
+FFSparseSolverDeleteUnneededEqs[graph, ibps];
+Print[\"number of independent eqs.\" -> FFSolverNIndepEqs[graph, ibps]];",
+
+"ibpintegrals = Join[nonmis, mis];
+FFAlgRatNumEval[graph, misred, Join @@ IdentityMatrix[Length[mis]]];
+FFAlgChain[graph, ibpsfull, {ibps, misred}];
+FFAlgRatFunEval[graph, unreduced, {in}, vars, Join @@ (FFLinearCoefficients[#, ibpintegrals]& /@ (Join @@ derivatives))];
+FFAlgMatMul[graph, de, {unreduced, ibpsfull}, Length[invariants] * Length[mis], Length[ibpintegrals], Length[mis]];
+FFAlgNonZeroes[graph, denz, {de}];
+FFGraphOutput[graph, denz];
+nzlearn = FFNonZeroesLearn[graph];
+rec0 = FFReconstructFunction[graph, vars, \"MaxPrimes\" -> `maxp`, \"MaxDegree\" -> `maxd`];
+rec = Normal[FFNonZeroesSol[rec0, nzlearn]];
+deall = Factor@ArrayReshape[rec, {Length[invariants], Length[mis], Length[mis]}];",
+
+"Table[deall[[i]] = deall[[i, All, perm]],{i, Length @ deall}];
+Put[{mastersexpr, invariants, deall}, \"results/diffeq\"];"
+};
+template = StringToTemplate[Join[BasicCode[], CheckCode[], extra, QuitCode[]]];
+rule = <|
+"litered" -> ToStringInput[liteRedPath],
+"liteibp" -> ToStringInput[liteIBPPath],
+"ff" -> ToStringInput[ffPath],
+"fflib" -> ToStringInput[ffLibraryPath],
+"sup" -> ToStringInput[current],
+"fam" -> ToStringInput[Family],
+"IBPParameter" -> ToStringInput[IBPParameter],
+"inv" -> ToStringInput[inv],
+"ibprule" -> ToStringInput[IBPRule],
+"maxp" -> ToStringInput[$MaxPrime],
+"maxd" -> ToStringInput[$MaxDegree]
+|>;
+
+FileTemplateApply[template, rule, FileNameJoin[{dir, "reductionDe.wl"}]];
+];
+
+
+(*CheckCode[]:={
 "checkedmis = Select[mis, Head[#] === ex || (LIBPIntR[#] === LIBPIntT[#] && LIBPIntS[#] <= `s2`) &];
 fakemis = Complement[mis, checkedmis];
 Print[\"these integrals are thought to be nonmis\" -> fakemis];
@@ -321,10 +456,10 @@ If[mis =!= (\"IndepVars\"/.newibplearn), Print[\"error: derivatives are reduced 
 {nonmis, mis} = {\"DepVars\", \"IndepVars\"} /. newibplearn;
 Put[{mastersexpr, invariants, derivatives}, \"results/diffeqinfo\"];
 If[Length[mis]>`critical`, Print[\"too many masters.\"];Abort[]];"
-};
+};*)
 
 
-DifferentialEquationTemplate[inv_,dir_]:=Module[{extra,template,rule},
+(*DifferentialEquationTemplate[inv_,dir_]:=Module[{extra,template,rule},
 extra = {
 "FFSparseSolverMarkAndSweepEqs[graph,ibps];
 FFSparseSolverDeleteUnneededEqs[graph,ibps];
@@ -365,7 +500,7 @@ rule = <|
 |>;
 
 FileTemplateApply[template, rule, FileNameJoin[{dir, "reductionDe.wl"}]];
-];
+];*)
 
 
 (* ::Subsubsection::Closed:: *)
@@ -381,10 +516,8 @@ Print["LiteRed.m" -> FileExistsQ[FileNameJoin[{$LiteRedPath, "LiteRed.m"}]]];
 ];
 
 
-Options[SetReducerOptions] = {"ExcludeLevel" -> 0, "CriticalMasters" -> 1000, "MaxPrime" -> 200, "MaxDegree" -> 1000, "EMSymmetry" -> False};
-SetReducerOptions[opt___]:=Block[{},
-If[MemberQ[Keys[{opt}], "ExcludeLevel"], $ExcludeLevel = "ExcludeLevel"/.{opt}];
-If[MemberQ[Keys[{opt}], "CriticalMasters"], $CriticalMasters = "CriticalMasters"/.{opt}];
+Options[SetReducerOptions] = {"MaxPrime" -> 200, "MaxDegree" -> 1000, "EMSymmetry" -> False};
+SetReducerOptions[opt___] := Block[{},
 If[MemberQ[Keys[{opt}], "MaxPrime"], $MaxPrime = "MaxPrime"/.{opt}];
 If[MemberQ[Keys[{opt}], "MaxDegree"], $MaxDegree = "MaxDegree"/.{opt}];
 If[MemberQ[Keys[{opt}], "EMSymmetry"], $EMSymmetry = "EMSymmetry"/.{opt}];
@@ -393,7 +526,7 @@ PrintOptions[SetReducerOptions, $CTX];
 ];
 
 
-IBPSystem[top_,rank_,dot_,preferred_,complexmode_,dir_]:=Module[{time},
+IBPSystem[top_,rank_,dot_,preferred_,complexmode_,dir_]:=Module[{},
 CheckCompleteness[];
 $ReductionDirectory = dir;
 DeleteDir[dir];
@@ -404,34 +537,34 @@ IBPDot = dot;
 ComplexMode = complexmode;
 TopologyTemplate[dir];
 IBPTemplate[preferred, dir];
-Print[StringTemplate["IBPSystem: generating ibp system with rank `1` and dot `2`."][ToStringInput[IBPRank], ToStringInput[IBPDot]]];
-time = RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "ibp.wl"}]}, "log" -> FileNameJoin[{dir, "ibp.log"}]];
-Print[StringTemplate["IBPSystem: ibp system generated in `1`s."][ToStringInput[Ceiling[time]]]];
+DetermineMastersTemplate[dir];
+PutFile[AMFlow`Private`SampleIntegrals[top, rank, dot], FileNameJoin[{dir, "target"}]];
+CreateDir[FileNameJoin[{dir, "results"}]];
+RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "ibp.wl"}]}, "log" -> FileNameJoin[{dir, "ibp.log"}]];
+RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "masters.wl"}]}, "log" -> FileNameJoin[{dir, "masters.log"}]];
+GetFile[FileNameJoin[{dir, "results", "masters_mma"}]]
 ];
 
 
-AnalyticReduction[target_]:=Module[{dir, time, res},
+AnalyticReduction[target_]:=Module[{dir, res, masters},
 dir = $ReductionDirectory;
+masters = GetFile[FileNameJoin[{dir, "results", "masters_mma"}]];
+If[Length[masters] === 0, Return[{{}, {}}]];
+
 AnalyticReductionTemplate[dir];
-Put[target, FileNameJoin[{dir, "target"}]];
-CreateDir[FileNameJoin[{dir, "results"}]];
-Print[StringTemplate["AnalyticReduction: reducing `1` target integrals."][ToStringInput[Length[target]]]];
-time = RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "reductionAna.wl"}]}, "log" -> FileNameJoin[{dir, "reductionAna.log"}]];
+Put[DeleteDuplicates[Join[target, masters]], FileNameJoin[{dir, "target"}]];
+RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "reductionAna.wl"}]}, "log" -> FileNameJoin[{dir, "reductionAna.log"}]];
 res = GetFile[FileNameJoin[{$ReductionDirectory, "results/table"}]];
-Print[StringTemplate["AnalyticReduction: target integrals reduced to `1` master integrals in `2`s."][ToStringInput[Length[res[[1]]]], ToStringInput[Ceiling[time]]]];
+If[!ContainsAll[masters, res[[1]]], Print["AnalyticReduction: unreduced integrals" -> Complement[res[[1]], masters]]; Abort[]];
 {res[[1]], Thread[Keys[res[[2]]] -> (Values[res[[2]]]/.CompensateRule)]}
 ];
 
 
-DifferentialEquation[inv_]:=Module[{dir, time, res},
+DifferentialEquation[inv_]:=Module[{dir, res},
 dir = $ReductionDirectory;
 DifferentialEquationTemplate[inv, dir];
-Put[0, FileNameJoin[{dir, "target"}]];
-CreateDir[FileNameJoin[{dir, "results"}]];
-Print[StringTemplate["DifferentialEquation: constructing differential equations with respect to `1`."][ToStringInput[inv]]];
-time = RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "reductionDe.wl"}]}, "log" -> FileNameJoin[{dir, "reductionDe.log"}]];
+RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "reductionDe.wl"}]}, "log" -> FileNameJoin[{dir, "reductionDe.log"}]];
 res = GetFile[FileNameJoin[{$ReductionDirectory, "results/diffeq"}]];
-Print[StringTemplate["DifferentialEquation: differential equations constructed with `1` master integrals in `2`s."][ToStringInput[Length[res[[1]]]], ToStringInput[Ceiling[time]]]];
 {res[[1]], res[[2]], res[[3]]/.CompensateRule}
 ];
 

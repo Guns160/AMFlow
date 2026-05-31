@@ -2,7 +2,7 @@
 
 (*For Unix*)
 (*path to Blade.wl*)
-$BladePath = "/afs/cern.ch/user/x/xiaol/research/mmapkg/blade";
+$BladePath = "/home/xiao-liu/research/mmapkg/blade";
 
 
 (*For Windows with WSL:*)

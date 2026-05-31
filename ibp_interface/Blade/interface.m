@@ -118,6 +118,30 @@ FileTemplateApply[template, rule, FileNameJoin[{dir, "topology.wl"}]];
 
 
 (* ::Subsubsection::Closed:: *)
+(*reduction-masters*)
+
+
+DetermineMasters[dir_]:=Module[{template,rule},
+template = StringToTemplate[{
+"If[$FrontEnd===Null,$InputFileName,NotebookFileName[]]//DirectoryName//SetDirectory;
+Get[`blade`];
+Get[\"topology.wl\"];",
+"BLMaximalCutMasters[\"Nthreads\" -> `nthreads`];
+masters =  Get[\"cache/`fam`_sectormappings/results/rawmasters\"]/. BL[a_, b_] :> j[a, Sequence @@ b];
+Put[masters, \"masters_mma\"];",
+"Quit[];"
+}];
+
+rule = <|"blade" -> ToStringInput[bladePath],
+"nthreads" -> ToStringInput[NThread],
+"fam" -> ToStringInput[Family]
+|>;
+
+FileTemplateApply[template, rule, FileNameJoin[{dir, "masters.wl"}]];
+];
+
+
+(* ::Subsubsection::Closed:: *)
 (*reduction-analytic*)
 
 
@@ -130,13 +154,8 @@ Get[\"topology.wl\"];",
 "target = Get[\"target\"];
 preferred = Get[\"preferred\"];",
 
-"amfint[blint_]:=j[blint[[1]], Sequence@@blint[[2]]];
-res = BLReduce[target, preferred]/.BLFamilyInf[family][\"MastersRules\"];
-masters = Cases[res, _BL, Infinity]//DeleteDuplicates;
-If[masters==={}, Put[{{}, {}}, \"results/table\"]; Quit[]];
-res = Coefficient[#, masters]&/@res;
-res = Join[res, IdentityMatrix[Length[masters]]];
-Put[{amfint/@masters, Thread[amfint/@Join[target, masters] -> res]}, \"results/table\"];",
+"res = BLReduce[target, preferred]/.BLFamilyInf[family][\"MastersRules\"];
+Put[Thread[target -> res] /. BL[a_, b_] :> j[a, Sequence @@ b], \"results/table\"];",
 "Quit[];"
 }];
 
@@ -197,32 +216,34 @@ IBPDot = dot;
 ComplexMode = complexmode;
 TopologyTemplate[dir];
 PutFile[BladeIntegrals/@preferred, FileNameJoin[{dir, "preferred"}]];
-Print[StringTemplate["IBPSystem: generating ibp system with rank `1` and dot `2`."][ToStringInput[IBPRank], ToStringInput[IBPDot]]];
-Print[StringTemplate["IBPSystem: ibp system generated in `1`s."][ToStringInput[0]]];
+DetermineMasters[dir];
+RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "masters.wl"}]}, "log" -> FileNameJoin[{dir, "masters.log"}]];
+GetFile[FileNameJoin[{dir, "masters_mma"}]]
 ];
 
 
-AnalyticReduction[target_]:=Module[{dir, time, res},
+AnalyticReduction[target_]:=Module[{dir, masters, rule, col, mat},
 dir = $ReductionDirectory;
+masters = GetFile[FileNameJoin[{dir, "masters_mma"}]];
+If[Length[masters] === 0, Return[{{}, {}}]];
+
 AnalyticReductionTemplate[dir];
 PutFile[BladeIntegrals/@target, FileNameJoin[{dir, "target"}]];
 CreateDir[FileNameJoin[{dir, "results"}]];
-Print[StringTemplate["AnalyticReduction: reducing `1` target integrals."][ToStringInput[Length[target]]]];
-time = RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "reductionAna.wl"}]}, "log" -> FileNameJoin[{dir, "reductionAna.log"}]];
-res = GetFile[FileNameJoin[{$ReductionDirectory, "results/table"}]];
-Print[StringTemplate["AnalyticReduction: target integrals reduced to `1` master integrals in `2`s."][ToStringInput[Length[res[[1]]]], ToStringInput[Ceiling[time]]]];
-{res[[1]], Thread[Keys[res[[2]]] -> (Values[res[[2]]]/.CompensateRule)]}
+RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "reductionAna.wl"}]}, "log" -> FileNameJoin[{dir, "reductionAna.log"}]];
+rule = GetFile[FileNameJoin[{$ReductionDirectory, "results/table"}]];
+masters = AMFlow`Private`IntegralsIn[Values[rule]]; (*Blade doesn't accept preferred masters under maximal cuts, so here we can't perform check against masters obtained in IBPSystem*)
+{col, mat} = Normal[CoefficientArrays[Values[rule], masters]];
+{masters, Thread[Keys[rule] -> (mat/.CompensateRule)]}
 ];
 
 
-DifferentialEquation[inv_]:=Module[{dir, time, res},
+DifferentialEquation[inv_]:=Module[{dir, res},
 dir = $ReductionDirectory;
 DifferentialEquationTemplate[inv, dir];
 CreateDir[FileNameJoin[{dir, "results"}]];
-Print[StringTemplate["DifferentialEquation: constructing differential equations with respect to `1`."][ToStringInput[inv]]];
-time = RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "reductionDe.wl"}]}, "log" -> FileNameJoin[{dir, "reductionDe.log"}]];
+RunCommand[{wsl,$WolframPath, "-noprompt", "-script", fileNameJoin[{dir, "reductionDe.wl"}]}, "log" -> FileNameJoin[{dir, "reductionDe.log"}]];
 res = GetFile[FileNameJoin[{$ReductionDirectory, "results/diffeq"}]];
-Print[StringTemplate["DifferentialEquation: differential equations constructed with `1` master integrals in `2`s."][ToStringInput[Length[res[[1]]]], ToStringInput[Ceiling[time]]]];
 {res[[1]], res[[2]], res[[3]]/.CompensateRule}
 ];
 
