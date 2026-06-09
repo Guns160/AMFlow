@@ -25,6 +25,7 @@ EvaluateAsymptoticExpansion::usage = "EvaluateAsymptoticExpansion[mu -> exp, x0]
 
 AnalyzeBlock::usage = "AnalyzeBlock[mat] gives the list of blocks of a matrix.";
 AsymptoticBehavior::usage = "AsymptoticBehavior[matrix] obtains the maximal aysmptotic behaviors for each block near eta = 0 in case that the matrix has been normalized.";
+FindBehavior::usage = "FindBehavior[mat, x0] obtains the aysmptotic behaviors for each block near eta = x0.";
 NHEquations::usage = "NHEquations[mat,mode] gives the non-homogeneous form for mat.";
 NHEquationsNum::usage = "NHEquationsNum[nheqs] gives the numerical form of a set of non-homogeneous equations.";
 NormalizeMat::usage = "NormalizeMat[mat] gives the normalized matrix along with transformation matrix.";
@@ -33,6 +34,7 @@ GetPolesExact::usage = "GetPolesExact[mat] gets the list of exact poles of mat."
 RunSegment::usage = "RunSegment[polelist,ini,fin] gives a run list joining ini and fin.";
 RunSegmentAnyway::usage = "RunSegmentAnyway[polelist, ini, fin] gives a run list joining ini and fin, taking into account the contour deformation.";
 RunEta::usage = "RunEta[polelist] obtians a list of points for eta running based on the list of poles of differential equations.";
+MatchingSegment::usage = "MatchingSegment[poles, x0, x1] gives a list of matching points and a list of expanison points that connects x0 and x1, assuming no singularities.";
 MatchingSegmentAnyway::usage = "MatchingSegmentAnyway[poles, x0, x1] gives a list of matching points and a list of expanison points.";
 DetermineBoundaryOrder::usage = "DetermineBoundaryOrder[mat, power] determines the boundary order for each integrals in specified region.";
 CalcInf::usage = "CalcInf[de,bcs] gives the expansion near x = 0, where x := 1/eta.";
@@ -54,9 +56,11 @@ RegExp::usage = "RegExp[sysid] -- Taylor expansion near a regular point.";
 InfToRegular::usage = "InfToRegular[sysid,x0] expands the integrals near the Infinity and evaluates the values regular point at eta = x0.";
 RegularRun::usage = "RegularRun[sysid, run] evaluates the integrals at the list of points and only the last one is saved.";
 RegularInterpolation::usage = "RegularInterpolation[sysid, samples] evaluates and returns the values of integrals at samples.";
-SolveAsyExp::usage = "SolveAsyExp[sysid] solves the expansion near eta = 0.";
-SolveRegExp::usage = "SolveRegExp[sysid] solves the expansion around eta = P[sysid]. SolveRegExp[sysid, point] solves the expansion around eta = 'point' through matching with BC at P[sysid].";
-RegularExpand::usage = "RegularExpand[sysid, run] carries out the same computation as RegularRun, but with expansions at each point (except the last one) returned.";
+SolveAsyExp::usage = "SolveAsyExp[sysid] solves the expansion near eta = 0. SolveAsyExp[sysid, x0, pres] solves the expansion around eta= x0.";
+SolveRegExp::usage = "SolveRegExp[sysid, x0] solves the expansion around eta = x0 through matching.";
+BoundaryInput::usage = "BoundaryInput[sysid, x0] calculates the required boundary input for sysid at eta = x0. BoundaryInput[sysid, x0, eps0] carries out the same calculation as BoundaryInput[sysid, x0], but the results are fitted as linear functions of \"eps\".";
+CalcAsyExp::usage = "CalcAsyExp[sysid] calculates the asymptotic expansion near eta = P[sysid].";
+CalcRegExp::usage = "CalcRegExp[sysid] calculates the regular expansion near eta = P[sysid].";
 RegularRunMatching::usage = "RegularRunMatching[sysid, mlist, elist] solves the system along 'mlist' via matching, expansions around 'elist' are returned.";
 
 
@@ -293,6 +297,9 @@ beh[i] = UnionBehavior2[Join[essbeh,subbeh]]
 
 beh/@Range[Length[blocks]]
 ];
+
+
+FindBehavior[de_, x0_ : 0] := If[Solver === "CPP", ToExpression[findbehavior[Sequence @@ ToStringInput /@ {de, AMFN[x0], WSTPOptions[Null, 1, eta, {}]}]], AMFPrint["FindBehavior: this function has not been implemented for this DE-solver yet" -> Solver]; Abort[]];
 
 
 PoincareRank[mat_]:=Max@Exponent[mat//Denominator,eta,Min]-1;
@@ -1116,6 +1123,20 @@ IntegrateAsyExp[coetable_List, asylist_List, x0_, x1_] := IntegrateAsyExp[#, x0,
 IntegrateAsyExp[coetable_List, asylist_List, x0_, x1_, x2_] := IntegrateAsyExp[#, x0, x1, x2]& /@ ComputeExpansion[coetable, x0, asylist];
 
 
+(* ::Subsubsection::Closed:: *)
+(*fit behaviour*)
+
+
+Attributes[FitBehavior] = {Listable};
+FitBehavior[val_, eps0_] := Block[{matrix, lattice, expr},
+matrix = ArrayFlatten[{{Transpose[Denominator[eps0] * {{val, 1, eps0}}], IdentityMatrix[3]}}];
+lattice = LatticeReduce[matrix];
+expr = Dot[-#[[2;;]] / #[[1]], {1, "eps"}]& @ lattice[[1, 2;;]];
+If[(expr /. "eps" -> eps0) =!= val, AMFPrint["FitBehavior: incorrect fit" -> expr]; Abort[]];
+expr
+];
+
+
 (* ::Subsection::Closed:: *)
 (*operations*)
 
@@ -1224,33 +1245,15 @@ vsets
 ];
 
 
-SolveAsyExp[sysid_, pres_ : 1] := Block[{},
-AsyExp[sysid] = If[Solver === "CPP", ToExpression[singularmatching[Sequence@@ToStringInput/@{Null, AMFN[BC[sysid]], 0, AMFN[P[sysid]], WSTPOptions[sysid, pres, eta, {}]}]], CalcZero[DE[sysid], BC[sysid], AMFN[P[sysid]]]];
-];
+SolveAsyExp[sysid_] := Block[{}, AsyExp[sysid] = If[Solver === "CPP", ToExpression[singularmatching[Sequence @@ ToStringInput /@ {Null, AMFN[BC[sysid]], 0, AMFN[P[sysid]], WSTPOptions[sysid, 1, eta, {}]}]], CalcZero[DE[sysid], BC[sysid], AMFN[P[sysid]]]];];
+SolveAsyExp[sysid_, x0_, pres_ : 1] := Block[{}, AsyExp[sysid] = If[Solver === "CPP", ToExpression[singularmatching[Sequence @@ ToStringInput /@ {Null, AMFN[BC[sysid]], AMFN[x0], AMFN[P[sysid]], WSTPOptions[sysid, pres, eta, {}]}]], AMFPrint["SolveAsyExp: this function has not been implemented for this DE-solver yet" -> Solver]; Abort[]];];
+SolveRegExp[sysid_, x0_] := Block[{}, RegExp[sysid] = If[Solver === "CPP", ToExpression[regularmatching[Sequence @@ ToStringInput /@ {Null, AMFN[BC[sysid]], AMFN[x0], AMFN[P[sysid]], WSTPOptions[sysid, 1, eta, {}]}]], (0 /. CalcZero[DE[sysid] /. eta -> eta + x0, BC[sysid], AMFN[P[sysid] - x0]])[[All, 1]]];];
 
 
-(*regular expanding*)
-SolveRegExp[sysid_] := Block[{},
-RegExp[sysid] = If[Solver === "CPP", ToExpression[regularexpansion[Sequence@@ToStringInput/@{Null, AMFN[BC[sysid]], AMFN[P[sysid]], WSTPOptions[sysid, 1, eta, {}]}]], Calcx1x2[NHEquationsNum[NHEquations[DE[sysid], "Regular"]], BC[sysid], AMFN[P[sysid]]]];
-];
-(*regular matching: current boundary point is the matching point*)
-(*epoint is the target expanding point*)
-SolveRegExp[sysid_, epoint_] := Block[{},
-RegExp[sysid] = If[Solver === "CPP", ToExpression[regularmatching[Sequence @@ ToStringInput /@ {Null, AMFN[BC[sysid]], AMFN[epoint], AMFN[P[sysid]], WSTPOptions[sysid, 1, eta, {}]}]], (0 /. CalcZero[DE[sysid] /. eta -> eta + epoint, BC[sysid], AMFN[P[sysid] - epoint]])[[All, 1]]];
-BC[sysid] = RegExp[sysid][[All, 1]];
-P[sysid] = epoint;
-];
-
-
-RegularExpand[sysid_, run_] := Block[{},
-If[P[sysid] =!= run[[1]], AMFPrint["RegularExpand: unmatched boundary point" -> {P[sysid], run}]; Abort[]];
-Table[
-AMFPrint["RegularExpand: current regular point" -> N[run[[j]]]];
-SolveRegExp[sysid];
-BC[sysid] = RegExp[sysid] . Power[AMFN[run[[j+1]] - run[[j]]], Range[0, XOrder]];
-P[sysid] = run[[j+1]];
-RegExp[sysid], {j, Length[run] - 1}]
-];
+BoundaryInput[sysid_, x0_] := If[Solver === "CPP", SortBy[Block[{BC = "BC"}, ToExpression[inputorder[Sequence @@ ToStringInput /@ {Null, AMFN[x0], WSTPOptions[sysid, 1, eta, {}]}]]], First], AMFPrint["BoundaryInput: this function has not been implemented for this DE-solver yet" -> Solver]; Abort[]];
+BoundaryInput[sysid_, x0_, eps0_] := BoundaryInput[sysid, x0] /. "BC"[a___] :> "BC" @@ FitBehavior[{a}, eps0];
+CalcAsyExp[sysid_] := Block[{powers, bmap}, {powers, bmap} = ConvertBCS[If[P[sysid] === Infinity, ReverseBCS /@ BC[sysid], BC[sysid]]]; AsyExp[sysid] = If[Solver === "CPP", ToExpression[singularexpansion[Sequence @@ ToStringInput /@ {Null, If[P[sysid] === Infinity, -powers, powers], AMFN[bmap], AMFN[P[sysid]], WSTPOptions[sysid, 1, eta, {}]}]], AMFPrint["CalcAsyExp: this function has not been implemented for this DE-solver yet" -> Solver]; Abort[]];];
+CalcRegExp[sysid_] := Block[{}, RegExp[sysid] = If[Solver === "CPP", ToExpression[regularexpansion[Sequence @@ ToStringInput /@ {Null, AMFN[BC[sysid]], AMFN[P[sysid]], WSTPOptions[sysid, 1, eta, {}]}]], Calcx1x2[NHEquationsNum[NHEquations[DE[sysid], "Regular"]], BC[sysid], AMFN[P[sysid]]]];];
 
 
 RegularRunMatching[sysid_, mlist_, elist_] := Block[{},
@@ -1262,6 +1265,17 @@ BC[sysid] = RegExp[sysid] . Power[AMFN[mlist[[id+1]] - elist[[id]]], Range[0, XO
 P[sysid] = mlist[[id+1]];
 RegExp[sysid], {id, Length[elist]}]
 ];
+
+
+(*RegularExpand[sysid_, run_] := Block[{},
+If[P[sysid] =!= run[[1]], AMFPrint["RegularExpand: unmatched boundary point" -> {P[sysid], run}]; Abort[]];
+Table[
+AMFPrint["RegularExpand: current regular point" -> N[run[[j]]]];
+CalcRegExp[sysid];
+BC[sysid] = RegExp[sysid] . Power[AMFN[run[[j+1]] - run[[j]]], Range[0, XOrder]];
+P[sysid] = run[[j+1]];
+RegExp[sysid], {j, Length[run] - 1}]
+];*)
 
 
 (* ::Subsection::Closed:: *)
