@@ -1595,6 +1595,7 @@ int[[prop2]] = 0;
 ];
 
 
+PropOnCutQ[posi_] := Head[Cut] === List && Cut[[posi]] === 1;
 FTAllPairs[topposi_, "Linear"] := Subsets[Select[topposi, PropDeg[ReducedPropagator[[#]]] === 1&], {2}];
 FTAllPairs[topposi_, "Branch"] := Join @@ (Subsets[#, {2}]& /@ Gather[topposi, SameBranchQ[ReducedPropagator[[#1]], ReducedPropagator[[#2]]]&]);
 FTAllPairs[topposi_, "All"] := Subsets[topposi, {2}];
@@ -1608,7 +1609,7 @@ DefineGlobalVariables[GetFile[FileNameJoin[{wkdir, "config_origin"}]]];
 target = GetFile[FileNameJoin[{wkdir, "target_origin"}]];
 Print["FTSystemFindBestPair: determining best pair of propagators to insert Feynman parameters."];
 time1 = AbsoluteTime[];
-pairs = FTAllPairs[GetTopPosition[target], $FTMode];
+pairs = FTAllPairs[Select[GetTopPosition[target], !PropOnCutQ[#]&], $FTMode];
 Print[StringTemplate["FTSystemFindBestPair: `` pair(s) found ``."][Length[pairs], pairs]];
 Table[
 number[pair] = WithGlobalVariables[Length @ BlackBoxMaster[IntegralsIn[FeynmanTrick[target, pair][[All, 2]]], FileNameJoin[{wkdir, "master"}]]];
@@ -1989,7 +1990,7 @@ sol
 
 
 BlackBoxFTSingle[jints_, epslist_, dir_] := Block[{$FTDirectory, time, masters, rules, sysid, sol},
-If[Head[Cut] === List, Print["BlackBoxFTSingle: FT method is currently not implemented for cut integrals."]; Abort[]]; (*works for real-real in principle but can become subtle when dealing with virtual-real*)
+(*If[Head[Cut] === List, Print["BlackBoxFTSingle: FT method is currently not implemented for cut integrals."]; Abort[]];*) (*works for real-real in principle but can become subtle when dealing with virtual-real*)
 CheckCompleteness[ReducedPropagator];
 CheckIntegrals[jints];
 $FTDirectory = dir;
