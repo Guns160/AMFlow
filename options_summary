@@ -8,6 +8,8 @@ SetAMFOptions
 
 	"WorkingPre" - Working precision when performing numerical computations, including solving differential equations and fitting. 100 by default.
 
+	"ExtraWorkingPre" - Increase the internally used working precision from p0 to p0*(1+x), where x is the option value. The default value is 0.
+
 	"ChopPre" - Chop precision when identifying 0 during numerical computations. 20 by default.
 
 	"XOrder" - Truncated order of expansions when solving differential equations. 100 by default.
@@ -25,6 +27,20 @@ SetAMFOptions
 	"UseCache" - A parameter that indicates whether data from cached files should be used. False by default.
         
 	"SkipReduction" - A parameter that indicates whether first-step integrals reduction should be skipped. False by default.
+
+	"RefineBasis" - Whether use D-factorizing basis during evaluations. False by default.
+
+	"DESolver" - Specify the differential equation solver. Available solvers include "CPP" and "MMA". "CPP" by default.
+
+	"CacheName" - Specify the directory name for caching. "cache" by default.
+
+	"SplitTarget" - Whether split target integrals into different top sectors. True by default.
+
+	"RecursionMode" -  Specify the recursion mode. Available modes include "AMFlow" and "FT". "AMFlow" by default.
+
+	"DebugMode" - Whether use debug mode. False by default.
+
+	"FTMode" - A list of built-in or user-defined keywords which specify the preferred scheme of inserting Feynman parameter. Built-in keywords include "Linear", "Branch", "All" and "Trivial". {"Linear", "Branch", "All"} by default.
 
 SetReductionOptions
 	
@@ -60,8 +76,6 @@ SetReducerOptions ("Kira" used)
 
 	"ReductionMode" - Reduction mode for Kira. Available modes include "Kira", "FireFly", "Mixed" and "NoFactorScan". "Kira" by default.
 
-	"PermutationOption" - Preference of internal propagators permutation for Kira. Can be 1, 2, 3, 4, or None. None by default.
-	
-	"MasterRank" - Any integral will be removed from the list of master integrals if its rank is higher than this option. Infinity by default.
-	
-	"MasterDot" - Any integral will be removed from the list of master integrals if its dot is higher than this option. Infinity by default.
+	"UseMaximalCut" - Whether use maximal cuts to detect master integrals. True by default.
+
+	"ProbeLevel" - The size of probe integrals used to detect master integrals. 1 by default.

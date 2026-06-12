@@ -1599,6 +1599,7 @@ PropOnCutQ[posi_] := Head[Cut] === List && Cut[[posi]] === 1;
 FTAllPairs[topposi_, "Linear"] := Subsets[Select[topposi, PropDeg[ReducedPropagator[[#]]] === 1&], {2}];
 FTAllPairs[topposi_, "Branch"] := Join @@ (Subsets[#, {2}]& /@ Gather[topposi, SameBranchQ[ReducedPropagator[[#1]], ReducedPropagator[[#2]]]&]);
 FTAllPairs[topposi_, "All"] := Subsets[topposi, {2}];
+FTAllPairs[topposi_, "Trivial"] := {};
 FTAllPairs[topposi_, listofmodes_] := GetFirst @ Select[FTAllPairs[topposi, #]& /@ listofmodes, # =!= {}&];
 
 

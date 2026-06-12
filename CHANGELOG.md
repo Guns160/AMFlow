@@ -1,4 +1,4 @@
-Changes since v1.2
+v2.0
 ==================
 
 Bug fixes
@@ -7,19 +7,26 @@ Bug fixes
 
 New features
 ------------
- - Added a C++ differential equations solver, which is the default solver now. Users can also use the traditional Mathematica solver by setting the option: SetAMFOptions["DESolver" -> "MMA"].
- - New option for reducer "Kira": "Tuning". This allows the Kira interface to automatically tune the IBP systems, in order to generate as few IBP equations as possible. This means that users' input to control the generation of IBP systems, like "BlackBoxRank" or "BlackBoxDot" will no longer take effect. By default, "Tuning" is tuned on. Users can also turn off this option by: SetReducerOptions["Tuning" -> False], to recover (probably) the old behaviour. Please note that "Tuning" is only functional if Kira version is 3.0 or higher and will be disabled otherwise.
- - New option for reducer "Kira": "BadMasterIdentifier", whose value is a non-negative integer. When "Tuning" is turned on, master integrals are also detected in a fully automatic way. Sometimes, "bad master integrals" --- integrals that could be reduced if the IBP system is large enough, might appear. By increasing the value of this option, bad master integrals are less tolerated during the tuning procedure. By default, "BadMasterIdentifier" is 0, and can be changed by: SetReducerOptions["BadMasterIdentifier" -> n].
- - New option: "RefineBasis"...
-
+ - Added an alternative recursion mode known as the Feynman trick [arXiv:2206.14790]. This mode typically offers better performance, at the cost of less stable evaluations in physical regions. It can be activated via: SetAMFOptions["RecursionMode" -> "FT"]. Please note that only evaluations in the Euclidean region are guaranteed to be correct.
+ - New option: "FTMode". This option is related to the "FT" recursion mode. It instructs AMFlow on how to choose potentially favorable pairs of propagators for Feynman parameter insertion. The default value is {"Linear", "Branch", "All"}, where "Linear" favors pairs of linear propagators, "Branch" favors propagators on the same branch, and "All" imposes no preference. Users can modify this option via: SetAMFOptions["FTMode" -> {mode1, mode2, ...}];
+ - Added a C++ differential equation solver, which is now the default solver. Users can restore the traditional Mathematica solver by setting: SetAMFOptions["DESolver" -> "MMA"];
+ - New option: "ExtraWorkingPre". This option allows users to increase the internally used working precision. If the suggested working precision is p0, the actual working precision becomes p0*(1+x), where x is the user-defined parameter. The default value is 0.
+ - Updated IBP interface to support Kira 3. Note that Kira 2.x is no longer supported.
+ - New option for "Kira": "UseMaximalCut". This option controls whether Kira uses maximal cuts to detect master integrals. It is True by default.
+ - New option for "Kira": "ProbeLevel". This option determines the number of probe integrals used for detecting master integrals. A higher value increases the size of the probe set. Default value: 1.
+ - New reduction mode for "Kira". When Kira is used, users can now select Ratracer as the linear solver (after proper installation) via: SetReducerOptions["ReductionMode" -> "Ratracer"].
+ - New option: "RefineBasis". Users can now switch to a D-factorizing basis during evaluations by setting: SetAMFOptions["RefineBasis" -> True].
+ - New option: "CacheName". Users can change the directory name used for caching via: SetAMFOptions["CacheName" -> "new_name"]. Default: "cache".
+ - New option: "SplitTarget". Controls whether target integrals are split into different top sectors. Default: True.
+ - New option: "DebugMode". Enables debug mode with more detailed internal messages. Default: False.
 
 Other changes
 -------------
  - Optimized the generation of log files. Now they are generated in real time during the calculation process.
  - Optimized the behaviour after (interactive) abort. Now the input 'AMFlowInfo[xxx]' will remain unchanged even if the calculation is aborted.
  - Optimized the kernel launch process when solving the differential equations. Now if the number of epsilon values N1 is less than the number of threads N2, it will launch N1 kernels only.
- - Optimized the choice of expansion point in SolveIntegralsGaugeLink.
- - Removed option for reducer "Kira": "PermutationOrder", since it is applied by default in Kira 3.
+ - Optimized the organization of black-box functions. Now BlackBoxAMFlow and SolveIntegrals works for linear propagators too. The old name SolveIntegralsGaugeLink is still accepted.
+ - Removed reducer options for "Kira": "PermutationOrder", "MasterRank", "MasterDot".
 
 v1.2
 ====
