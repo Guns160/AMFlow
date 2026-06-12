@@ -945,7 +945,7 @@ powers = RegionPower[integrals, region];
 integrands = BoundaryIntegrands[integrals, border, region];
 boundary = BoundaryIntegrals[integrands];
 DebugPrint[region -> integrands];
-DebugPrint[region -> integrals];
+DebugPrint[region -> boundary];
 Table[
 prop = boundary[[i, 1]];
 allintegrals = DeleteDuplicates[Keys/@Flatten[boundary[[i,2]],2]];
@@ -1232,7 +1232,7 @@ WithGlobalVariables[
 DefineGlobalVariables[AMFSystemRead[sysid, "Config"]];
 boundaries = Join@@Table[
 Print[StringTemplate["AMFSystemBoundaryCondition: region `1` with transformation `2`."][ToStringInput[i], ToStringInput[ExplicitRetionRule[regions[[i]]]]]];
-reduce = ReduceBoundary[demi, border[[i]], regions[[i]], AMFSystemPathTo[sysid, "BoundaryReduce"]];
+reduce = If[Max[border[[i]]] < 0, {}, ReduceBoundary[demi, border[[i]], regions[[i]], AMFSystemPathTo[sysid, "BoundaryReduce"]]];
 Print[StringTemplate["AMFSystemBoundaryCondition: region `1` finished."][ToStringInput[i]]];
 reduce, {i, Length[regions]}];
 AMFSystemWrite[sysid, "Boundary", boundaries]]];
