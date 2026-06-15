@@ -55,10 +55,6 @@ SetReductionOptions
 	"DeleteBlackBoxDirectory" - A parameter that indicates whether the temporary working directory for reduction jobs should be deleted or not when the jobs are done. False by default.
 
 SetReducerOptions ("FiniteFlow+LiteRed" used)
-
-	"ExcludeLevel" - A non-negative integer that specifies the level of exclusion when identifying master integrals. 0 by default.
-
-	"CriticalMasters" - Maxiaml number of master integrals allowed for the reduction jobs. 1000 by default.
 	
 	"MaxPrime" - Maximal number of prime numbers allowed to reconstruct rational numbers. 200 by default.
 

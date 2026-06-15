@@ -8,9 +8,9 @@ Bug fixes
 New features
 ------------
  - Added an alternative recursion mode known as the Feynman trick [arXiv:2206.14790]. This mode typically offers better performance, at the cost of less stable evaluations in physical regions. It can be activated via: SetAMFOptions["RecursionMode" -> "FT"]. Please note that only evaluations in the Euclidean region are guaranteed to be correct.
- - New option: "FTMode". This option is related to the "FT" recursion mode. It instructs AMFlow on how to choose potentially favorable pairs of propagators for Feynman parameter insertion. The default value is {"Linear", "Branch", "All"}, where "Linear" favors pairs of linear propagators, "Branch" favors propagators on the same branch, and "All" imposes no preference. Users can modify this option via: SetAMFOptions["FTMode" -> {mode1, mode2, ...}];
- - Added a C++ differential equation solver, which is now the default solver. Users can restore the traditional Mathematica solver by setting: SetAMFOptions["DESolver" -> "MMA"];
- - New option: "ExtraWorkingPre". This option allows users to increase the internally used working precision. If the suggested working precision is p0, the actual working precision becomes p0*(1+x), where x is the user-defined parameter. The default value is 0.
+ - New option: "FTMode". This option is related to the "FT" recursion mode. It instructs AMFlow on how to choose potentially favorable pairs of propagators for Feynman parameter insertion. The default value is {"Linear", "Branch", "All"}, where "Linear" favors pairs of linear propagators, "Branch" favors propagators on the same branch, and "All" imposes no preference. Users can modify this option via: SetAMFOptions["FTMode" -> {mode1, mode2, ...}].
+ - Added a C++ differential equation solver, which is now the default solver. Users can restore the traditional Mathematica solver by setting: SetAMFOptions["DESolver" -> "MMA"].
+ - New option: "ExtraWorkingPre". This option allows users to increase the internally used working precision. If the suggested working precision is p0, the actual working precision becomes p0*(1+x), where x is the option value for "ExtraWorkingPre". The default value is 0.
  - Updated IBP interface to support Kira 3. Note that Kira 2.x is no longer supported.
  - New option for "Kira": "UseMaximalCut". This option controls whether Kira uses maximal cuts to detect master integrals. It is True by default.
  - New option for "Kira": "ProbeLevel". This option determines the number of probe integrals used for detecting master integrals. A higher value increases the size of the probe set. Default value: 1.
@@ -26,6 +26,7 @@ Other changes
  - Optimized the behaviour after (interactive) abort. Now the input 'AMFlowInfo[xxx]' will remain unchanged even if the calculation is aborted.
  - Optimized the kernel launch process when solving the differential equations. Now if the number of epsilon values N1 is less than the number of threads N2, it will launch N1 kernels only.
  - Optimized the organization of black-box functions. Now BlackBoxAMFlow and SolveIntegrals works for linear propagators too. The old name SolveIntegralsGaugeLink is still accepted.
+ - Removed reducer options for "FiniteFlow+LiteRed": "ExcludeLevel", "CriticalMasters".
  - Removed reducer options for "Kira": "PermutationOrder", "MasterRank", "MasterDot".
 
 v1.2
