@@ -183,7 +183,7 @@ Coefficient[fit,eps,leading+Range[0,Length@rule-1]]
 (*exp should have at least one row*)
 EvaluateExpansion[exp_, x0_]:=Fold[Inner[Times, #2, #1, Plus]&, exp, {Prepend[Power[Log[x0], Range[Length[exp]-1]], 1], Power[x0, Range[0, Length[exp[[1]]]-1]]}];
 Attributes[EvaluateAsymptoticExpansion] = {Listable};
-EvaluateAsymptoticExpansion[mu_ -> exp_, x0_]:=Power[x0, AMFN[mu]]*EvaluateExpansion[exp, x0];
+EvaluateAsymptoticExpansion[mu_ -> exp_, x0_, pres_ : 1] := If[pres === -1, Power[-I, AMFN[2 * mu]] * Power[-x0, AMFN[mu]] , Power[x0, AMFN[mu]]]*EvaluateExpansion[exp, x0];
 
 
 PickElement[list_,order_]:=If[order>Length@list-1,0,list[[order+1]]];
@@ -207,6 +207,7 @@ MapRationalExpansion[nummap_, demap_, expansions_]:=InnerRationalExpansion[numma
 
 
 ToStringInput[exp_] := ToString[exp, InputForm, NumberMarks -> False];
+StringDeleteQuote[string_] := StringDelete[string, "\""];
 
 
 (* ::Subsubsection::Closed:: *)
@@ -299,7 +300,8 @@ beh/@Range[Length[blocks]]
 ];
 
 
-FindBehavior[de_, x0_ : 0] := If[Solver === "CPP", ToExpression[findbehavior[Sequence @@ ToStringInput /@ {de, AMFN[x0], WSTPOptions[Null, 1, eta, {}]}]], AMFPrint["FindBehavior: this function has not been implemented for this DE-solver yet" -> Solver]; Abort[]];
+ToHigherPre[x_] := Block[{$MinPrecision, $MaxPrecision, hprec = Max[WorkingPre, 3 * RationalizePre, 300]}, ToStringInput[N[x, hprec]]];
+FindBehavior[de_, x0_ : 0] := If[Solver === "CPP", ToExpression[findbehavior[Sequence @@ MapAt[StringDeleteQuote, ToStringInput /@ {de, ToHigherPre[x0], WSTPOptions[Null, 1, eta, {}]}, 2]]], AMFPrint["FindBehavior: this function has not been implemented for this DE-solver yet" -> Solver]; Abort[]];
 
 
 PoincareRank[mat_]:=Max@Exponent[mat//Denominator,eta,Min]-1;
@@ -825,11 +827,18 @@ ini = If[bcregion==={}, region, Min[Keys[bcregion]-region]+region];
 
 
 (*select only nonzero elements to be compatible with the MMA solver; this is safe, since the CPP solver will treat the missing input as zeroes*)
-SelectBCS[bcs_, min_] := Block[{region}, region = Select[UnionBCS[bcs], IntegerQ[Keys[#] - min] && Values[#] =!= 0&]; Riffle[Together[Keys[region] - min], AMFN[Values[region]]]];
-ConvertBCS[bcs_] := Block[{powers, bmap},
+SelectBCS[bcs_, min_, drop_] := Block[{region}, region = Select[UnionBCS[bcs], IntegerQ[Keys[#] - min] && !(drop && Values[#] === 0)&]; Riffle[Together[Keys[region] - min], AMFN[Values[region]]]];
+ConvertBCS[bcs_, drop_ : True] := Block[{powers, bmap},
 powers = Min /@ GatherBy[Flatten[Keys[bcs]], # - Floor[Re[#]]&];
-bmap = Table[SelectBCS[#, power]& /@ bcs, {power, powers}]; 
+bmap = Table[SelectBCS[#, power, drop]& /@ bcs, {power, powers}]; 
 {powers, bmap}];
+
+
+ConvertGBCS[bcs_] := Block[{powers, bmap},
+{powers, bmap} = ConvertBCS[bcs, False];
+bmap = Map[If[# === {}, {}, Riffle[#, 0, {1, Length[#] * 3/2, 3}]]&, bmap, {2}];
+{powers, bmap}
+];
 
 
 (* ::Subsubsection::Closed:: *)
@@ -1246,13 +1255,13 @@ vsets
 
 
 SolveAsyExp[sysid_] := Block[{}, AsyExp[sysid] = If[Solver === "CPP", ToExpression[singularmatching[Sequence @@ ToStringInput /@ {Null, AMFN[BC[sysid]], 0, AMFN[P[sysid]], WSTPOptions[sysid, 1, eta, {}]}]], CalcZero[DE[sysid], BC[sysid], AMFN[P[sysid]]]];];
-SolveAsyExp[sysid_, x0_, pres_ : 1] := Block[{}, AsyExp[sysid] = If[Solver === "CPP", ToExpression[singularmatching[Sequence @@ ToStringInput /@ {Null, AMFN[BC[sysid]], AMFN[x0], AMFN[P[sysid]], WSTPOptions[sysid, pres, eta, {}]}]], AMFPrint["SolveAsyExp: this function has not been implemented for this DE-solver yet" -> Solver]; Abort[]];];
+SolveAsyExp[sysid_, x0_, pres_ : 1] := Block[{}, AsyExp[sysid] = If[Solver === "CPP", ToExpression[singularmatching[Sequence @@ MapAt[StringDeleteQuote, ToStringInput /@ {Null, AMFN[BC[sysid]], ToHigherPre[x0], AMFN[P[sysid]], WSTPOptions[sysid, pres, eta, {}]}, 3]]], AMFPrint["SolveAsyExp: this function has not been implemented for this DE-solver yet" -> Solver]; Abort[]];];
 SolveRegExp[sysid_, x0_] := Block[{}, RegExp[sysid] = If[Solver === "CPP", ToExpression[regularmatching[Sequence @@ ToStringInput /@ {Null, AMFN[BC[sysid]], AMFN[x0], AMFN[P[sysid]], WSTPOptions[sysid, 1, eta, {}]}]], (0 /. CalcZero[DE[sysid] /. eta -> eta + x0, BC[sysid], AMFN[P[sysid] - x0]])[[All, 1]]];];
 
 
-BoundaryInput[sysid_, x0_] := If[Solver === "CPP", SortBy[Block[{BC = "BC"}, ToExpression[inputorder[Sequence @@ ToStringInput /@ {Null, AMFN[x0], WSTPOptions[sysid, 1, eta, {}]}]]], First], AMFPrint["BoundaryInput: this function has not been implemented for this DE-solver yet" -> Solver]; Abort[]];
+BoundaryInput[sysid_, x0_] := If[Solver === "CPP", SortBy[Block[{BC = "BC"}, ToExpression[inputorder[Sequence @@ MapAt[StringDeleteQuote, ToStringInput /@ {Null, ToHigherPre[x0], WSTPOptions[sysid, 1, eta, {}]}, 2]]]], First][[All, 1;;2]], AMFPrint["BoundaryInput: this function has not been implemented for this DE-solver yet" -> Solver]; Abort[]];
 BoundaryInput[sysid_, x0_, eps0_] := BoundaryInput[sysid, x0] /. "BC"[a___] :> "BC" @@ FitBehavior[{a}, eps0];
-CalcAsyExp[sysid_] := Block[{powers, bmap}, {powers, bmap} = ConvertBCS[If[P[sysid] === Infinity, ReverseBCS /@ BC[sysid], BC[sysid]]]; AsyExp[sysid] = If[Solver === "CPP", ToExpression[singularexpansion[Sequence @@ ToStringInput /@ {Null, If[P[sysid] === Infinity, -powers, powers], AMFN[bmap], AMFN[P[sysid]], WSTPOptions[sysid, 1, eta, {}]}]], AMFPrint["CalcAsyExp: this function has not been implemented for this DE-solver yet" -> Solver]; Abort[]];];
+CalcAsyExp[sysid_] := Block[{powers, bmap}, {powers, bmap} = ConvertGBCS[If[P[sysid] === Infinity, ReverseBCS /@ BC[sysid], BC[sysid]]]; AsyExp[sysid] = If[Solver === "CPP", ToExpression[singulargeneral[Sequence @@ MapAt[StringDeleteQuote, ToStringInput /@ {Null, If[P[sysid] === Infinity, -powers, powers], AMFN[bmap], ToHigherPre[P[sysid]], WSTPOptions[sysid, 1, eta, {}]}, 4]]], AMFPrint["CalcAsyExp: this function has not been implemented for this DE-solver yet" -> Solver]; Abort[]];];
 CalcRegExp[sysid_] := Block[{}, RegExp[sysid] = If[Solver === "CPP", ToExpression[regularexpansion[Sequence @@ ToStringInput /@ {Null, AMFN[BC[sysid]], AMFN[P[sysid]], WSTPOptions[sysid, 1, eta, {}]}]], Calcx1x2[NHEquationsNum[NHEquations[DE[sysid], "Regular"]], BC[sysid], AMFN[P[sysid]]]];];
 
 

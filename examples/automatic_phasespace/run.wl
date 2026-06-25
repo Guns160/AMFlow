@@ -9,7 +9,7 @@ Get[FileNameJoin[{current, "..", "..", "AMFlow.m"}]];
 SetReductionOptions["IBPReducer" -> "Kira"];
 
 
-(*set reduction mode for kira, could be "Kira", "FireFly", "Mixed" and "NoFactorScan", "Kira" by default*)
+(*set reduction mode for kira, could be "Kira", "FireFly", "Mixed", "NoFactorScan" and "Ratracer" (needs installation); "Kira" by default*)
 (*each reducer has its own options, defined in reducer/interface.m*)
 SetReducerOptions["ReductionMode" -> "FireFly"];
 

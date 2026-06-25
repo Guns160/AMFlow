@@ -28,6 +28,7 @@ Other changes
  - Optimized the organization of black-box functions. Now BlackBoxAMFlow and SolveIntegrals works for linear propagators too. The old name SolveIntegralsGaugeLink is still accepted.
  - Removed reducer options for "FiniteFlow+LiteRed": "ExcludeLevel", "CriticalMasters".
  - Removed reducer options for "Kira": "PermutationOrder", "MasterRank", "MasterDot".
+ - Added an example 'differential_equation_solver_cpp' to introduce basis usage of the C++ DE solver.
 
 v1.2
 ====

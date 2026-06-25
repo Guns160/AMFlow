@@ -1,0 +1,16 @@
+Job: RegularExpansion             # job type
+DiffEq: ../input_files/diffeq     # path to DEQ
+Solution: sol                     # path to output
+BoundaryValue: bc                 # path to BC
+ExpansionPoint: 0.5               # boundary point
+
+# options
+WorkingPre: 180
+XOrder: 360
+RationalizePre: 100
+ExtraXOrder: 30
+RunLength: 1000
+Direction: NegIm
+Variable: eta
+Numeric: 
+  eps: 101/9999900

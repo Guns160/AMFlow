@@ -334,7 +334,7 @@ sparas = If[# < 0, 0, #]& /@ (secinfo[[2]] + nprops - Max[nprops]);
 dparas = If[# < 0, 0, #]& /@ (secinfo[[3]] + nprops - Max[nprops]);
 SortSeeds @ GeneralizedTranspose[{all, sparas, dparas}]];
 AllSeeds[infolist_] := Block[{seeds = {}}, If[!CoveredBySeedsQ[seeds, #], seeds = UnionSeeds[seeds, SectorSeeds[#]]]& /@ infolist; seeds];
-UpgradeSectorInfo[seeds_, secinfo_] := Block[{posi}, If[!CoveredBySeedsQ[seeds, secinfo], secinfo, posi = Position[seeds[[All, 1]], secinfo[[1]]][[1, 1]]; seeds[[posi]] + If[seeds[[posi, 2]] - secinfo[[2]] < seeds[[posi, 3]] - secinfo[[3]], {0, 1, 0}, {0, 0, 1}]]];
+UpgradeSectorInfo[seeds_, secinfo_] := Block[{posi}, If[!CoveredBySeedsQ[seeds, secinfo], secinfo, posi = Position[seeds[[All, 1]], secinfo[[1]]][[1, 1]]; seeds[[posi]] + If[seeds[[posi, 2]] - secinfo[[2]] <= seeds[[posi, 3]] - secinfo[[3]], {0, 1, 0}, {0, 0, 1}]]];
 UpgradeSeeds[seeds_, integrals_] := UnionSeeds[seeds, AllSeeds[UpgradeSectorInfo[seeds, #]& /@ SortSeeds[SectorInfo /@ GatherBy[integrals, JSector]]]];
 
 
