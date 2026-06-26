@@ -19,9 +19,6 @@ NJOBS=""  # Number of parallel jobs (empty = use nproc)
 BUILD_DESOLVER="yes"
 BUILD_LINK="yes"
 
-# GitHub repo for prebuilt binaries testing
-GITHUB_REPO="huangrj522/amflow-cpp"
-
 # Colors
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -944,89 +941,57 @@ try_prebuilt() {
         return 1
     fi
 
-    local os_suffix="${OS_TYPE}-${ARCH}"
-    # Private github repo for testing - replace with actual repo and release URL when available
-    local api_url="https://github.com/${GITHUB_REPO}/releases/download/latest"
-    local dl_url="${api_url}/desolver-${os_suffix}-binaries"
-
-    # Modify release_url when the release is published
-    local dl_url="https://gitlab.com/multiloop-pku/amflow/-/package_files/314791094/download"
-
-    log_info "Checking for prebuilt binaries..."
-
-    local tmp="/tmp/amflow-bin-$$"
-    mkdir -p "$tmp"
-
-    USER="abc" # Diabled local tests for release. Set to "huang" to enable local testing.
-    # If it's me, use gh release download API to get the actual asset URL (handles redirects and API changes)
-    if [ $USER = "huang" ]; then
-        gh release download latest --repo "$GITHUB_REPO" --pattern "desolver-${os_suffix}-binaries" -O "$tmp/desolver" 2>/dev/null
-    else
-        # For others, try direct download. If this fails (network/timeout), `set -e`
-        # will abort — otherwise the file check below catches 404/HTML and falls back.
-        if ! download "$dl_url" "$tmp/desolver"; then
-            log_warn "Prebuilt desolver download failed, will build from source"
-            return 1
-        fi
-    fi
-
-    # Check if desolver is a binary (not an HTML error page or something)
-    if ! file "$tmp/desolver" | grep -q 'ELF'; then
-        log_warn "No available prebuilt desolver or failed to download, building from source"
+    # Prebuilt binaries are only shipped in ./bin for Linux; macOS builds from source.
+    if [ "$OS_TYPE" != "linux" ]; then
+        log_info "No prebuilt binaries for $OS_TYPE, building from source"
         return 1
     fi
 
-    chmod +x "$tmp/desolver"
-    cp "$tmp/desolver" "$SCRIPT_DIR/desolver"
+    local bin_dir="${SCRIPT_DIR}/bin"
+    local desolver_src="${bin_dir}/desolver-${ARCH}"
+    local link_src="${bin_dir}/link-${ARCH}"
 
-    # Check if static
-    if [ "$OS_TYPE" = "macos" ]; then
-        log_info "Prebuilt desolver is macOS binary"
-    else
-        if ldd "$SCRIPT_DIR/desolver" 2>&1 | grep -q "not a dynamic"; then
-            log_info "Prebuilt desolver is static"
-        else
-            log_warn "Prebuilt desolver is not fully static"
-        fi
-    fi
-
-    log_info "Prebuilt desolver installed"
-
-    # Try to fetch link binary
-    local link_dl_url="${api_url}/link-${os_suffix}-binaries"
-    local link_dl_url="https://gitlab.com/multiloop-pku/amflow/-/package_files/314791210/download"
-
-    if [ $USER = "huang" ]; then
-        gh release download latest --repo "$GITHUB_REPO" --pattern "link-${os_suffix}-binaries" -O "$tmp/link" 2>/dev/null
-    else
-        # Fall back to source build if the prebuilt is missing or unreachable.
-        if ! download "$link_dl_url" "$tmp/link"; then
-            log_warn "Prebuilt link download failed, will build from source"
-            return 1
-        fi
-    fi
-
-    # Check if link is a binary (not an HTML error page or something)
-    if ! file "$tmp/link" | grep -q 'ELF'; then
-        log_warn "No available prebuilt link or failed to download, building from source"
+    if [ ! -f "$desolver_src" ] || [ ! -f "$link_src" ]; then
+        log_warn "Prebuilt binaries not found in $bin_dir (need: desolver-${ARCH}, link-${ARCH}), building from source"
         return 1
     fi
 
-    chmod +x "$tmp/link"
-    cp "$tmp/link" "$SCRIPT_DIR/link"
+    log_info "Installing prebuilt binaries from $bin_dir"
+    cp "$desolver_src" "$SCRIPT_DIR/desolver"
+    cp "$link_src" "$SCRIPT_DIR/link"
+    chmod +x "$SCRIPT_DIR/desolver" "$SCRIPT_DIR/link"
 
-    # Check link dependencies
+    # Reject anything that isn't a real ELF binary (catches truncated copies, etc.)
+    if ! file "$SCRIPT_DIR/desolver" | grep -q 'ELF'; then
+        log_warn "Prebuilt desolver is not a valid ELF binary, building from source"
+        rm -f "$SCRIPT_DIR/desolver" "$SCRIPT_DIR/link"
+        return 1
+    fi
+    if ! file "$SCRIPT_DIR/link" | grep -q 'ELF'; then
+        log_warn "Prebuilt link is not a valid ELF binary, building from source"
+        rm -f "$SCRIPT_DIR/desolver" "$SCRIPT_DIR/link"
+        return 1
+    fi
+
+    # Check if desolver is fully static
+    if ldd "$SCRIPT_DIR/desolver" 2>&1 | grep -q "not a dynamic"; then
+        log_info "Prebuilt desolver is static"
+    else
+        log_warn "Prebuilt desolver is not fully static"
+    fi
+
+    # Check link dependencies — fall back to source build if anything is missing
     local deps_output=$(check_deps "$SCRIPT_DIR/link" 2>&1 || echo "check failed")
     if echo "$deps_output" | grep -q "not found"; then
         log_warn "link has missing dependencies:"
         echo "$deps_output" | grep "not found"
-        echo "building link from source to resolve dependencies"
+        log_warn "building link from source to resolve dependencies"
+        rm -f "$SCRIPT_DIR/desolver" "$SCRIPT_DIR/link"
         return 1
-    else
-        log_info "link binary OK (deps check passed)"
     fi
+    log_info "link binary OK (deps check passed)"
 
-    rm -rf "$tmp"
+    log_info "Prebuilt desolver and link installed"
     return 0
 }
 

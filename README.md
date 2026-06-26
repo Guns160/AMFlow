@@ -87,7 +87,7 @@ This package defaults to use the C++ backend for `DESolver.m`. However, the user
 
 #### Quick Start (auto_install.sh)
 
-If internet access is available, the `auto_install.sh` script will automatically install the required dependencies, download or build the binaries, and check if they work.
+If internet access is available, the `auto_install.sh` script will automatically install the required dependencies, copy from `diffeq_solver/bin` or build the binaries, and check if they work.
 ```bash
 cd diffeq_solver && chmod +x auto_install.sh
 sudo ./auto_install.sh    # or ./auto_install.sh --no-sudo
@@ -113,8 +113,7 @@ The user can also specify a custom prefix:
 ./auto_install.sh --no-sudo --deps-prefix /path/to/install
 ```
 
-The script will attempt to download prebuilt `desolver` and `link` binaries first before building from source. The binaries are fetched from the [releases page](https://gitlab.com/multiloop-pku/amflow/-/releases/2.0/). Currently, the binaries are only available for Linux (x86-64).
-<!-- - macOS (x86-64, ARM64) -->
+The script will attempt to use prebuilt `desolver` and `link` binaries first before building from source. Currently, the binaries are only available for Linux (x86-64).
 
 #### Building from Source
 
