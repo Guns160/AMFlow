@@ -1,0 +1,16 @@
+Job: AMFlow
+DiffEq: diffeq
+Solution: sol
+Pattern: powers
+BoundaryExpansion: bmap
+EpsList: epslist
+NThread: 4
+
+WorkingPre: 72
+XOrder: 100
+RationalizePre: 100
+ExtraXOrder: 20
+RunLength: 1000
+Direction: NegIm
+Prescription: 1
+Variable: eta
