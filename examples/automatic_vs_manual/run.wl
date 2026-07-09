@@ -39,13 +39,14 @@ Put[auto, FileNameJoin[{current, "auto"}]];
 (*manual computation*)
 (*suggested configuration in SolveIntegrals, can be regenerated using GenerateNumericalConfig*)
 (*of course users can define their own configurations without using this function*)
-{epslist, workingpre, xorder} = GenerateNumericalConfig[precision, epsorder];
+{epslist, workingpre, xorder, exorder, leading} = GenerateNumericalConfig[precision, epsorder];
 
 
 (*set options for auxiliary mass flow*)
 (*"WorkingPre": working precision for numerical evaluations, 100 by default*)
 (*"XOrder": truncated order of eta expansion during the evaluation, 100 by default*)
-SetAMFOptions["WorkingPre" -> workingpre, "XOrder" -> xorder];
+(*"ExtraXOrder": extra order for some internal algorithms, 30 by default*)
+SetAMFOptions["WorkingPre" -> workingpre, "XOrder" -> xorder, "ExtraXOrder" -> exorder];
 
 
 (*compute target integrals at give eps values*)
@@ -54,7 +55,6 @@ soleps = BlackBoxAMFlow[target, epslist];
 
 
 (*fit the expansion of target integrals*)
-leading = -4;
 exp = FitEps[epslist, #, leading]&/@Values[soleps];
 man = Thread[Keys[soleps] -> Chop@N[Normal@Series[exp, {eps, 0, leading+epsorder}], precision]];
 

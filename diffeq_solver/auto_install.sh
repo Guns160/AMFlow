@@ -649,7 +649,7 @@ add_to_path() {
     [ -f "$HOME/.bashrc" ] && rc="$HOME/.bashrc"
     [ -f "$HOME/.zshrc" ] && rc="$HOME/.zshrc"
     [ -n "$rc" ] && ! grep -q "$dir" "$rc" 2>/dev/null && echo "export PATH=\"$dir:\$PATH\"" >> "$rc"
-    source "$rc" 2>/dev/null
+    #source "$rc" 2>/dev/null
 
 }
 

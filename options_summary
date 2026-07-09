@@ -36,11 +36,11 @@ SetAMFOptions
 
 	"SplitTarget" - Whether split target integrals into different top sectors. True by default.
 
-	"RecursionMode" -  Specify the recursion mode. Available modes include "AMFlow" and "FT". "AMFlow" by default.
+	"RecursionMode" -  Specify the recursion mode. Available modes include "AMF" and "FT". "AMF" by default.
 
 	"DebugMode" - Whether use debug mode. False by default.
 
-	"FTMode" - A list of built-in or user-defined keywords which specify the preferred scheme of inserting Feynman parameter. Built-in keywords include "Linear", "Branch", "All" and "Trivial". {"Linear", "Branch", "All"} by default.
+	"FTMode" - A list of built-in or user-defined keywords which specify the preferred scheme of inserting Feynman parameter in "FT" recursion mode. Built-in keywords include "Linear", "Branch", "All" and "Trivial". {"Linear", "Branch", "All"} by default.
 
 SetReductionOptions
 	

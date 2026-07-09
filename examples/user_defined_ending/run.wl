@@ -26,11 +26,11 @@ preferred = {};
 {masters, rules} = BlackBoxReduce[target, preferred];
 
 
-(*automatically define the list of eps-values, truncated order and working precision for following numerical evaluations*)
+(*automatically define the list of eps-values, truncated order, working precision, extra order and leading order of eps-expansions for following numerical evaluations*)
 precision = 50;
 epsorder = 5;
-{epslist, xorder, wkpre} = GenerateNumericalConfig[precision, epsorder];
-SetAMFOptions["XOrder" -> xorder, "WorkingPre" -> wkpre];
+{epslist, xorder, wkpre, exorder, leading} = GenerateNumericalConfig[precision, epsorder];
+SetAMFOptions["XOrder" -> xorder, "WorkingPre" -> wkpre, "ExtraXOrder" -> exorder];
 
 
 (*SetAMFOptions["EndingScheme" \[Rule] {keyword1, keyword2,...}], default (built-in) keywords: {"Tradition", "Cutkosky", "SingleMass", "Trivial"}*)
@@ -81,7 +81,6 @@ sol = AMFSystemsSolution[sysids, epslist];
 
 
 (*fit the expansion of master integrals and obtain final results for target integrals*)
-leading = -2;
 values = Transpose@MapThread[(Values[rules]/.eps->#1) . #2&, {epslist, Transpose[masters/.sol]}];
 exp = FitEps[epslist, #, leading]&/@values;
 final = Thread[Keys[rules] -> Chop@N[Normal@Series[exp, {eps, 0, leading+epsorder}], precision]];
@@ -91,7 +90,7 @@ final = Thread[Keys[rules] -> Chop@N[Normal@Series[exp, {eps, 0, leading+epsorde
 Put[final, FileNameJoin[{current, "final_Tradition"}]];
 
 
-(*next we try to define a new ending scheme named "usr", which has an additional ending at one-loop massless bubble integrals*)
+(*next we try to define a new ending scheme named "user", which has an additional ending at one-loop massless bubble integrals*)
 (*built-in schemes: "Tradition", "Cutkosky", "SingleMass", "Trivial"*)
 SetAMFOptions["EndingScheme" -> {"user"}];
 
@@ -126,7 +125,7 @@ AMFSystemRead[2, "Preferred"][[3]]
 
 
 (*write the results of integrals to system 2*)
-AMFSystemWrite[2, "Solution", {j[box1,1,0,1,0] -> Gamma[1-eps]^2Gamma[eps]/Gamma[2-2eps]/.eps->epslist}]
+AMFSystemWrite[2, "Solution", {j[box1,1,1,0,0] -> Gamma[1-eps]^2Gamma[eps]/Gamma[2-2eps]/.eps->epslist}]
 
 
 (*read the information of integrals for system 3*)
@@ -140,7 +139,6 @@ sol = AMFSystemsSolution[sysids, epslist];
 
 
 (*fit the expansion of target integrals*)
-leading = -2;
 values = Transpose@MapThread[(Values[rules]/.eps->#1) . #2&, {epslist, Transpose[masters/.sol]}];
 exp = FitEps[epslist, #, leading]&/@values;
 final2 = Thread[Keys[rules] -> Chop@N[Normal@Series[exp, {eps, 0, leading+epsorder}], precision]];

@@ -259,7 +259,7 @@ Print[MinusString[50]];
 ];
 
 
-Options[SetAMFOptions] = {"AMFMode" -> {"Prescription", "Mass", "Propagator"}, "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass", "Trivial"}, "D0" -> 4, "WorkingPre" -> 100, "ExtraWorkingPre" -> 0, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 30, "LearnXOrder" -> -1, "TestXOrder" -> 5, "RationalizePre" -> 100, "RunLength" -> 1000, "UseCache" -> False, "SkipReduction" -> False, "RefineBasis" -> False, "DESolver" -> "CPP", "CacheName" -> "cache", "SplitTarget" -> True, "RecursionMode" -> "AMFlow", "DebugMode" -> False, "FTMode" -> {"Linear", "Branch", "All"}};
+Options[SetAMFOptions] = {"AMFMode" -> {"Prescription", "Mass", "Propagator"}, "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass", "Trivial"}, "D0" -> 4, "WorkingPre" -> 100, "ExtraWorkingPre" -> 0, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 30, "LearnXOrder" -> -1, "TestXOrder" -> 5, "RationalizePre" -> 100, "RunLength" -> 1000, "UseCache" -> False, "SkipReduction" -> False, "RefineBasis" -> False, "DESolver" -> "CPP", "CacheName" -> "cache", "SplitTarget" -> True, "RecursionMode" -> "AMF", "DebugMode" -> False, "FTMode" -> {"Linear", "Branch", "All"}};
 SetAMFOptions[opt___]:=Block[{},
 If[MemberQ[Keys[{opt}], "AMFMode"], $AMFMode = "AMFMode"/.{opt}];
 If[MemberQ[Keys[{opt}], "EndingScheme"], $EndingScheme = "EndingScheme"/.{opt}];
@@ -1552,7 +1552,7 @@ GetFile[FileNameJoin[{dir, "solution"}]]
 
 
 (* ::Subsection::Closed:: *)
-(*Feynman trick*)
+(*Hidding-Usovitsch approach*)
 
 
 FTSystemNextID[target_] := Block[{wkdir, sysid = 1},
@@ -1628,19 +1628,19 @@ Print[StringTemplate["FTSystemFindBestPair: best pair determined in ``s."][Ceili
 FTSystemPrintConfig[sysid_] := WithGlobalVariables[DefineGlobalVariables[GetFile[FileNameJoin[{$FTDirectory, ToStringInput[sysid], "config_combined"}]]]; PrintGlobalVariables[]];
 
 
-FTSystemReduceCombinedIntegrals[sysid_] := WithGlobalVariables @ Block[{wkdir, fttarget, target, time1, reddir, red, time2},
+FTSystemReduceCombinedIntegrals[sysid_] := WithGlobalVariables @ Block[{wkdir, FTtarget, target, time1, reddir, red, time2},
 wkdir = FileNameJoin[{$FTDirectory, ToStringInput[sysid]}];
-If[!FileExistsQ[FileNameJoin[{wkdir, "ftinfo"}]],
-fttarget = GetFile[FileNameJoin[{wkdir, "target_combined"}]];
+If[!FileExistsQ[FileNameJoin[{wkdir, "FTinfo"}]],
+FTtarget = GetFile[FileNameJoin[{wkdir, "target_combined"}]];
 DefineGlobalVariables[GetFile[FileNameJoin[{wkdir, "config_combined"}]]];
-target = IntegralsIn[fttarget];
+target = IntegralsIn[FTtarget];
 Print[StringTemplate["FTSystemReduceCombinedIntegrals: reducing `` target integrals."][Length[target]]];
 time1 = AbsoluteTime[];
 reddir = FileNameJoin[{wkdir, "reduction"}];
 red = If[$RefineBasis === True, ReduceToRefinedBasis[target, reddir], BlackBoxReduce[target, {}, reddir]];
-fttarget[[All, 2]] = fttarget[[All, 2]] /. Thread[Keys[red[[2]]] -> (Dot[#, red[[1]]]& /@ Values[red[[2]]])];
+FTtarget[[All, 2]] = FTtarget[[All, 2]] /. Thread[Keys[red[[2]]] -> (Dot[#, red[[1]]]& /@ Values[red[[2]]])];
 PutFile[red[[1]], FileNameJoin[{wkdir, "masters_red"}]];
-PutFile[fttarget, FileNameJoin[{wkdir, "ftinfo"}]];
+PutFile[FTtarget, FileNameJoin[{wkdir, "FTinfo"}]];
 time2 = AbsoluteTime[];
 Print[StringTemplate["FTSystemReduceCombinedIntegrals: target integrals reduced to `` master integrals in ``s."][Length[red[[1]]], Ceiling[time2 - time1]]]];
 ];
@@ -1655,7 +1655,7 @@ Print["FTSystemDifferentialEquation: preparing differential equations."];
 time1 = AbsoluteTime[];
 deq = BlackBoxDiffeq[redmas, {$Eta}, FileNameJoin[{wkdir, "diffeqsetup"}]];
 If[!ContainsAll[deq[[1]], redmas], Print["FTSystemDifferentialEquation: inconsistent masters" -> {redmas, deq[[1]]}]; Abort[]];
-factors = FactorList[Times @@ Flatten[Denominator[Together[{deq[[3]], Coefficient[#, deq[[1]]]& /@ GetFile[FileNameJoin[{wkdir, "ftinfo"}]][[All, 2]]}]]]][[All, 1]];
+factors = FactorList[Times @@ Flatten[Denominator[Together[{deq[[3]], Coefficient[#, deq[[1]]]& /@ GetFile[FileNameJoin[{wkdir, "FTinfo"}]][[All, 2]]}]]]][[All, 1]];
 point = 2;
 While[MemberQ[Expand[factors /. $Eta -> 1/point], 0], point++];
 PutFile[deq[[1]], FileNameJoin[{wkdir, "masters"}]];
@@ -1730,14 +1730,14 @@ template = StringToTemplate[{
 Get[`desolver`];
 epslist = Get[\"epslist\"];
 masters = Get[\"masters\"];
-ftinfo = Get[\"ftinfo\"];
+FTinfo = Get[\"FTinfo\"];
 diffeq = Get[\"diffeq\"];
 boundary = masters /. Get[\"input\"];
 point = Get[\"point\"];
 If[masters === {}, Put[Thread[# -> Table[0, Length[#], Length[epslist]]]& @ Get[\"target_origin\"], \"solution_origin\"]; Quit[]];",
 
 "sol[n_] := Block[{ntable, de, bc, name, poles, pleft, mleft, eleft, regexpleft, asyexpleft, pright, mright, eright, regexpright, asyexpright, results, posi},
-ntable = Together[Coefficient[#, masters]& /@ ftinfo[[All, 2]] /. eps -> epslist[[n]]];
+ntable = Together[Coefficient[#, masters]& /@ FTinfo[[All, 2]] /. eps -> epslist[[n]]];
 de = Together[diffeq /. eps -> epslist[[n]]];
 bc = boundary[[All, n]];
 name = ToString[n];
@@ -1747,7 +1747,7 @@ SetExpansionOptions[\"XOrder\" -> `xorder`, \"ExtraXOrder\" -> `exorder`, \"Lear
 SetRunningOptions[\"RunLength\" -> `runleng`];
 poles = GetPoles[{de, ntable}];
 
-If[ContainsAny[ftinfo[[All, 1]], {0, 2}],
+If[ContainsAny[FTinfo[[All, 1]], {0, 2}],
 LoadSystem[name, de, bc, point];
 pleft = 1/2 * Min[Abs[Select[poles, # =!= 0&]]];
 {mleft, eleft} = If[pleft < point, MatchingSegmentAnyway[poles, point, pleft], {{point}, {}}];
@@ -1756,7 +1756,7 @@ SolveAsyExp[name];
 asyexpleft = AsyExp[name];
 ClearSystem[name]];
 
-If[ContainsAny[ftinfo[[All, 1]], {1, 2}],
+If[ContainsAny[FTinfo[[All, 1]], {1, 2}],
 LoadSystem[name, -de /. eta -> 1 - eta, bc, 1 - point];
 pright = 1/2 * Min[Abs[Select[1 - poles, # =!= 0&]]];
 {mright, eright} = If[pright < 1 - point, MatchingSegmentAnyway[1 - poles, 1 - point, pright], {{1 - point}, {}}];
@@ -1765,12 +1765,12 @@ SolveAsyExp[name];
 asyexpright = AsyExp[name];
 ClearSystem[name]];
 
-results = Table[0, Length[ftinfo]];
-posi = Flatten @ Position[ftinfo[[All, 1]], 0];
+results = Table[0, Length[FTinfo]];
+posi = Flatten @ Position[FTinfo[[All, 1]], 0];
 results[[posi]] = PickZeroRuleS /@ ComputeExpansion[ntable[[posi]], 0, asyexpleft];
-posi = Flatten @ Position[ftinfo[[All, 1]], 1];
+posi = Flatten @ Position[FTinfo[[All, 1]], 1];
 results[[posi]] = PickZeroRuleS /@ ComputeExpansion[ntable[[posi]] /. eta -> 1 - eta, 0, asyexpright];
-posi = Flatten @ Position[ftinfo[[All, 1]], 2];
+posi = Flatten @ Position[FTinfo[[All, 1]], 2];
 results[[posi]] = (IntegrateAsyExp[ntable[[posi]], asyexpleft, 0, mleft[[-1]]] + IntegrateAsyExp[ntable[[posi]] /. eta -> 1 - eta, asyexpright, 0, mright[[-1]]]
  - Sum[IntegrateAsyExp[ntable[[posi]], regexpleft[[i]], eleft[[i]], mleft[[i]], mleft[[i + 1]]], {i, Length[regexpleft]}]
  - Sum[IntegrateAsyExp[ntable[[posi]] /. eta -> 1 - eta, regexpright[[i]], eright[[i]], mright[[i]], mright[[i + 1]]], {i, Length[regexpright]}]);
@@ -2003,14 +2003,14 @@ Print[StringTemplate["BlackBoxFTSingle: reducing `` target integrals."][Length[j
 {time, {masters, rules}} = AbsoluteTiming[If[$SkipReduction, {jints, Thread[jints -> GeneralizedIdentityMatrix[Length[jints]]]}, BlackBoxReduce[jints, {}, FileNameJoin[{$FTDirectory, ToStringInput[0]}]]]];
 Print[StringTemplate["BlackBoxFTSingle: target integrals reduced to `` master integrals in `1`s."][Length[masters], Ceiling[time]]];
 
-Print["BlackBoxFTSingle: constructing ft systems."];
+Print["BlackBoxFTSingle: constructing FT systems."];
 {time, sysid} = AbsoluteTiming[FTSystemsSetup[masters]];
-Print[StringTemplate["BlackBoxFTSingle: ft systems constructed in `1`s."][ToStringInput[Ceiling[time]]]];
+Print[StringTemplate["BlackBoxFTSingle: FT systems constructed in `1`s."][ToStringInput[Ceiling[time]]]];
 
-Print["BlackBoxFTSingle: solving ft systems."];
+Print["BlackBoxFTSingle: solving FT systems."];
 {time, sol} = AbsoluteTiming[FTSystemsSolution[sysid, epslist]];
 sol = Thread[Keys[rules] -> (Dot[#, masters]& /@ Values[rules] /. Join[sol, {$Eps -> epslist, 0 -> Table[0, Length[epslist]]}])];
-Print[StringTemplate["BlackBoxFTSingle: ft systems solved in `1`s."][ToStringInput[Ceiling[time]]]]][[1]];
+Print[StringTemplate["BlackBoxFTSingle: FT systems solved in `1`s."][ToStringInput[Ceiling[time]]]]][[1]];
 
 If[$DeleteBlackBoxDirectory === True, DeleteDir[$FTDirectory]];
 Print[StringTemplate["BlackBoxFTSingle: finished in `1`s."][ToStringInput[Ceiling[time]]]];
@@ -2018,7 +2018,7 @@ sol
 ];
 
 
-BlackBoxFT[jints_, epslist_, dir_ : Unevaluated[CacheDirectory["ft"]]] := Block[{targets, time, sol},
+BlackBoxFT[jints_, epslist_, dir_ : Unevaluated[CacheDirectory["FT"]]] := Block[{targets, time, sol},
 Print["BlackBoxFT: started."];
 targets = If[$SplitTarget, SplitTarget[jints], {jints}];
 time = AbsoluteTiming[
@@ -2044,7 +2044,7 @@ If[(number = Ceiling[5/2*order+2*loop]) > 100, Print["GenerateNumericalConfig: t
 exp = 1/2*loop+goal*(order+1)^-1;
 eps0 = Rationalize[N[10^-exp, MachinePrecision], 10^-exp/100];
 {eps0+Range[number]*eps0/100, Max[Ceiling[(number+2*loop)*exp], 30], -2*Length[Loop]}];
-{epslist, Ceiling[2 * (1 + $ExtraWorkingPre) * pre0], 4 * pre0, leading}
+{epslist, Ceiling[2 * (1 + $ExtraWorkingPre) * pre0], 4 * pre0, Ceiling[Max[50, 1/5 * pre0]], leading}
 ];
 
 
@@ -2053,15 +2053,15 @@ FitEps[epslist_, vlist_, leading_] := Block[{$MinPrecision = $WorkingPre, $MaxPr
 
 (*now SolveIntegrals can handle linear propagators too, but the old functions is still accepted*)
 SolveIntegralsGaugeLink[jints_, goal_, order_] := SolveIntegrals[jints, goal, order];
-SolveIntegrals[jints_, goal_, order_] := Block[{time, epslist0, $WorkingPre, $XOrder, leading, epslist, func, sol},
-Print["SolveIntegrals: please note that the option value of \"WorkingPre\" and \"XOrder\" will not affect this function at all."];
+SolveIntegrals[jints_, goal_, order_] := Block[{time, epslist0, $WorkingPre, $XOrder, $ExtraXOrder, leading, epslist, func, sol},
+Print["SolveIntegrals: please note that the option value of \"WorkingPre\", \"XOrder\" and \"ExtraXOrder\" will not affect this function at all."];
 Print["SolveIntegrals: started."];
 time = AbsoluteTiming[
-{epslist0, $WorkingPre, $XOrder, leading} = GenerateNumericalConfig[goal, order];
+{epslist0, $WorkingPre, $XOrder, $ExtraXOrder, leading} = GenerateNumericalConfig[goal, order];
 epslist = epslist0 + (4 - $D0) * 1/2;
 Print[StringTemplate["SolveIntegrals: integrals will be evaluated at `1` eps value(s) `2`."][ToStringInput[Length[epslist]], ToStringInput[epslist]]];
-Print[StringTemplate["SolveIntegrals: working precision is `1` and truncated order is `2`."][ToStringInput[$WorkingPre], ToStringInput[$XOrder]]];
-func = If[$RecursionMode === "AMFlow", BlackBoxAMFlow, BlackBoxFT];
+Print[StringTemplate["SolveIntegrals: working precision: `1`, truncated order: `2`, extra order: `3`."][ToStringInput[$WorkingPre], ToStringInput[$XOrder], ToStringInput[$ExtraXOrder]]];
+func = If[$RecursionMode === "AMF", BlackBoxAMFlow, BlackBoxFT];
 sol = func[jints, epslist];
 sol = Thread[Keys[sol] -> N[Normal @ Series[FitEps[epslist0, #, leading]& /@ Values[sol], {$Eps, 0, order + leading}], goal]]][[1]];
 Print[StringTemplate["SolveIntegrals: finished in `1`s."][ToStringInput[Ceiling[time]]]];

@@ -26,7 +26,7 @@ About the auxiliary mass flow method towards phase-space integrals:
 About the extension towards loop integrals with linear propagators:
 - Zhi-Feng Liu and Yan-Qing Ma. Automatic computation of Feynman integrals containing linear propagators via auxiliary mass flow. [Phys. Rev. D 105 (2022) 7, 074003][arXiv: 2201.11636]
 
-About the Feynman trick recursion method (for users who use "FT" recursion mode):
+About the Hidding-Usovitsch approach (for users who use the "FT" recursion mode):
 - Martijn Hidding and Johann Usovitsch. Feynman parameter integration through differential equations. [Phys. Rev. D 108 (2023) 3, 036024][arXiv: 2206.14790]
 
 IBP interfaces
@@ -74,7 +74,7 @@ If Kira is preferred, the user should first install:
  - Ratarcer (optional) (https://github.com/magv/ratracer).
 
 Then reset the variables listed in ibp_interface/Kira/install.m:
- - $KiraExecutable, as path to Kira executable, e.g., "/home/abc/kira-2.2";
+ - $KiraExecutable, as path to Kira executable, e.g., "/home/abc/kira-3.1";
  - $FermatExecutable, as path to Fermat executable, e.g., "/home/abc/ferl6/fer64";
  - $RatracerExecutable (optional), as path to Ratracer executable, e.g., "/home/abc/ratracer".
 
@@ -90,7 +90,7 @@ This package defaults to use the C++ backend for `DESolver.m`. However, the user
 If internet access is available, the `auto_install.sh` script will automatically install the required dependencies, copy from `diffeq_solver/bin` or build the binaries, and check if they work.
 ```bash
 cd diffeq_solver && chmod +x auto_install.sh
-sudo ./auto_install.sh    # or ./auto_install.sh --no-sudo
+./auto_install.sh
 ```
 
 Note that the `link` binary requires the Wolfram WSTP Developer Kit. It is typically located at:
@@ -99,27 +99,28 @@ Note that the `link` binary requires the Wolfram WSTP Developer Kit. It is typic
 
 The `auto_install.sh` may not find it if it's not in default locations. In this case, please specify its path in the `config` file.
 
-To install without sudo, use the `--no-sudo` option:
-```bash
-./auto_install.sh --no-sudo
-```
-This will:
+The script will:
 - Create a `deps/` subdirectory in `diffeq_solver/`
 - Install dependencies locally
 - Add MPSolve to your PATH via `~/.bashrc` or `~/.zshrc`
 
 The user can also specify a custom prefix:
 ```bash
-./auto_install.sh --no-sudo --deps-prefix /path/to/install
+./auto_install.sh --deps-prefix /path/to/install
 ```
 
 The script will attempt to use prebuilt `desolver` and `link` binaries first before building from source. Currently, the binaries are only available for Linux (x86-64).
+
+After the installation, it is suggested to load the updated environment variavle $PATH through
+```bash
+source ~/.bashrc # or source ~/.zshrc
+```
 
 #### Building from Source
 
 If internet access is available, the user can use the `--from-source` option to explicitly build from source:
 ```bash
-sudo ./auto_install.sh --from-source
+./auto_install.sh --from-source
 ```
 
 Otherwise, the user should first install `mpsolve` from the [MPSolve](https://github.com/robol/MPSolve) package.

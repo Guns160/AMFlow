@@ -7,7 +7,7 @@ Bug fixes
 
 New features
 ------------
- - Added an alternative recursion mode known as the Feynman trick [arXiv:2206.14790]. This mode typically offers better performance, at the cost of less stable evaluations in physical regions. It can be activated via: SetAMFOptions["RecursionMode" -> "FT"]. Please note that only evaluations in the Euclidean region are guaranteed to be correct.
+ - Added an alternative recursion mode known as the Hidding-Usovitsch method [arXiv:2206.14790]. This mode typically offers better performance, at the cost of less stable evaluations in physical regions. It can be activated via: SetAMFOptions["RecursionMode" -> "FT"]. Please note that currently only evaluations in the Euclidean region are guaranteed to be correct.
  - New option: "FTMode". This option is related to the "FT" recursion mode. It instructs AMFlow on how to choose potentially favorable pairs of propagators for Feynman parameter insertion. The default value is {"Linear", "Branch", "All"}, where "Linear" favors pairs of linear propagators, "Branch" favors propagators on the same branch, and "All" imposes no preference. Users can modify this option via: SetAMFOptions["FTMode" -> {mode1, mode2, ...}].
  - Added a C++ differential equation solver, which is now the default solver. Users can restore the traditional Mathematica solver by setting: SetAMFOptions["DESolver" -> "MMA"].
  - New option: "ExtraWorkingPre". This option allows users to increase the internally used working precision. If the suggested working precision is p0, the actual working precision becomes p0*(1+x), where x is the option value for "ExtraWorkingPre". The default value is 0.
