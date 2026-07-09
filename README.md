@@ -87,7 +87,7 @@ This package defaults to use the C++ backend for `DESolver.m`. However, the user
 
 #### Quick Start (auto_install.sh)
 
-If internet access is available, the `auto_install.sh` script will automatically install the required dependencies, copy from `diffeq_solver/bin` or build the binaries, and check if they work.
+If internet access is available, the `auto_install.sh` script will automatically install the required dependencies, build the binaries, and check if they work.
 ```bash
 cd diffeq_solver && chmod +x auto_install.sh
 ./auto_install.sh
@@ -109,21 +109,9 @@ The user can also specify a custom prefix:
 ./auto_install.sh --deps-prefix /path/to/install
 ```
 
-The script will attempt to use prebuilt `desolver` and `link` binaries first before building from source. Currently, the binaries are only available for Linux (x86-64).
-
-After the installation, it is suggested to load the updated environment variavle $PATH through
-```bash
-source ~/.bashrc # or source ~/.zshrc
-```
-
 #### Building from Source
 
-If internet access is available, the user can use the `--from-source` option to explicitly build from source:
-```bash
-./auto_install.sh --from-source
-```
-
-Otherwise, the user should first install `mpsolve` from the [MPSolve](https://github.com/robol/MPSolve) package.
+The user should first install `mpsolve` from the [MPSolve](https://github.com/robol/MPSolve) package.
 Additionally, the following dependencies are required:
 - GMP (https://gmplib.org/)
 - MPFR (https://www.mpfr.org/)
@@ -137,13 +125,12 @@ make
 ```
 to build both the C++ solver and the WSTP link executable. Use the `-j N` argument to use `N` parallel cores for building. Use `make desolver` or `make link` to build either of them.
 
-#### Verification
-
 After installation, verify everything works:
 ```bash
 cd check && chmod +x check_install.sh
 ./check_install.sh
 ```
+
 This will test:
 - MPSolve availability
 - desolver binary with the AMFlow example

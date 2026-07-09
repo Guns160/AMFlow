@@ -1,7 +1,7 @@
 /*
- * This file automatically produced by /usr/local/Wolfram/Wolfram/14.3/SystemFiles/Links/WSTP/DeveloperKit/Linux-x86-64/CompilerAdditions/wsprep from:
+ * This file automatically produced by /usr/local/Wolfram/Mathematica/13.2/SystemFiles/Links/WSTP/DeveloperKit/Linux-x86-64/CompilerAdditions/wsprep from:
  *	src/link.tm
- * wsprep Revision 19 Copyright (c) Wolfram Research, Inc. 1990-2025
+ * wsprep Revision 19 Copyright (c) Wolfram Research, Inc. 1990-2023
  */
 
 #define WSPREP_REVISION 19
