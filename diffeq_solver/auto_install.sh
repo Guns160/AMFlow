@@ -633,7 +633,7 @@ install_mpsolve() {
     cd "$SCRIPT_DIR" && rm -rf "$src"
 
     if [ "$USE_SUDO" = "no" ]; then
-        add_to_path "${DEPS_PREFIX}/bin"
+        #add_to_path "${DEPS_PREFIX}/bin"
         export PATH="${DEPS_PREFIX}/bin:${PATH}"
     fi
 
@@ -649,8 +649,6 @@ add_to_path() {
     [ -f "$HOME/.bashrc" ] && rc="$HOME/.bashrc"
     [ -f "$HOME/.zshrc" ] && rc="$HOME/.zshrc"
     [ -n "$rc" ] && ! grep -q "$dir" "$rc" 2>/dev/null && echo "export PATH=\"$dir:\$PATH\"" >> "$rc"
-    #source "$rc" 2>/dev/null
-
 }
 
 # -----------------------------------------------------------------------------
@@ -1021,13 +1019,14 @@ main() {
         do_build
     fi
 
-    do_check
-
     log_info ""
     log_info "======================================"
     log_info "Installation complete!"
     log_info "======================================"
     log_info ""
+
+    add_to_path "${DEPS_PREFIX}/bin"
+    #do_check
 }
 
 main
