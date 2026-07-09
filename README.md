@@ -87,7 +87,7 @@ This package defaults to use the C++ backend for `DESolver.m`. However, the user
 
 #### Quick Start (auto_install.sh)
 
-If internet access is available, the `auto_install.sh` script will automatically install the required dependencies, build the binaries, and check if they work.
+If internet access is available, the `auto_install.sh` script will automatically install the required dependencies and build the binaries.
 ```bash
 cd diffeq_solver && chmod +x auto_install.sh
 ./auto_install.sh
@@ -104,10 +104,18 @@ The script will:
 - Install dependencies locally
 - Add MPSolve to your PATH via `~/.bashrc` or `~/.zshrc`
 
-The user can also specify a custom prefix:
+After installation, verify everything works:
 ```bash
-./auto_install.sh --deps-prefix /path/to/install
+source ~/.bashrc # or source ~/.zshrc
+cd check && chmod +x check_install.sh
+./check_install.sh
 ```
+This will test:
+- MPSolve availability
+- desolver binary with the AMFlow example
+- (if Mathematica is available) link binary
+
+Use `./check_install.sh --no-check-link` to skip the link binary check.
 
 #### Building from Source
 
@@ -124,19 +132,6 @@ After installing dependencies, specify path to them in the `config` file (if not
 make
 ```
 to build both the C++ solver and the WSTP link executable. Use the `-j N` argument to use `N` parallel cores for building. Use `make desolver` or `make link` to build either of them.
-
-After installation, verify everything works:
-```bash
-cd check && chmod +x check_install.sh
-./check_install.sh
-```
-
-This will test:
-- MPSolve availability
-- desolver binary with the AMFlow example
-- (if Mathematica is available) link binary
-
-Use `./check_install.sh --no-check-link` to skip the link binary check.
 
 Usage
 =====
