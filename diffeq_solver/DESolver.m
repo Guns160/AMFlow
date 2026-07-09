@@ -1175,6 +1175,7 @@ DE[`sysid`] -- differential equation in matrix form
 BC[`sysid`] -- boundary conditions either in singular form or in regular form
 P[`sysid`] -- boundary point
 AsyExp[`sysid`] -- asymptotic expansion near a singular point (currently it is Null)
+RegExp[`sysid`] -- Taylor expansion near a regular point (currently it is Null)
 integrals: `ints`, blocks: `blocks`, density: `density`, degrees: `deg`"][<|
 "sysid" -> ToStringInput[sysid],
 "ints" -> ToStringInput[Length[DE[sysid]]],
