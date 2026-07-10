@@ -1942,7 +1942,7 @@ Print["BlackBoxAMFlowLinear: determining boundary conditions."];
 time1 = AbsoluteTime[];
 min = Block[{factors, zero}, 
 factors = FactorList[Times @@ Flatten[Denominator[Join[diffeq, Values[table]]]]][[All, 1]];
-zero[poly_] := Flatten[NSolve[(poly == 0) /. eps -> #, $Eta, WorkingPrecision -> $WorkingPre]& /@ epslist][[All, 2]];
+zero[poly_] := Flatten[NSolve[(poly == 0) /. $Eps -> #, $Eta, WorkingPrecision -> $WorkingPre]& /@ epslist][[All, 2]];
 Min @ Select[Abs[Flatten[zero /@ factors]], # =!= 0&]];
 If[min === Infinity, min = 1];
 fix = 1;
