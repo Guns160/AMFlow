@@ -13,7 +13,7 @@ As a by product, this tool also provides a solver for ordinary differential equa
 
 About this tool:
 - Xiao Liu and Yan-Qing Ma. AMFlow: a Mathematica package for Feynman integrals computation via Auxiliary Mass Flow. [Comput. Phys. Commun. 283 (2023) 108565][arXiv: 2201.11669]
-- 2.0 paper
+- Rui-Jun Huang, Xiao Liu and Yan-Qing Ma. AMFlow 2.0: significant algorithmic and software improvements for Feynman integral evaluation. [arXiv: 2607.08477]
 
 About the auxiliary mass flow method towards loop integrals:
 - Xiao Liu, Yan-Qing Ma and Chen-Yu Wang. A systematic and efficient method to compute multi-loop master integrals. [Phys. Lett. B 779 (2018) 353-357][arXiv: 1711.09572]

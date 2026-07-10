@@ -176,7 +176,7 @@ Begin["`Private`"];
 (*package*)
 
 
-$PackageInfo = {"2.0", "xx-June-2026"};
+$PackageInfo = {"2.0", "10-July-2026"};
 $AuthorInfo = "Rui-Jun Huang[huangrj2215@pku.edu.cn], Xiao Liu[xiao.liu@ucas.ac.cn] and Yan-Qing Ma[yqma@pku.edu.cn]";
 $Eps = Symbol["Global`eps"];
 $Eta = Symbol["Global`eta"];
