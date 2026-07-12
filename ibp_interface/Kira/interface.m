@@ -147,8 +147,7 @@ WriteStringSafe[StringJoin @ StringRiffle[Flatten @ {
 "        - [" <> ToStringInput[Family] <> ", target]",
 "    preferred_masters: preferred",
 "    integral_ordering: " <> ToStringInput[$IntegralOrder],
-"    truncate_sp:",
-"      - {l : " <> ToStringInput[JPropFromSectorNumber[sectorseeds[[All, 1]]]] <> "}",
+If[mode === "Symmetry", {}, {"    truncate_sp:", "      - {l : " <> ToStringInput[JPropFromSectorNumber[sectorseeds[[All, 1]]]] <> "}"}], (*kira 3.0 has a conflict between truncate_sp and run_symmetries*)
 Switch[mode, "Symmetry", {
 "    run_symmetries: true"},
 "Masters", {
