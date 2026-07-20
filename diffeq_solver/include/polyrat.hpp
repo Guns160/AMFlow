@@ -300,8 +300,9 @@ template <typename T>
 std::vector<T> gcd(std::vector<T> a, std::vector<T> b) {
     while (!b.empty()) {
         std::vector<T> r = mod(a, b);
-        a = b;
-        b = r;
+        make_primitive(r);
+        a = std::move(b);
+        b = std::move(r);
     }
     // make primitive
     make_primitive(a);
