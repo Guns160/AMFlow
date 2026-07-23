@@ -223,6 +223,8 @@ detect_pkg_manager() {
             ;;
     esac
     [ -n "$PKG_MANAGER" ] && log_info "Package manager: $PKG_MANAGER"
+
+    return 0
 }
 
 # -----------------------------------------------------------------------------
@@ -649,6 +651,8 @@ add_to_path() {
     [ -f "$HOME/.bashrc" ] && rc="$HOME/.bashrc"
     [ -f "$HOME/.zshrc" ] && rc="$HOME/.zshrc"
     [ -n "$rc" ] && ! grep -q "$dir" "$rc" 2>/dev/null && echo "export PATH=\"$dir:\$PATH\"" >> "$rc"
+
+    return 0
 }
 
 # -----------------------------------------------------------------------------
