@@ -99,7 +99,11 @@ struct Options {
         DiffEq::prescription = prescription;
         DiffEq::filter = true; // filter behaviors by default
         DiffEq::shiftorder = 10; // default shift order for removing leading zeros in behaviors
-
+        if (exorder == -1) {
+            DiffEq::filter = false; // disable filtering if exorder is -1
+            DiffEq::exorder = 20; // set to default value for internal use
+        }
+        
         // print options
         std::stringstream ss;
         ss << "WorkingPre: " << wkpre << ", ";
