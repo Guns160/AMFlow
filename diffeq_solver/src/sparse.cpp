@@ -5,6 +5,7 @@ namespace desolver {
 ////////////////////// LINEAR SOLVER ////////////////////////
 
 void ensure_full_rank(Mat<Complex>& matrix) {
+    if (matrix.empty()) return;
     int n = matrix.size();
     int m = matrix[0].size();
     int workpre = matrix[0][0].precision();
@@ -112,6 +113,7 @@ void row_reduce(Mat<Complex>& matrix) {
 }
 
 int solve_matrix(const Mat<Complex>& matrix, std::vector<Complex>& sol, const Real& tolerance) {
+    if (matrix.empty()) return 0;
     int n = matrix.size();
     int m = matrix[0].size();
     int workpre = matrix[0][0].precision();
