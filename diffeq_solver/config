@@ -1,17 +1,17 @@
 # Path to Wolfram WSTP Developer Kit
-WSLINKDIR=/usr/local/Wolfram/Mathematica/13.2/SystemFiles/Links/WSTP/DeveloperKit/Linux-x86-64
+WSLINKDIR=/usr/local/Wolfram/Wolfram/14.3/SystemFiles/Links/WSTP/DeveloperKit/Linux-x86-64
 # MPSolve executable command
-MPSOLVE=/home/xiao-liu/research/mmapkg/amflow/diffeq_solver/deps/bin/mpsolve
+MPSOLVE=/usr/local/bin/mpsolve
 
 # Include directories
 AMFLOW_GMP_INCLUDE=/usr/include/x86_64-linux-gnu
-AMFLOW_MPFR_INCLUDE=/home/xiao-liu/research/mmapkg/amflow/diffeq_solver/deps/include
-AMFLOW_MPC_INCLUDE=/home/xiao-liu/research/mmapkg/amflow/diffeq_solver/deps/include
-AMFLOW_YAML_CPP_INCLUDE=/usr/local/include
+AMFLOW_MPFR_INCLUDE=/usr/include
+AMFLOW_MPC_INCLUDE=/usr/include
+AMFLOW_YAML_CPP_INCLUDE=/usr/include
 AMFLOW_BOOST_INCLUDE=/usr/include
 
 # Library directories
 AMFLOW_GMP_LIB=/usr/lib/x86_64-linux-gnu
-AMFLOW_MPFR_LIB=/home/xiao-liu/research/mmapkg/amflow/diffeq_solver/deps/lib
-AMFLOW_MPC_LIB=/home/xiao-liu/research/mmapkg/amflow/diffeq_solver/deps/lib
-AMFLOW_YAML_CPP_LIB=/usr/local/lib
+AMFLOW_MPFR_LIB=/usr/lib/x86_64-linux-gnu
+AMFLOW_MPC_LIB=/usr/lib/x86_64-linux-gnu
+AMFLOW_YAML_CPP_LIB=/usr/lib/x86_64-linux-gnu
