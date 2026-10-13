@@ -121,6 +121,7 @@ ReduceBoundary::usage = "ReduceBoundary[integrals, border, region, dir] reduces 
 Vacuum::usage = "Vacuum[m,n] returns the results of m-loop n-propagator single-mass vacuum integral.";
 
 
+FindRefinedBasis::usage = "FindRefinedBasis[top, dir] finds a list of refuned basis for a given top sector.";
 ReduceToRefinedBasis::usage = "ReduceToRefinedBasis[target, dir] reduces target integrals to refined basis.";
 
 

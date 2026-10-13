@@ -132,7 +132,7 @@ SetWorkingPrecision[p_]:=If[$MinPrecision < p, $MinPrecision = $MaxPrecision = p
 AMFN[a_]:=N[a, WorkingPre];
 AMFChop[a_]:=Chop[a, Power[10, -ChopPre]];
 AMFPrint[a___]:=If[SilentMode=!=True, Print[a], Hold[a]];
-AMFRationalize[a_]:=Rationalize[a, Power[10, -RationalizePre]];
+AMFRationalize[a_]:=Rationalize[a, Power[10, -Min[RationalizePre, WorkingPre/2]]];
 
 
 $CTX = $Context;
