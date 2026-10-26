@@ -1111,6 +1111,21 @@ ComputeExpansion[{}, x0_, asyexplist_] := {}; (*cpp version doestn't accept {}*)
 ComputeExpansion[coetable_, x0_, asyexplist_] := If[Solver === "CPP", ToExpression[computesingularseries[Sequence @@ ToStringInput /@ {coetable, ParseAsyExpList[asyexplist], AMFN[x0], WSTPOptions[Null, 1, eta, {}]}]], PlusAsyExp[MapThread[TimesAsyExp[#1, x0, #2]&, {#, asyexplist}]]& /@ coetable];
 
 
+ComputeExpansionCPP[coetable_, x0_, asyexplist_] := ToExpression[computesingularseries[Sequence @@ ToStringInput /@ {coetable, ParseAsyExpList[asyexplist], AMFN[x0], WSTPOptions[Null, 1, eta, {}]}]];
+ComputeExpansionMMA[coetable_, x0_, asyexplist_] := PlusAsyExp[MapThread[TimesAsyExp[#1, x0, #2]&, {#, asyexplist}]]& /@ coetable;
+ComputeExpansion[coetable_, x0_, asyexplist_] := If[Solver === "CPP",
+Block[{group, crit, size, current, parts},
+group = {};
+crit = 5 * 10^8;
+size =  Reverse @ SortBy[Thread[Range[Length[asyexplist]] -> ByteCount /@ asyexplist], Last];
+current = {};
+While[size =!= {}, If[current =!= {} && Total[Values[current]] + size[[1, 2]] > crit, AppendTo[group, current]; current = {}, AppendTo[current, size[[1]]]; size = size[[2;;]]]];
+If[current =!= {}, AppendTo[group, current]];
+parts = ComputeExpansionCPP[coetable[[All, #]], x0, asyexplist[[#]]]& /@ Keys[group];
+If[AllTrue[parts, ListQ], Table[PlusAsyExp[parts[[All, r]]], {r, Length[coetable]}], $Failed]], 
+ComputeExpansionMMA[coetable, x0, asyexplist]];
+
+
 (* ::Subsubsection::Closed:: *)
 (*integrate*)
 
