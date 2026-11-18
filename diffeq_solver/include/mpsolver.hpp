@@ -14,6 +14,10 @@ class MPSolver : public DiffEq {
     std::vector<Mat<Poly>> bn;
     std::vector<Mat<Poly>> bd;
     std::vector<Mat<int>> exponent;  // number of leading zeros in bd
+    // Exact valuations after inversion; never infer these from floating cutoffs.
+    bool infinity_exact_orders = false;
+    std::vector<int> infinity_dx_orders;
+    std::vector<Mat<int>> infinity_bd_orders;
     // powers of scales for each block
     std::vector<std::vector<Complex>> scale;
 

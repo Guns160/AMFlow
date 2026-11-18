@@ -108,6 +108,7 @@ void MPSolver::print_exponent(std::ostream& os) {
 }
 
 void MPSolver::matrix_translation(Complex x1) {
+    infinity_exact_orders = false;
     // cast rational ax0, bn0, bd0, dx0 to complex ax, bn, bd, dx
     std::visit([this](const auto& Elem) {
         for (size_t i = 0; i < blocks.size(); i++) {
@@ -143,11 +144,29 @@ void MPSolver::matrix_translation(Complex x1) {
 
 // deinf = -eta^-2 (de/.eta->1/eta). eta^-2 affects ax, bn
 void MPSolver::matrix_inverse() {
+infinity_exact_orders = true;
+    infinity_dx_orders.resize(blocks.size());
+    infinity_bd_orders.resize(blocks.size());
 std::visit([this](const auto& Elem) {
+    auto scaled = [this](const auto& value, const auto& divisor) {
+        auto exact = value;
+        exact = exact / divisor;
+        return to_complex(exact, workpre);
+    };
+    auto reversed_order = [](const auto& poly) {
+        for (int j = int(poly.size()) - 1; j >= 0; --j)
+            if (poly[j] != 0) return int(poly.size()) - 1 - j;
+        return -1;
+    };
     // loop though blocks
     for (size_t i = 0; i < blocks.size(); i++) {
         int diff, len;
         int maxd = int(Elem.dx0[i].size()) - 1;
+        const int dxorder = reversed_order(Elem.dx0[i]);
+        if (dxorder < 0) throw std::runtime_error("zero infinity diagonal denominator");
+        auto dxnorm = Elem.dx0[i][maxd-dxorder];
+        dxnorm = -dxnorm; // matrix_inverse places the derivative minus sign in dx
+        infinity_bd_orders[i].resize(blocks[i].size());
         // analogously find maxa
         int maxa = 0;
         for (size_t j = 0; j < blocks[i].size(); j++) {
@@ -167,16 +186,17 @@ std::visit([this](const auto& Elem) {
                 ax[i][j][k].resize(len + 1 + diff);
                 for (int l = 0; l < diff; l++) ax[i][j][k][l] = Complex(0, 0, workpre);
                 for (int l = 0; l < len + 1; l++) {
-                    ax[i][j][k][l + diff] = to_complex(Elem.ax0[i][j][k][len - l], workpre);
+                    ax[i][j][k][l + diff] = scaled(Elem.ax0[i][j][k][len - l], dxnorm);
                 }
             }
         }
 
         diff = lr ? 0 : maxa - maxd + 2;
+        infinity_dx_orders[i] = diff + dxorder;
         dx[i].resize(maxd + 1 + diff);
         for (int j = 0; j < diff; j++) dx[i][j] = Complex(0, 0, workpre);
         for (int j = 0; j < maxd + 1; j++) {
-            dx[i][j + diff] = to_complex(Elem.dx0[i][maxd - j], workpre);
+            dx[i][j + diff] = scaled(Elem.dx0[i][maxd - j], dxnorm);
         }
 
         Complex neg(-1, 0, workpre);
@@ -185,6 +205,7 @@ std::visit([this](const auto& Elem) {
         // invert bn and bd
         int maxbn, maxbd;
         for (size_t j = 0; j < blocks[i].size(); j++) {
+            infinity_bd_orders[i][j].resize(subids[i].size());
             for (size_t k = 0; k < subids[i].size(); k++) {
                 int diffn = 0, diffd = 0;
                 maxbn = int(Elem.bn0[i][j][k].size()) - 1;
@@ -198,15 +219,21 @@ std::visit([this](const auto& Elem) {
                     if (diff > 0) diffn = diff;
                     else diffd = -diff;
                 }
+                const int bdorder = reversed_order(Elem.bd0[i][j][k]);
+                if (bdorder < 0) throw std::runtime_error("zero infinity offdiagonal denominator");
+                auto bdnorm = Elem.bd0[i][j][k][maxbd-bdorder];
+                auto bnnorm = dxnorm;
+                bnnorm = bnnorm * bdnorm;
+                infinity_bd_orders[i][j][k] = diffd + bdorder;
                 bn[i][j][k].resize(maxbn + 1 + diffn);
                 bd[i][j][k].resize(maxbd + 1 + diffd);
                 for (int l = 0; l < diffn; l++) bn[i][j][k][l] = Complex(0, 0, workpre);
                 for (int l = 0; l < diffd; l++) bd[i][j][k][l] = Complex(0, 0, workpre);
                 for (int l = 0; l < maxbn + 1; l++) {
-                    bn[i][j][k][l + diffn] = to_complex(Elem.bn0[i][j][k][maxbn - l], workpre);
+                    bn[i][j][k][l + diffn] = scaled(Elem.bn0[i][j][k][maxbn - l], bnnorm);
                 }
                 for (int l = 0; l < maxbd + 1; l++) {
-                    bd[i][j][k][l + diffd] = to_complex(Elem.bd0[i][j][k][maxbd - l], workpre);
+                    bd[i][j][k][l + diffd] = scaled(Elem.bd0[i][j][k][maxbd - l], bdnorm);
                 }
             }
         }
@@ -626,10 +653,10 @@ std::vector<std::vector<Region>> MPSolver::find_behavior(std::string x1_s) {
     exponent.resize(blocks.size());
     for (int i = 0; i < blocks.size(); i++) {
         exponent[i].resize(blocks[i].size());
-        dexp[i] = first_nonzero(dx[i], schop);
+        dexp[i] = infinity_exact_orders ? infinity_dx_orders[i] : first_nonzero(dx[i], schop);
         for (int j = 0; j < blocks[i].size(); j++) {
             exponent[i][j].resize(subids[i].size());
-            for (int k = 0; k < subids[i].size(); k++) exponent[i][j][k] = dexp[i] + first_nonzero(bd[i][j][k], schop);
+            for (int k = 0; k < subids[i].size(); k++) exponent[i][j][k] = dexp[i] + (infinity_exact_orders ? infinity_bd_orders[i][j][k] : first_nonzero(bd[i][j][k], schop));
         }
     }
 
@@ -803,10 +830,10 @@ void MPSolver::singular_expansion(std::string x1_s, Complex x2_, std::vector<Com
     exponent.resize(blocks.size());
     for (int i = 0; i < blocks.size(); i++) {
         exponent[i].resize(blocks[i].size());
-        dexp[i] = first_nonzero(dx[i], schop);
+        dexp[i] = infinity_exact_orders ? infinity_dx_orders[i] : first_nonzero(dx[i], schop);
         for (int j = 0; j < blocks[i].size(); j++) {
             exponent[i][j].resize(subids[i].size());
-            for (int k = 0; k < subids[i].size(); k++) exponent[i][j][k] = dexp[i] + first_nonzero(bd[i][j][k], schop);
+            for (int k = 0; k < subids[i].size(); k++) exponent[i][j][k] = dexp[i] + (infinity_exact_orders ? infinity_bd_orders[i][j][k] : first_nonzero(bd[i][j][k], schop));
         }
     }
 
@@ -1308,10 +1335,10 @@ void MPSolver::singular_expansion(std::string x1_s, std::vector<Rational>& patte
     exponent.resize(blocks.size());
     for (int i = 0; i < blocks.size(); i++) {
         exponent[i].resize(blocks[i].size());
-        dexp[i] = first_nonzero(dx[i], schop);
+        dexp[i] = infinity_exact_orders ? infinity_dx_orders[i] : first_nonzero(dx[i], schop);
         for (int j = 0; j < blocks[i].size(); j++) {
             exponent[i][j].resize(subids[i].size());
-            for (int k = 0; k < subids[i].size(); k++) exponent[i][j][k] = dexp[i] + first_nonzero(bd[i][j][k], schop);
+            for (int k = 0; k < subids[i].size(); k++) exponent[i][j][k] = dexp[i] + (infinity_exact_orders ? infinity_bd_orders[i][j][k] : first_nonzero(bd[i][j][k], schop));
         }
     }
 
@@ -1678,10 +1705,10 @@ void MPSolver::singular_expansion(std::string x1_s, std::vector<Rational>& patte
     exponent.resize(blocks.size());
     for (int i = 0; i < blocks.size(); i++) {
         exponent[i].resize(blocks[i].size());
-        dexp[i] = first_nonzero(dx[i], schop);
+        dexp[i] = infinity_exact_orders ? infinity_dx_orders[i] : first_nonzero(dx[i], schop);
         for (int j = 0; j < blocks[i].size(); j++) {
             exponent[i][j].resize(subids[i].size());
-            for (int k = 0; k < subids[i].size(); k++) exponent[i][j][k] = dexp[i] + first_nonzero(bd[i][j][k], schop);
+            for (int k = 0; k < subids[i].size(); k++) exponent[i][j][k] = dexp[i] + (infinity_exact_orders ? infinity_bd_orders[i][j][k] : first_nonzero(bd[i][j][k], schop));
         }
     }
 
