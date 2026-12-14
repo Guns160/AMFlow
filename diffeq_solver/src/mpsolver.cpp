@@ -817,6 +817,11 @@ void MPSolver::singular_expansion(std::string x1_s, Complex x2_, std::vector<Com
     Real chop = compare_chop(workpre);
     Real schop = sparse_chop(workpre);
 
+    // Use the matching branch. A zero of Log at one point cannot
+    // establish that a log coefficient vanishes in the whole series.
+    const Real log_abs = abs(mylog(x2 - x1, prescription));
+    const Real log_weight = std::max(Real(1, workpre), log_abs);
+
     res.point = x1;
     std::vector<std::vector<Region>> block_beh(blocks.size());
     std::vector<std::vector<Region>>& behs = res.behaviors;
@@ -1147,7 +1152,7 @@ void MPSolver::singular_expansion(std::string x1_s, Complex x2_, std::vector<Com
                 // filter logk and modify beh[i]. assuming only one redundant logk
                 for (int j = 0; j < rlen; j++) {
                     int logk = block_beh[i][j].second;
-                    Real coe = abs(pow(abs_dist, block_beh[i][j].first) * pow(log(abs_dist), logk));
+                    Real coe = abs(pow(abs_dist, block_beh[i][j].first) * pow(log_weight, logk));
 
                     // shift beh if leading 0s
                     int zeros = shiftorder;
