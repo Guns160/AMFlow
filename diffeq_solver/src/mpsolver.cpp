@@ -519,17 +519,40 @@ void MPSolver::regular_run(std::vector<std::tuple<Complex, Complex, Complex, int
 // find_pow_log function that works with Complex numbers
 std::vector<std::vector<Region>> MPSolver::find_pow_log(int index, std::string x1_s) {
     ScopedTimer timer("find_pow_log", 2);
-    int len = blocks[index].size();
-    std::vector<std::vector<Region>> res;
-    res.reserve(len);
+    struct RestorePrecision {
+        int precision;
+        ~RestorePrecision() { set_precision(precision); }
+    } restore{workpre};
 
+    std::vector<std::vector<Region>> res;
+    res.reserve(blocks[index].size());
+    int precision = std::max(450, std::max(workpre / 2, ratpre * 9 / 2));
+    if (try_pow_log(index, x1_s, precision, res)) return res;
+
+    // Only retry exhausted order searches. Rebuild from exact coefficients,
+    // keeping completed integrals and discarding the failed elimination.
+    for (int next : {720, 1080}) {
+        if (next <= precision) continue;
+        mhandler << "find_pow_log: retrying block " << index << " from integral "
+                 << blocks[index][res.size()] << " at precision " << next << std::endl;
+        precision = next;
+        if (try_pow_log(index, x1_s, precision, res)) return res;
+    }
+
+    std::string warning = "find_pow_log: No solution found for integral " + std::to_string(blocks[index][res.size()]);
+    warning += " in block " + std::to_string(index) + " at precision " + std::to_string(precision);
+    throw std::runtime_error(warning + ". Try increasing rationalize precision.");
+}
+
+bool MPSolver::try_pow_log(int index, const std::string& x1_s, int fpl_wkpre,
+                           std::vector<std::vector<Region>>& res) {
+    int len = blocks[index].size();
     int fpl_min_order = 10;
     int fpl_max_order = std::max(4 * len, fpl_min_order);
     int fpl_order = std::max(len * 3 / 2, fpl_min_order);
     int fpl_incr_order = std::max(len / 2, 2);
     PolyLt::choporder = fpl_min_order;
 
-    int fpl_wkpre = std::max(450, std::max(workpre / 2, ratpre * 9 / 2));
     int internal_ratpre = fpl_wkpre / 2;
     // this choice is able to reconstruct indicial equations with rational denominator
     // no larger then 10^(internal_ratpre * 9 / 20) ~ 10^100
@@ -597,7 +620,7 @@ std::vector<std::vector<Region>> MPSolver::find_pow_log(int index, std::string x
 
     // look up table for solutions of indicial equations
     std::vector<std::pair<PolyRat, std::vector<Region>>> eqs_sol; 
-    for (int i = 0; i < len; i++) {
+    for (int i = static_cast<int>(res.size()); i < len; i++) {
         bool flag = false;
         std::vector<Region> behavior; // behavior of an integral in the block
 
@@ -634,15 +657,10 @@ std::vector<std::vector<Region>> MPSolver::find_pow_log(int index, std::string x
             flag = true;
         }
 
-        if (flag == false) {
-            std::string warning = "find_pow_log: No solution found for integral " + std::to_string(blocks[index][i]);
-            warning += " in block " + std::to_string(index) + ". Try increasing rationalize precision.";
-            throw std::runtime_error(warning);
-        } else res.push_back(behavior);
+        if (!flag) return false;
+        res.push_back(behavior);
     }
-
-    set_precision(workpre);
-    return res;
+    return true;
 }
 
 std::vector<std::vector<Region>> MPSolver::find_behavior(std::string x1_s) {

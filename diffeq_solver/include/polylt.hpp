@@ -8,9 +8,10 @@ namespace desolver {
 
 // defines a struct holding an int as leading term and a fixed length vector of coefficients
 struct PolyLt {
-    inline static int choporder = 10; // chop order, should depend on fpl_min
-    inline static int workpre = 450; // working precision for PolyLt operations
-    inline static Real chop = sparse_chop(workpre);
+    // Concurrent epsilon jobs can retry at different precisions.
+    inline static thread_local int choporder = 10;
+    inline static thread_local int workpre = 450;
+    inline static thread_local Real chop = sparse_chop(workpre);
 
     static void set_workpre(int wp) {
         if (workpre == wp) return ;

@@ -71,6 +71,9 @@ public:
     void print_exponent(std::ostream& os = std::cerr);
 
 private:
+    // Continue a block at the first integral without a reconstructed behavior.
+    bool try_pow_log(int index, const std::string& x1_s, int fpl_wkpre,
+                     std::vector<std::vector<Region>>& res);
     // resize the members to correct size
     void init();
     // translate the matrix from x0 to x1
