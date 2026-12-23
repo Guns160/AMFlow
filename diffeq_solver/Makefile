@@ -287,7 +287,7 @@ $(SRC_DIR)/linktm.cxx: $(SRC_DIR)/link.tm $(SRC_DIR)/link.cxx $(CPP_OBJECTS)
 $(OBJ_DIR)/linktm.o: $(SRC_DIR)/linktm.cxx
 	$(CXX) $(CXXFLAGS) -I$(CADDSDIR) -I$(INCLUDE_DIR) -c $< -o $@
 
-$(OBJ_DIR)/link.o: $(SRC_DIR)/link.cxx
+$(OBJ_DIR)/link.o: $(SRC_DIR)/link.cxx $(HEADERS)
 	$(CXX) $(CXXFLAGS) -I$(CADDSDIR) -I$(INCLUDE_DIR) -c $< -o $@
 
 # ============================================================================
