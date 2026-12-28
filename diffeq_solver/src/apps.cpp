@@ -202,34 +202,50 @@ void AMFlow::RunJob() {
 
     // Parallel AMFlow using OpenMP or forked processes
 #ifdef OPENMP
-    if (parallel == 0) { 
+    if (parallel == 0) {
         int max_threads = kernel > 0 ? kernel : 1;
-        // int max_threads = 1; // for debugging purpose
-        int num_eps = eps_s.size();
+        int num_eps = static_cast<int>(eps_s.size());
         std::cout << "Running AMFlow for " << num_eps << " epsilon values using OpenMP threads." << std::endl;
         std::cout << "Epsilons: ";
         for (auto& e : eps_s) std::cout << e << " ";
         std::cout << "\n\n";
 
         std::vector<std::vector<Complex>> results(num_eps);
-        #pragma omp parallel for schedule(dynamic) num_threads(max_threads)
-        for (int p = 0; p < num_eps; ++p) {
-            std::unordered_map<std::string, Rational> numeric_copy = numeric;
-            numeric_copy["eps"] = Rational(eps_s[p]);
-            {
-                std::lock_guard<std::mutex> lock(mp_mutex);
-                std::cout << "[Thread " << omp_get_thread_num() << "] Epsilon: " << eps_s[p] << " starting...\n";
+        if (num_eps == 1 || max_threads == 1) {
+            omp_set_num_threads(max_threads);
+            for (int p = 0; p < num_eps; ++p) {
+                set_precision(wkpre);
+                std::unordered_map<std::string, Rational> numeric_copy = numeric;
+                numeric_copy["eps"] = Rational(eps_s[p]);
+                std::cout << "[Thread 0] Epsilon: " << eps_s[p] << " starting...\n";
+
+                auto patterns = parse_pattern(pattern_s, numeric_copy);
+                auto boundaryexpansions = parse_bexp(bexp_s[p], wkpre);
+                auto solver_ptr = setupDE(diffeq_s, numeric_copy, var, wkpre, xorder);
+                results[p] = solver_ptr->amflow(patterns, boundaryexpansions, direction, method);
+                std::cout << "[Thread 0] Finished for epsilon " << eps_s[p] << "\n";
             }
+        } else {
+            #pragma omp parallel for schedule(dynamic) num_threads(std::min(max_threads, num_eps))
+            for (int p = 0; p < num_eps; ++p) {
+                set_precision(wkpre);
+                std::unordered_map<std::string, Rational> numeric_copy = numeric;
+                numeric_copy["eps"] = Rational(eps_s[p]);
+                {
+                    std::lock_guard<std::mutex> lock(mp_mutex);
+                    std::cout << "[Thread " << omp_get_thread_num() << "] Epsilon: " << eps_s[p] << " starting...\n";
+                }
 
-            auto patterns = parse_pattern(pattern_s, numeric_copy);
-            auto boundaryexpansions = parse_bexp(bexp_s[p], wkpre);
+                auto patterns = parse_pattern(pattern_s, numeric_copy);
+                auto boundaryexpansions = parse_bexp(bexp_s[p], wkpre);
 
-            auto solver_ptr = setupDE(diffeq_s, numeric_copy, var, wkpre, xorder);
+                auto solver_ptr = setupDE(diffeq_s, numeric_copy, var, wkpre, xorder);
 
-            results[p] = solver_ptr->amflow(patterns, boundaryexpansions, direction, method);
-            {
-                std::lock_guard<std::mutex> lock(mp_mutex);
-                std::cout << "[Thread " << omp_get_thread_num() << "] Finished for epsilon " << eps_s[p] << "\n";
+                results[p] = solver_ptr->amflow(patterns, boundaryexpansions, direction, method);
+                {
+                    std::lock_guard<std::mutex> lock(mp_mutex);
+                    std::cout << "[Thread " << omp_get_thread_num() << "] Finished for epsilon " << eps_s[p] << "\n";
+                }
             }
         }
 

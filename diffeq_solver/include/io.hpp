@@ -110,11 +110,10 @@ void printNested(std::ostream& out, const T& value) {
 }
 
 
-// Recursive parser and evaluator
+// Recursive parser and evaluator (Phase-2: dense std::vector<T> polynomials, zero hash-bucket churn)
 template<typename T>
 class Parser {
-    // Type for polynomial: map from power -> coefficient
-    using Coeff = std::unordered_map<int, T>;
+    using Coeff = std::vector<T>;
 
     std::string_view s;
     const std::unordered_map<std::string, T>* rules; // Rules for substitution
@@ -122,24 +121,43 @@ class Parser {
 
     size_t pos = 0; // Current position in the string
     bool single_term = true; // True if we are parsing a single term
-    Coeff denom = {{0, T(1)}}; // Default denominator is 1
+    Coeff denom = {T(1)}; // Default denominator is 1
+    bool has_custom_denom = false;
 
 public:
-    Parser(const std::string& s, const std::unordered_map<std::string, T>& rules, 
+    Parser(const std::string& s, const std::unordered_map<std::string, T>& rules,
         const std::string& var) : s(s), rules(&rules), var(var) {}
 
-    // Parse full expression
     Coeff parse() {
         return parse_addsub();
     }
 
-    // Get the denominator
     Coeff get_denominator() {
         return denom;
     }
 
 private:
-    // Parse addition and subtraction
+    static inline void trim_poly(Coeff& p) {
+        while (p.size() > 1 && p.back() == T(0)) p.pop_back();
+        if (p.empty()) p.push_back(T(0));
+    }
+
+    static inline void add_inplace(Coeff& lhs, const Coeff& rhs) {
+        if (rhs.size() > lhs.size()) lhs.resize(rhs.size(), T(0));
+        for (size_t i = 0; i < rhs.size(); ++i) {
+            if (rhs[i] != T(0)) lhs[i] += rhs[i];
+        }
+        trim_poly(lhs);
+    }
+
+    static inline void sub_inplace(Coeff& lhs, const Coeff& rhs) {
+        if (rhs.size() > lhs.size()) lhs.resize(rhs.size(), T(0));
+        for (size_t i = 0; i < rhs.size(); ++i) {
+            if (rhs[i] != T(0)) lhs[i] -= rhs[i];
+        }
+        trim_poly(lhs);
+    }
+
     Coeff parse_addsub() {
         single_term = true;
         Coeff lhs = parse_muldiv();
@@ -149,12 +167,12 @@ private:
                 single_term = false;
                 ++pos;
                 Coeff rhs = parse_muldiv();
-                for (auto& term : rhs) lhs[term.first] += term.second;
+                add_inplace(lhs, rhs);
             } else if (s[pos] == '-') {
                 single_term = false;
                 ++pos;
                 Coeff rhs = parse_muldiv();
-                for (auto& term : rhs) lhs[term.first] -= term.second;
+                sub_inplace(lhs, rhs);
             } else if (s[pos] == ')') {
                 break;
             } else {
@@ -165,7 +183,6 @@ private:
         return lhs;
     }
 
-    // Parse multiplication and division
     Coeff parse_muldiv() {
         Coeff lhs = parse_factor();
 
@@ -188,9 +205,8 @@ private:
         return lhs;
     }
 
-    // Parse single factor: number, eta, parentheses
     Coeff parse_factor() {
-        if (pos >= s.size()) return {};
+        if (pos >= s.size()) return {T(0)};
 
         if (s[pos] == '(') {
             ++pos;
@@ -204,71 +220,73 @@ private:
         } else if (s[pos] == '-') {
             ++pos;
             Coeff factor = parse_factor();
-            for (auto& term : factor) term.second = -term.second;
+            for (auto& c : factor) c = -c;
             return factor;
-        } else if (std::isdigit(s[pos]) || s[pos] == '.') {
+        } else if (std::isdigit(static_cast<unsigned char>(s[pos])) || s[pos] == '.') {
             T value = parse_number();
             int exponent = parse_exponent();
-            return {{0, power(value, exponent)}};
+            return {power(value, exponent)};
         } else if (s.substr(pos, var.size()) == var) {
             pos += var.size();
             int exponent = parse_exponent();
-            if (exponent < 0) return divide({{0, T(1)}}, {{-exponent, T(1)}});
-            else return {{exponent, T(1)}};
-        } else if (s.substr(pos, 1) == "I" && (pos + 1 == s.size() || !std::isalpha(s[pos+1]))) {
+            if (exponent < 0) {
+                Coeff d(static_cast<size_t>(-exponent) + 1, T(0));
+                d[static_cast<size_t>(-exponent)] = T(1);
+                return divide({T(1)}, d);
+            }
+            Coeff p(static_cast<size_t>(exponent) + 1, T(0));
+            p[static_cast<size_t>(exponent)] = T(1);
+            return p;
+        } else if (s[pos] == 'I' && (pos + 1 == s.size() || !std::isalpha(static_cast<unsigned char>(s[pos + 1])))) {
             pos += 1;
             int exponent = parse_exponent();
             if constexpr (std::is_same_v<T, ComRat>) {
-                 return {{0, power(T(0, 1, 1), exponent)}};
+                return {power(T(0, 1, 1), exponent)};
             } else {
-                 throw std::invalid_argument("parse_factor: Imaginary unit 'I' not supported for this type.");
+                throw std::invalid_argument("parse_factor: Imaginary unit 'I' not supported for this type.");
             }
         } else {
-            for (auto& rule : *rules) {
+            for (const auto& rule : *rules) {
                 if (s.substr(pos, rule.first.size()) == rule.first) {
                     pos += rule.first.size();
                     int exponent = parse_exponent();
-                    return {{0, power(rule.second, exponent)}};
+                    return {power(rule.second, exponent)};
                 }
             }
         }
 
         size_t start = (pos > 10) ? pos - 10 : 0;
         size_t len = std::min(s.size() - start, (size_t)21);
-        throw std::invalid_argument("parse_factor: Unexpected expression near context: ... " + 
+        throw std::invalid_argument("parse_factor: Unexpected expression near context: ... " +
             std::string(s.substr(start, len)) + " ...");
-        return {};
     }
 
-    // Parse ^... or ^(...) to an integer power
     int parse_exponent() {
         int exponent = 1;
         if (pos < s.size() && s[pos] == '^') {
             ++pos;
-
-            if (s[pos] == '(') {
+            bool has_paren = (pos < s.size() && s[pos] == '(');
+            if (has_paren) ++pos;
+            int sign = 1;
+            if (pos < s.size() && s[pos] == '-') { sign = -1; ++pos; }
+            else if (pos < s.size() && s[pos] == '+') { ++pos; }
+            int val = 0;
+            while (pos < s.size() && std::isdigit(static_cast<unsigned char>(s[pos]))) {
+                val = val * 10 + (s[pos] - '0');
                 ++pos;
-                size_t len = 0;
-                exponent = std::stoi(&s[pos], &len);
-                pos += len;
-                if (s[pos] == ')') ++pos;
-                return exponent;
             }
-
-            size_t len = 0;
-            exponent = std::stoi(&s[pos], &len);
-            pos += len;
+            exponent = sign * val;
+            if (has_paren && pos < s.size() && s[pos] == ')') ++pos;
         }
         return exponent;
     }
 
-    // Parse a real number to a multi-precision Int
     T parse_number() {
-        std::string number;
-        while (pos < s.size() && (std::isdigit(s[pos]) || s[pos] == '.')) {
-            number += s[pos];
+        size_t start = pos;
+        while (pos < s.size() && (std::isdigit(static_cast<unsigned char>(s[pos])) || s[pos] == '.')) {
             ++pos;
         }
+        std::string number(s.substr(start, pos - start));
         if constexpr (std::is_same_v<T, Rational>) {
             return Rational(number);
         } else {
@@ -276,96 +294,106 @@ private:
         }
     }
 
-    // Multiply two polynomials
     Coeff multiply(const Coeff& a, const Coeff& b) {
-        Coeff result;
-        for (auto& t1 : a) {
-            for (auto& t2 : b) {
-                result[t1.first + t2.first] += t1.second * t2.second;
+        if ((a.size() == 1 && a[0] == T(0)) || (b.size() == 1 && b[0] == T(0))) return {T(0)};
+        if (a.size() == 1) {
+            Coeff res = b;
+            for (auto& c : res) if (c != T(0)) c = c * a[0];
+            trim_poly(res);
+            return res;
+        }
+        if (b.size() == 1) {
+            Coeff res = a;
+            for (auto& c : res) if (c != T(0)) c = c * b[0];
+            trim_poly(res);
+            return res;
+        }
+        Coeff result(a.size() + b.size() - 1, T(0));
+        for (size_t i = 0; i < a.size(); ++i) {
+            if (a[i] == T(0)) continue;
+            for (size_t j = 0; j < b.size(); ++j) {
+                if (b[j] == T(0)) continue;
+                result[i + j] += a[i] * b[j];
             }
         }
+        trim_poly(result);
         return result;
     }
 
-    // Divide two polynomials
     Coeff divide(const Coeff& a, const Coeff& b) {
-        if (denom != Coeff({{0, T(1)}})) {
+        if (has_custom_denom) {
             throw std::invalid_argument("parseExpression: Multiple divisions not supported yet. "
                 "Please sort the input as numerator / denominator.");
         }
-        if (b.size() != 1 || b.begin()->first != 0) {
+        if (b.size() > 1) {
             if (single_term) {
                 denom = b;
+                has_custom_denom = true;
                 return a;
             } else {
                 throw std::invalid_argument("parseExpression: Sums of rational functions not supported yet. "
                     "Please sort the input as numerator / denominator.");
             }
         }
-        T value = b.begin()->second;
-        Coeff result;
-        for (auto& t : a) result[t.first] = t.second / value;
+        const T& value = b[0];
+        Coeff result = a;
+        for (auto& c : result) if (c != T(0)) c = c / value;
         return result;
     }
 
-    // Compute polynomial raised to an integer power
     Coeff power(const Coeff& poly, int exponent) {
         if (exponent < 0) {
-            return divide({{0, T(1)}}, power(poly, -exponent));
+            return divide({T(1)}, power(poly, -exponent));
         }
-
-        Coeff result = {{0, T(1)}};
+        if (exponent == 0) return {T(1)};
+        if (exponent == 1) return poly;
+        Coeff result = {T(1)};
         Coeff base = poly;
-        if (exponent == 0) return result;
-        if (exponent == 1) return base;
         while (exponent > 0) {
-            if (exponent % 2 == 1) result = multiply(result, base);
+            if (exponent & 1) result = multiply(result, base);
             if (exponent == 1) break;
             base = multiply(base, base);
-            exponent /= 2;
+            exponent >>= 1;
         }
         return result;
     }
-    
-    // Compute T raised to an integer power
-    T power(T base, int exponent) {
-        if (exponent < 0) {
-            return T(1) / power(base, -exponent);
-        }
 
-        T result = T(1);
-        if (exponent == 0) return result;
+    T power(T base, int exponent) {
+        if (exponent < 0) return T(1) / power(base, -exponent);
+        if (exponent == 0) return T(1);
         if (exponent == 1) return base;
+        T result = T(1);
         while (exponent > 0) {
-            if (exponent % 2 == 1) result = result * base;
+            if (exponent & 1) result = result * base;
             if (exponent == 1) break;
             base = base * base;
-            exponent /= 2;
+            exponent >>= 1;
         }
         return result;
     }
-
 };
 
 // Main function to parse numerator and denominator
 template<typename T>
 void parseExpression(const std::string& expr, std::vector<T>& numCoeffs, std::vector<T>& denomCoeffs,
     const std::unordered_map<std::string, T>& rules, const std::string& var) {
+    // Fast-path for literal "0" (80%+ of entries in sparse DE matrices!)
+    if (expr.size() == 1 && expr[0] == '0') {
+        numCoeffs.assign(1, T(0));
+        denomCoeffs.assign(1, T(1));
+        return;
+    }
 
     Parser<T> cell(expr, rules, var);
-    auto num = cell.parse();
-    auto den = cell.get_denominator();
+    numCoeffs = cell.parse();
+    denomCoeffs = cell.get_denominator();
 
-    int maxPower = 0;
-    for (auto& t : den) maxPower = std::max(maxPower, t.first);
-    denomCoeffs.assign(maxPower + 1, T(0));
-    for (auto& t : den) denomCoeffs[t.first] = t.second;
     T norm = make_primitive(denomCoeffs);
-    
-    maxPower = 0;
-    for (auto& t : num) maxPower = std::max(maxPower, t.first);
-    numCoeffs.assign(maxPower + 1, T(0));
-    for (auto& t : num) numCoeffs[t.first] = t.second * norm;
+    if (norm != T(1)) {
+        for (auto& c : numCoeffs) {
+            if (c != T(0)) c = c * norm;
+        }
+    }
 }
 
 } // namespace desolver

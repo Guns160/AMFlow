@@ -20,6 +20,13 @@ class MPSolver : public DiffEq {
     std::vector<Mat<int>> infinity_bd_orders;
     // powers of scales for each block
     std::vector<std::vector<Complex>> scale;
+    // Phase-2 C2: precomputed nonzero (k) adjacency per block row for ax and bn (eliminates zero-entry inner loops)
+    std::vector<std::vector<std::vector<int>>> ax_nz;
+    std::vector<std::vector<std::vector<int>>> bn_nz;
+    // Shared-denominator groups: bd_groups[block][row] = list of groups of k-indices sharing identical bd0!
+    std::vector<std::vector<std::vector<std::vector<int>>>> bd_groups;
+    // Topological level sets of independent blocks for safe DAG-level OpenMP parallelism
+    std::vector<std::vector<int>> block_levels;
 
 public:
     // default constructor
@@ -84,6 +91,8 @@ private:
     void matrix_rescale(bool on = true);
     // construct non-homogeneous terms for the i-th block, only used for regular points
     std::vector<Poly> map_rational_expansion(int index, std::vector<Poly>& exps);
+    // regular expansion with explicit per-step truncation order (used by certified adaptive regular_run)
+    void regular_expansion_order(Complex x1, std::vector<Complex>& bc, RegSer& res, int step_order);
     // generate the sparse homogeneous equations for a given block index with respect to the given behavior within totalorder
     std::vector<Eq> gen_homo_eqs(int index, const std::pair<Complex, int>& beh, int totalorder);
 };

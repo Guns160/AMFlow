@@ -13,6 +13,11 @@ int main(int argc, const char** argv) {
         return 1;
     }
 
+    if (const char* v = std::getenv("AMFLOW_VERBOSE")) {
+        int lvl = std::atoi(v);
+        if (lvl >= 0 && lvl <= 3) desolver::verbosity = static_cast<desolver::Verbosity>(lvl);
+    }
+
     desolver::ScopedTimer timer("total", 0);
 
     // install message handler

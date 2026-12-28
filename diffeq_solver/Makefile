@@ -38,7 +38,7 @@ endif
 # ============================================================================
 STATIC ?= no
 
-OPENMP ?= no
+OPENMP ?= yes
 ifeq ($(OPENMP), yes)
 	CFLAGS += -fopenmp
 	CXXFLAGS += -fopenmp -DOPENMP
@@ -134,11 +134,13 @@ else
 endif
 
 # MPSolve
-# avoid hard-coding mpsolve path in release builds
+# avoid hard-coding mpsolve path in release builds; verify config path exists
 ifeq ($(STATIC), yes)
 	MPSOLVE =
 else
-	MPSOLVE ?= $(shell command -v mpsolve 2>/dev/null)
+	ifeq ($(wildcard $(MPSOLVE)),)
+		MPSOLVE := $(shell command -v mpsolve 2>/dev/null)
+	endif
 endif
 
 # ============================================================================
@@ -156,7 +158,18 @@ endif
 # ============================================================================
 # LIBRARY FLAGS
 # ============================================================================
-LIBS := -lmpc -lmpfr -lgmp -lyaml-cpp -lm
+USE_MIMALLOC ?= auto
+ifeq ($(USE_MIMALLOC), auto)
+	_HAS_MIMALLOC := $(shell printf 'int main(){return 0;}\n' | $(CXX) -x c++ - -lmimalloc -o /dev/null 2>/dev/null && echo yes || echo no)
+else
+	_HAS_MIMALLOC := $(USE_MIMALLOC)
+endif
+
+ifeq ($(_HAS_MIMALLOC), yes)
+	LIBS := -lmimalloc -lmpc -lmpfr -lgmp -lyaml-cpp -lm
+else
+	LIBS := -lmpc -lmpfr -lgmp -lyaml-cpp -lm
+endif
 
 ifeq ($(QUAD), yes)
 	LIBS += -lquadmath

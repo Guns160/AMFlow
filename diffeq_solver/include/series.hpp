@@ -29,7 +29,7 @@ struct AsySer {
 
     // default constructor
     AsySer() {};
-    AsySer(Complex point, const std::vector<std::vector<Region>>& behaviors, const std::vector<std::vector<Mat<Complex>>>& asyser) : 
+    AsySer(Complex point, const std::vector<std::vector<Region>>& behaviors, const std::vector<std::vector<Mat<Complex>>>& asyser) :
         point(point), behaviors(behaviors), asyser(asyser) {};
     // a method to sums up the asyser given a complex number x2
     void sum(const Complex& x2, std::vector<Complex>& res, int prescription = 1);
@@ -43,10 +43,10 @@ struct AsySer {
 void rescale_nh(std::vector<Complex>& nh, Region block_beh, int blen, const std::vector<Complex>& lambda_powers);
 
 // sum the series of bb.
-std::vector<Complex> bbsum(Complex& x1, Complex& x2, Complex& mu, int blen, int logk, int totalorder, 
+std::vector<Complex> bbsum(Complex& x1, Complex& x2, Complex& mu, int blen, int logk, int totalorder,
     std::vector<Complex>& bb, int prescription = 1);
 // sum the series of kk
-std::vector<std::vector<Complex>> kksum(Complex& x1, Complex& x2, Complex& mu, int blen, int logk, int totalorder, 
+std::vector<std::vector<Complex>> kksum(Complex& x1, Complex& x2, Complex& mu, int blen, int logk, int totalorder,
     std::vector<std::vector<Complex>>& kk, int prescription = 1);
 
 // complex logarithm with different prescriptions
@@ -65,20 +65,90 @@ Poly inverse_poly(const Poly& f, const Poly& poly, int exp, int off);
 std::vector<Complex> pick_zero(AsySer& res);
 
 
-// multiply series f with poly
-template <typename T>
-std::vector<T> times_poly(const std::vector<T>& f, const std::vector<T>& poly, size_t len = 0) {
-    // if unspecified len (len == 0), use f.size() as default
+// In-place accumulation: acc += f * poly (zero vector allocations, bit-exact real/imag fast paths)
+inline void times_poly_add_inplace(Poly& acc, const Poly& f, const Poly& poly, size_t len = 0) {
     if (len == 0) len = f.size();
     else len = std::min(len, f.size());
-    std::vector<T> res(len, T(0));
-    for (int i = 0; i < len; i++) {
-        for (int j = 0; j < (int)poly.size(); j++) {
-            if (i - j < 0) break;
-            res[i] += f[i - j] * poly[j];
+    if (len == 0 || poly.empty()) return;
+    auto& sc = thread_mpc_scratch(mpc_prec_bits(f[0]));
+    const size_t psize = poly.size();
+    for (size_t j = 0; j < psize; ++j) {
+        if (mpc_is_exact_zero(poly[j])) continue;
+        const auto* pj = poly[j].backend().data();
+        for (size_t i = j; i < len; ++i) {
+            if (mpc_is_exact_zero(f[i - j])) continue;
+            mpc_mul_fast_noalias(sc.t1, f[i - j].backend().data(), pj);
+            mpc_add_fast(acc[i].backend().data(), acc[i].backend().data(), sc.t1);
         }
     }
-    return res;
+}
+
+// In-place regular polynomial division: acc = acc / poly (zero vector allocations!)
+inline void inverse_poly_inplace(Poly& acc, const Poly& poly) {
+    if (poly.empty() || mpc_is_exact_zero(poly[0])) {
+        throw std::invalid_argument("inverse_poly_inplace: denominator is zero or empty.");
+    }
+    const size_t flen = acc.size();
+    if (flen == 0) return;
+    const int wp = acc[0].precision();
+    auto& sc = thread_mpc_scratch(mpc_prec_bits(acc[0]));
+
+    Complex inv_p0(0, 0, wp);
+    mpc_inv_into(inv_p0, poly[0]);
+    const size_t psize = poly.size();
+
+    if (psize == 1) {
+        // Fast-path: constant denominator (often exact 1!)
+        if (mpfr_zero_p(mpc_imagref(poly[0].backend().data())) &&
+            mpfr_cmp_ui(mpc_realref(poly[0].backend().data()), 1UL) == 0) {
+            return;
+        }
+        for (size_t i = 0; i < flen; ++i) {
+            if (!mpc_is_exact_zero(acc[i])) mpc_mul_inplace(acc[i], inv_p0);
+        }
+        return;
+    }
+
+    // Collect nonzero tail indices j >= 1
+    std::vector<size_t> nz_j;
+    nz_j.reserve(psize);
+    for (size_t j = 1; j < psize; ++j) {
+        if (!mpc_is_exact_zero(poly[j])) nz_j.push_back(j);
+    }
+
+    for (size_t i = 0; i < flen; ++i) {
+        for (size_t j : nz_j) {
+            if (j > i) break;
+            if (mpc_is_exact_zero(acc[i - j])) continue;
+            mpc_mul_fast_noalias(sc.t1, acc[i - j].backend().data(), poly[j].backend().data());
+            mpc_sub_fast(acc[i].backend().data(), acc[i].backend().data(), sc.t1);
+        }
+        if (!mpc_is_exact_zero(acc[i])) mpc_mul_inplace(acc[i], inv_p0);
+    }
+}
+
+// multiply series f with poly (Phase-2 C2: zero-alloc raw MPC MAC for Complex, skip exact zeros)
+template <typename T>
+std::vector<T> times_poly(const std::vector<T>& f, const std::vector<T>& poly, size_t len = 0) {
+    if (len == 0) len = f.size();
+    else len = std::min(len, f.size());
+    if (len == 0) return {};
+
+    if constexpr (std::is_same_v<T, Complex>) {
+        const int wp = f[0].precision();
+        std::vector<Complex> res(len, Complex(0, 0, wp));
+        times_poly_add_inplace(res, f, poly, len);
+        return res;
+    } else {
+        std::vector<T> res(len, T(0));
+        for (int i = 0; i < static_cast<int>(len); i++) {
+            for (int j = 0; j < static_cast<int>(poly.size()); j++) {
+                if (i - j < 0) break;
+                res[i] += f[i - j] * poly[j];
+            }
+        }
+        return res;
+    }
 }
 
 // only for regular points. multiply series f with inverse of poly
@@ -87,22 +157,38 @@ std::vector<T> inverse_poly(const std::vector<T>& f, const std::vector<T>& poly)
     if (poly.empty() || poly[0] == T(0)) {
         throw std::invalid_argument("inverse_poly: denominator is zero or empty.");
     }
-    std::vector<T> coe(f.size(), T(0));
-    for (int i = 0; i < (int)f.size(); i++) {
-        coe[i] = f[i];
-        for (int j = 1; j < (int)poly.size(); j++) {
-            if (i - j < 0) break;
-            coe[i] -= coe[i - j] * poly[j];
+    const size_t flen = f.size();
+    if (flen == 0) return {};
+
+    if constexpr (std::is_same_v<T, Complex>) {
+        std::vector<Complex> coe = f;
+        inverse_poly_inplace(coe, poly);
+        return coe;
+    } else {
+        std::vector<T> coe(flen, T(0));
+        T inv_p0 = T(1) / poly[0];
+        for (int i = 0; i < static_cast<int>(flen); i++) {
+            coe[i] = f[i];
+            for (int j = 1; j < static_cast<int>(poly.size()); j++) {
+                if (i - j < 0) break;
+                coe[i] -= coe[i - j] * poly[j];
+            }
+            coe[i] *= inv_p0;
         }
-        coe[i] /= poly[0];
+        return coe;
     }
-    return coe;
 }
 
 // multiply series f with num / de, only for regular points
 template <typename T>
 std::vector<T> rational_expansion(const std::vector<T>& num, const std::vector<T>& de, const std::vector<T>& exps) {
-    return inverse_poly(times_poly(exps, num), de);
+    if constexpr (std::is_same_v<T, Complex>) {
+        Poly res = times_poly(exps, num);
+        inverse_poly_inplace(res, de);
+        return res;
+    } else {
+        return inverse_poly(times_poly(exps, num), de);
+    }
 }
 
 } // namespace desolver

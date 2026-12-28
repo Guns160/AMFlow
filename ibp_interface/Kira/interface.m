@@ -186,11 +186,11 @@ ToExpression[StringSplit[#, " "][[{5, 9, 11}]]]& /@ Select[read, StringContainsQ
 ];
 
 
-RunKira[dir_] := Block[{paraopt, ruleopt},
-DeleteDir[FileNameJoin[{dir, "firefly_saves"}]];
+RunKira[dir_, mode_ : "Kira"] := Block[{paraopt, ruleopt},
+If[mode =!= "Masters", DeleteDir[FileNameJoin[{dir, "firefly_saves"}]]];
 DeleteDir[FileNameJoin[{dir, "tmp"}]];
 DeleteDir[FileNameJoin[{dir, "results"}]];
-If[FileExistsQ[#], DeleteFile[#]]& @ FileNameJoin[{dir, "sectormappings", "auxiliary.yaml"}];
+If[mode === "Symmetry" && FileExistsQ[#], DeleteFile[#]]& @ FileNameJoin[{dir, "sectormappings", "auxiliary.yaml"}];
 paraopt = "-p" <> ToStringInput[NThread];
 ruleopt = If[#[[1]] =!= ep, "-s" <> ToStringInput[#[[1]]] <> "=" <> ToStringInput[#[[2]]], "-sd=" <> ToStringInput[4 - 2 * #[[2]]]]& /@ FilterRules[IBPRule, Prepend[MassScale, ep]];
 runCommand[{kiraExecutable, paraopt, "jobs.yaml", Sequence @@ ruleopt}, ProcessDirectory -> dir, ProcessEnvironment -> Append[GetEnvironment[], "FERMATPATH" -> fermatExecutable]]
@@ -287,7 +287,7 @@ LoadResults[dir_, "FastRec"] := GetFile[FileNameJoin[{dir, "table"}]];
 
 
 RunExternalMode[dir_, mode_] := Switch[mode, "Ratracer", RunRatracer[dir], "FastRec", RunFastRec[dir], _, 0];
-RunReduction[dir_, sectorseeds_, mode_] := Block[{}, WriteSectorSeeds[dir, sectorseeds, mode]; RunKira[dir]; RunExternalMode[dir, mode]; LoadResults[dir, mode]];
+RunReduction[dir_, sectorseeds_, mode_] := Block[{}, WriteSectorSeeds[dir, sectorseeds, mode]; RunKira[dir, mode]; RunExternalMode[dir, mode]; LoadResults[dir, mode]];
 
 
 (* ::Subsubsection::Closed:: *)
