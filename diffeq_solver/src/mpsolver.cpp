@@ -1719,7 +1719,15 @@ void MPSolver::singular_expansion(std::string x1_s, std::vector<Rational>& patte
 
             for (int k = 0; k < blen; k++) {
                 for (const auto& it : bcs[i][blocks[j][k]]) {
-                    bb[k + it.first * olen] = it.second;
+                    if (it.first < 0) {
+                        throw std::out_of_range(
+                            "singular_expansion: negative boundary expansion order " + std::to_string(it.first)
+                            + " for integral " + std::to_string(blocks[j][k]) + " (Pattern must be max exponent in congruence class).");
+                    }
+                    const int idx = k + it.first * olen;
+                    if (idx < len) {
+                        bb[idx] = it.second;
+                    }
                 }
             }
 

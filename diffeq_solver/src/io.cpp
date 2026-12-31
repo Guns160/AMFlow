@@ -170,7 +170,14 @@ Mat<BCSslim> parse_bexp(const std::vector<std::vector<std::vector<std::string>>>
             }
             BCSslim bc;
             for (size_t k = 0; k < bexp_str[i][j].size(); k += 2) {
-                bc[std::stoi(bexp_str[i][j][k])] = parse_complex(bexp_str[i][j][k + 1], wkpre);
+                int ord = std::stoi(bexp_str[i][j][k]);
+                Complex val = parse_complex(bexp_str[i][j][k + 1], wkpre);
+                auto it = bc.find(ord);
+                if (it == bc.end()) {
+                    bc.emplace(ord, std::move(val));
+                } else {
+                    it->second += val;
+                }
             }
             bexp[i].push_back(bc);
         }
