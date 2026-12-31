@@ -2057,7 +2057,7 @@ std::vector<Complex> MPSolver::amflow(std::vector<Rational>& patterns, Mat<BCSsl
     mhandler << "Solving around regular points..." << std::endl;
     if (method == 0) {
         regular_run(run, bc);
-    } else if (method == 1) {
+    } else if (method == 1 || method == 2) {
         regular_run(seg_run, bc);
     };
 

@@ -531,8 +531,9 @@ std::vector<Interval> Segments::run(Complex ini, Complex fin) {
     Complex a, b;
     a =  1 / (fin - ini);
     b = - ini / (fin - ini);
-    // transform poles
+    // transform both poles_phy and poles_all into [0, 1] coordinates
     for (auto& pole : poles_phy) pole = a * pole + b;
+    for (auto& pole : poles_all) pole = a * pole + b;
     // check if any of the poles is in [0, 1]
     for (auto& pole : poles_phy) {
         Real t = pole.real();
