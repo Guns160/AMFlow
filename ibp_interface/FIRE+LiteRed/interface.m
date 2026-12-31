@@ -15,9 +15,9 @@ Begin["`Private`"];
 
 
 (*Enable the use of WSL within Windows operation system*)
-wslQ:=StringMatchQ[$FIREInstallationDirectory,"\\\\wsl.localhost\\"~~___];
+wslQ:=StringMatchQ[$FIREInstallationDirectory,"\\<WSL-path>"~~___];
 wsl:=If[wslQ,"wsl",Nothing];
-(*In Windows, WSL files are in the director: "\\\\wsl.localhost\\Ubuntu\\..."*)
+(*In Windows, WSL files are in the director: "\\<WSL-path>Ubuntu\\..."*)
 pathChange:=If[wslQ,"/"<>FileNameJoin[FileNameSplit[#][[2;;-1]],OperatingSystem->"Unix"]&,Identity];
 (*In WSL, Windows files "X:\\..." is in the directory: "/mnt/x/..."*)
 fileNameJoin:=If[wslQ,

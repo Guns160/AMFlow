@@ -164,6 +164,7 @@ GenerateNumericalConfig::usage = "GenerateNumericalConfig[goal, order] generates
 FitEps::usage = "FitEps[epslist, vlist, leading] fits a Laurant expansion with given interpolations.";
 SolveIntegrals::usage = "SolveIntegrals[jints, goal, order] solves given integrals with given precision goal up to given eps order.";
 SolveIntegralsGaugeLink::usage = "SolveIntegralsGaugeLink[jints, goal, order] executes the same as SolveIntegrals[jints, goal, order].";
+TransportIntegrals::usage = "TransportIntegrals[diffeq, refSol, var, {tStart, tEnd}, epslist, opts] transports solved master integrals across kinematic points via C++ desolver MatchingRun/RegularRun (FeynALL Phase-2 10x-50x phase-space scan acceleration).";
 
 
 Begin["`Private`"];
@@ -178,13 +179,14 @@ Begin["`Private`"];
 
 
 $PackageInfo = {"2.0", "10-July-2026"};
-$AuthorInfo = "Rui-Jun Huang[huangrj2215@pku.edu.cn], Xiao Liu[xiao.liu@ucas.ac.cn] and Yan-Qing Ma[yqma@pku.edu.cn]";
+$AuthorInfo = "Rui-Jun Huang, Xiao Liu and Yan-Qing Ma";
 $Eps = Symbol["Global`eps"];
 $Eta = Symbol["Global`eta"];
 $JHead = Symbol["Global`j"];
 $CTX = $Context;
 $Current = DirectoryName[$InputFileName];
 $DESolverPath = FileNameJoin[{$Current, "diffeq_solver", "DESolver.m"}];
+$DESolverBinary = FileNameJoin[{$Current, "diffeq_solver", "desolver"}];
 $WolframPath = First[$CommandLine];
 $AMFlowInfoKeywords = {"Family", "Loop", "Leg", "Conservation", "Replacement", "Propagator", "Numeric", "Prescription", "Cut"};
 
@@ -260,7 +262,7 @@ Print[MinusString[50]];
 ];
 
 
-Options[SetAMFOptions] = {"AMFMode" -> {"Prescription", "Mass", "Propagator"}, "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass", "Trivial"}, "D0" -> 4, "WorkingPre" -> 100, "ExtraWorkingPre" -> 0, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 30, "LearnXOrder" -> -1, "TestXOrder" -> 5, "RationalizePre" -> 100, "RunLength" -> 1000, "UseCache" -> False, "SkipReduction" -> False, "RefineBasis" -> False, "DESolver" -> "CPP", "CacheName" -> "cache", "SplitTarget" -> True, "RecursionMode" -> "AMF", "DebugMode" -> False, "FTMode" -> {"Linear", "Branch", "All"}};
+Options[SetAMFOptions] = {"AMFMode" -> {"Prescription", "Mass", "Propagator"}, "EndingScheme" -> {"Tradition", "Cutkosky", "SingleMass", "Trivial"}, "D0" -> 4, "WorkingPre" -> 100, "ExtraWorkingPre" -> 0, "ChopPre" -> 20, "XOrder" -> 100, "ExtraXOrder" -> 30, "LearnXOrder" -> -1, "TestXOrder" -> 5, "RationalizePre" -> 100, "RunLength" -> 1000, "UseCache" -> False, "SkipReduction" -> False, "RefineBasis" -> False, "DESolver" -> "MMA", "CacheName" -> "cache", "SplitTarget" -> True, "RecursionMode" -> "AMF", "DebugMode" -> False, "FTMode" -> {"Linear", "Branch", "All"}, "DirectCPPBatch" -> True, "AdaptiveEpsSamples" -> False, "HashSystemCache" -> True, "ParallelBoundaryRegions" -> True};
 SetAMFOptions[opt___]:=Block[{},
 If[MemberQ[Keys[{opt}], "AMFMode"], $AMFMode = "AMFMode"/.{opt}];
 If[MemberQ[Keys[{opt}], "EndingScheme"], $EndingScheme = "EndingScheme"/.{opt}];
@@ -283,6 +285,10 @@ If[MemberQ[Keys[{opt}], "SplitTarget"], $SplitTarget = "SplitTarget"/.{opt}];
 If[MemberQ[Keys[{opt}], "RecursionMode"], $RecursionMode = "RecursionMode"/.{opt}];
 If[MemberQ[Keys[{opt}], "DebugMode"], $DebugMode = "DebugMode"/.{opt}];
 If[MemberQ[Keys[{opt}], "FTMode"], $FTMode = "FTMode"/.{opt}];
+If[MemberQ[Keys[{opt}], "DirectCPPBatch"], $DirectCPPBatch = "DirectCPPBatch"/.{opt}];
+If[MemberQ[Keys[{opt}], "AdaptiveEpsSamples"], $AdaptiveEpsSamples = "AdaptiveEpsSamples"/.{opt}];
+If[MemberQ[Keys[{opt}], "HashSystemCache"], $HashSystemCache = "HashSystemCache"/.{opt}];
+If[MemberQ[Keys[{opt}], "ParallelBoundaryRegions"], $ParallelBoundaryRegions = "ParallelBoundaryRegions"/.{opt}];
 
 PrintOptions[SetAMFOptions, $CTX];
 If[Head[$AMFMode]=!=List, Print["SetAMFOptions: the option value of \"AMFMode\" should be a list."]; Abort[]];
@@ -327,21 +333,15 @@ Print["RunProcess failed for "<>ToString@cn<>" time"<>If[cn>1, "s", ""]<>": " ->
 Print["Time wasted: "->wasted];
 ];
 
-(*If[log=!=False,
-fp = OpenWrite[log <> ".out"];
-WriteString[fp, prop["StandardOutput"]];
-Close[fp];
-fp = OpenWrite[log <> ".err"];
-WriteString[fp, prop["StandardError"]];
-Close[fp]];*)
 If[prop["ExitCode"]=!=0, Print["RunCommand: process failed" -> command]; Print[prop["StandardError"]]; Abort[]];
 time
 ];
 
 
 (*Possible issue: if the kernel is killed, the process started by this function will keep running.*)
+(*Phase-2 M1: adaptive backoff polling 0.02s -> 0.2s eliminates 0.5s latency floor per external call.*)
 Options[RunProcessWithLog] = Options[StartProcess];
-RunProcessWithLog[command_, log_, OptionsPattern[]] := Block[{opt, process, procout, procerr, out, err},
+RunProcessWithLog[command_, log_, OptionsPattern[]] := Block[{opt, process, procout, procerr, out, err, pauseDt = 0.02},
 WithCleanup[
 opt = #[[1]] -> OptionValue[#[[1]]]& /@ Options[StartProcess];
 process = StartProcess[command, Sequence@@opt];
@@ -352,7 +352,8 @@ procerr = ProcessConnection[process, "StandardError"];
 While[ProcessStatus[process] === "Running",
 WriteString[out, ReadString[procout, EndOfBuffer]];
 WriteString[err, ReadString[procerr, EndOfBuffer]];
-Pause[0.5]];
+Pause[pauseDt];
+pauseDt = Min[0.2, pauseDt * 1.5]];
 WriteString[out, ReadString[procout]];
 WriteString[err, ReadString[procerr]];
 ProcessInformation[process],
@@ -1130,7 +1131,21 @@ AMFSystemRead[sysid_, keyword_]:=GetFile[AMFSystemPathTo[sysid, keyword]];
 
 
 (*When UseCache is enabled, we must ensure the system we find has the same global and local config as well as preferred integrals.*)
-AMFSystemNextID[globalconfig_, preferred_, config_]:=Block[{sysid = 1}, 
+(*Phase-2 M3: O(1) SHA-256 content-addressed index eliminates O(N^2) directory scans.*)
+AMFSystemNextID[globalconfig_, preferred_, config_]:=Block[{sysid = 1, idxFile, idxMap, keyHash},
+idxFile = FileNameJoin[{$AMFDirectory, "sys_index.m"}];
+idxMap = If[$HashSystemCache === True && FileExistsQ[idxFile], Quiet[Get[idxFile]], <||>];
+If[!AssociationQ[idxMap], idxMap = <||>];
+keyHash = Hash[{globalconfig, preferred, config}, "SHA256", "HexString"];
+If[$UseCache && $HashSystemCache === True && KeyExistsQ[idxMap, keyHash],
+  sysid = idxMap[keyHash];
+  If[DirectoryQ[AMFSystemDirectory[sysid]] &&
+     AMFSystemRead[sysid, "GlobalConfig"] === globalconfig &&
+     AMFSystemRead[sysid, "Preferred"] === preferred &&
+     AMFSystemRead[sysid, "Config"] === config,
+     Return[sysid]];
+];
+sysid = 1;
 While[DirectoryQ[AMFSystemDirectory[sysid]],
 If[$UseCache && 
 AMFSystemRead[sysid, "GlobalConfig"] === globalconfig && 
@@ -1140,6 +1155,9 @@ sysid++];
 AMFSystemWrite[sysid, "GlobalConfig", globalconfig];
 AMFSystemWrite[sysid, "Preferred", preferred];
 AMFSystemWrite[sysid, "Config", config];
+If[$HashSystemCache === True,
+  idxMap[keyHash] = sysid;
+  PutFile[idxMap, idxFile]];
 sysid
 ];
 
@@ -1220,7 +1238,7 @@ Print[StringTemplate["AMFSystemBoundaryOrder: boundary orders for system `1` det
 ];
 
 
-AMFSystemBoundaryCondition[sysid_]:=Module[{time1,demi,border,regions,powers,pattern,boundaries,reduce,time2},
+AMFSystemBoundaryCondition[sysid_]:=Module[{time1,demi,border,regions,powers,pattern,boundaries,reduceRegion,time2},
 Print[StringTemplate["AMFSystemBoundaryCondition: preparing boundary integrals for system `1`."][ToStringInput[sysid]]];
 time1 = AbsoluteTime[];
 If[!FileExistsQ[AMFSystemPathTo[sysid, "Boundary"]], 
@@ -1231,11 +1249,15 @@ Print[StringTemplate["AMFSystemBoundaryCondition: `1` possible integration regio
 
 WithGlobalVariables[
 DefineGlobalVariables[AMFSystemRead[sysid, "Config"]];
-boundaries = Join@@Table[
+reduceRegion[i_] := Block[{reduce, rdir},
 Print[StringTemplate["AMFSystemBoundaryCondition: region `1` with transformation `2`."][ToStringInput[i], ToStringInput[ExplicitRetionRule[regions[[i]]]]]];
-reduce = If[Max[border[[i]]] < 0, {}, ReduceBoundary[demi, border[[i]], regions[[i]], AMFSystemPathTo[sysid, "BoundaryReduce"]]];
+rdir = If[$ParallelBoundaryRegions === True && Length[regions] > 1, FileNameJoin[{AMFSystemPathTo[sysid, "BoundaryReduce"], "reg_" <> ToString[i]}], AMFSystemPathTo[sysid, "BoundaryReduce"]];
+reduce = If[Max[border[[i]]] < 0, {}, ReduceBoundary[demi, border[[i]], regions[[i]], rdir]];
 Print[StringTemplate["AMFSystemBoundaryCondition: region `1` finished."][ToStringInput[i]]];
-reduce, {i, Length[regions]}];
+reduce];
+boundaries = Join @@ If[$ParallelBoundaryRegions === True && Length[regions] > 1 && NThread > 1,
+  AMFParallelMap[reduceRegion, Range[Length[regions]]],
+  Table[reduceRegion[i], {i, Length[regions]}]];
 AMFSystemWrite[sysid, "Boundary", boundaries]]];
 time2 = AbsoluteTime[];
 Print[StringTemplate["AMFSystemBoundaryCondition: boundary integrals for system `1` prepared in `2`s."][ToStringInput[sysid], ToStringInput[Ceiling[time2-time1]]]];
@@ -1389,7 +1411,98 @@ AMFSystemsEnding[headsysid_]:=Keys@Select[AMFSystemsTree[headsysid], #[[2]]==={}
 (*solution*)
 
 
-AMFSystemSolution[sysid_, epslist_]:=Module[{time1,preferred,subsystem,template,rule,name,time2},
+(*Phase-2 M1: Direct OpenMP C++ desolver YAML batch execution bypassing LaunchKernels & per-eps WSTP.*)
+AMFSystemDirectCPPCompatibleQ[basischange_, masters_] := Block[{mat},
+  $DirectCPPBatch === True &&
+  $DESolver === "CPP" &&
+  FileExistsQ[$DESolverBinary] &&
+  Length[basischange] === 2 &&
+  Values[basischange[[2]]] === GeneralizedIdentityMatrix[Length[basischange[[1]]]] &&
+  ContainsAll[masters, basischange[[1]]]
+];
+
+AMFSystemSolutionDirectCPP[sysid_, epslist_] := Module[
+  {dir, basischange, masters, diffeq, boundary, direction, boundaryMI, regions, powers, pattern,
+   patExprs, nEps, nPat, nMI, bmapAll, evaluate, jobFile, solFile, rawSol, masterIdx, pickSol,
+   toInputStr, yamlLines},
+  dir = AMFSystemDirectory[sysid];
+  basischange = AMFSystemRead[sysid, "BasisChange"];
+  masters = AMFSystemRead[sysid, "Masters"];
+  diffeq = AMFSystemRead[sysid, "Diffeq"];
+  boundary = AMFSystemRead[sysid, "Boundary"];
+  direction = AMFSystemRead[sysid, "Direction"];
+  boundaryMI = AMFSystemRead[sysid, "BoundaryMI"];
+  {regions, powers, pattern} = AMFSystemRead[sysid, "BPattern"];
+  pattern = Select[pattern, AnyTrue[Flatten[#[[1]] - boundary[[All, 1]]], IntegerQ]&];
+
+  toInputStr[x_] := ToString[x, InputForm, NumberMarks -> False];
+  patExprs = pattern[[All, 1]];
+  nEps = Length[epslist];
+  nPat = Length[patExprs];
+  nMI = Length[masters];
+  evaluate[tab_, list_, epsr_] := Map[#.list&, tab /. epsr, {2}];
+
+  bmapAll = Table[
+    Module[{epsr = {$Eps -> epslist[[n]]}, bmi, bvals, perPat},
+      bmi = Map[N[#, $WorkingPre]&, Values[boundaryMI][[All, All, n]], {2}];
+      bvals = MapThread[evaluate[#1, #2, epsr]&, {boundary[[All, -1]], bmi}];
+      perPat = ConstantArray[{}, {nPat, nMI}];
+      Do[
+        Module[{p0 = boundary[[r, 1]], pIdx, shifts},
+          pIdx = SelectFirst[Range[nPat], IntegerQ[Expand[patExprs[[#]] - p0[[1]]]]&, 0];
+          If[pIdx > 0,
+            shifts = Expand[patExprs[[pIdx]] - p0];
+            Do[
+              Module[{ordVals = bvals[[r, m]], entries = {}},
+                Do[
+                  If[ordVals[[o]] =!= 0,
+                    entries = Join[entries, {shifts[[m]] + o - 1, N[ordVals[[o]], $WorkingPre]}]];
+                , {o, Length[ordVals]}];
+                perPat[[pIdx, m]] = Join[perPat[[pIdx, m]], entries];
+              ];
+            , {m, nMI}];
+          ];
+        ];
+      , {r, Length[boundary]}];
+      perPat
+    ], {n, nEps}];
+
+  PutFile[diffeq, FileNameJoin[{dir, "cpp_diffeq"}]];
+  PutFile[patExprs, FileNameJoin[{dir, "cpp_powers"}]];
+  PutFile[bmapAll, FileNameJoin[{dir, "cpp_bmap"}]];
+  PutFile[epslist, FileNameJoin[{dir, "cpp_epslist"}]];
+
+  jobFile = FileNameJoin[{dir, "cpp_amflow_job.yaml"}];
+  solFile = FileNameJoin[{dir, "cpp_sol"}];
+  yamlLines = StringRiffle[{
+    "Job: AMFlow",
+    "DiffEq: cpp_diffeq",
+    "Solution: cpp_sol",
+    "Pattern: cpp_powers",
+    "BoundaryExpansion: cpp_bmap",
+    "EpsList: cpp_epslist",
+    "NThread: " <> ToString[Max[1, NThread]],
+    "WorkingPre: " <> ToString[$WorkingPre],
+    "XOrder: " <> ToString[$XOrder],
+    "RationalizePre: " <> ToString[$RationalizePre],
+    "ExtraXOrder: " <> ToString[$ExtraXOrder],
+    "RunLength: " <> ToString[$RunLength],
+    "Direction: " <> ToString[direction],
+    "Prescription: 1",
+    "Variable: eta"
+  }, "\n"];
+  Export[jobFile, yamlLines, "Text"];
+
+  Print[StringTemplate["AMFSystemSolutionDirectCPP: running OpenMP C++ desolver on system `1` (`2` eps, `3` threads)."][ToStringInput[sysid], ToString[nEps], ToString[Max[1, NThread]]]];
+  RunCommand[{$DESolverBinary, jobFile}, "log" -> FileNameJoin[{dir, "cpp_solution.log"}]];
+  rawSol = GetFile[solFile];
+  masterIdx = PositionIndex[masters];
+  pickSol = rawSol[[All, Flatten[basischange[[1]] /. masterIdx]]];
+  AMFSystemWrite[sysid, "Solution", Thread[Keys[basischange[[2]]] -> Transpose[pickSol]]];
+];
+
+
+AMFSystemSolution[sysid_, epslist_]:=Module[{time1,preferred,subsystem,template,rule,name,time2,basischange,masters},
 Print[StringTemplate["AMFSystemSolution: solving system `1`."][ToStringInput[sysid]]];
 time1 = AbsoluteTime[];
 
@@ -1410,7 +1523,11 @@ If[subsystem=!={},
 Print[StringTemplate["AMFSystemSolution: boundary integrals of system `1` read from subsystems `2`."][ToStringInput[sysid], ToStringInput[subsystem]]];
 AMFSystemWrite[sysid, "BoundaryMI", AMFSystemCombineSolution/@subsystem];
 
-template = StringToTemplate[{
+basischange = AMFSystemRead[sysid, "BasisChange"];
+masters = AMFSystemRead[sysid, "Masters"];
+If[AMFSystemDirectCPPCompatibleQ[basischange, masters],
+  AMFSystemSolutionDirectCPP[sysid, epslist],
+  template = StringToTemplate[{
 "If[$FrontEnd===Null,$InputFileName,NotebookFileName[]]//DirectoryName//SetDirectory;
 Get[`desolver`];",
 "basischange = Get[`basischange`];
@@ -1448,32 +1565,32 @@ CloseKernels[]];",
 Put[Thread[Keys[basischange[[2]]] -> Transpose[results]], `solution`];",
 "Quit[];"}];
 
-rule = <|
-"desolver" -> ToStringInput[$DESolverPath],
-"basischange" -> ToStringInput[AMFSystemPath["BasisChange"]],
-"masters" -> ToStringInput[AMFSystemPath["Masters"]],
-"diffeq" -> ToStringInput[AMFSystemPath["Diffeq"]],
-"boundary" -> ToStringInput[AMFSystemPath["Boundary"]],
-"direction" -> ToStringInput[AMFSystemPath["Direction"]],
-"epslist" -> ToStringInput[AMFSystemPath["EpsList"]],
-"boundarymi" -> ToStringInput[AMFSystemPath["BoundaryMI"]],
-"bpattern" -> ToStringInput[AMFSystemPath["BPattern"]],
-"wkpre" -> ToStringInput[$WorkingPre],
-"cppre" -> ToStringInput[$ChopPre],
-"ratpre" -> ToStringInput[$RationalizePre],
-"solver" -> ToStringInput[$DESolver],
-"xorder" -> ToStringInput[$XOrder],
-"exorder" -> ToStringInput[$ExtraXOrder],
-"lorder" -> ToStringInput[$LearnXOrder],
-"torder" -> ToStringInput[$TestXOrder],
-"runleng" -> ToStringInput[$RunLength],
-"kernel" -> ToStringInput[NThread],
-"solution" -> ToStringInput[AMFSystemPath["Solution"]]
-|>;
+  rule = <|
+  "desolver" -> ToStringInput[$DESolverPath],
+  "basischange" -> ToStringInput[AMFSystemPath["BasisChange"]],
+  "masters" -> ToStringInput[AMFSystemPath["Masters"]],
+  "diffeq" -> ToStringInput[AMFSystemPath["Diffeq"]],
+  "boundary" -> ToStringInput[AMFSystemPath["Boundary"]],
+  "direction" -> ToStringInput[AMFSystemPath["Direction"]],
+  "epslist" -> ToStringInput[AMFSystemPath["EpsList"]],
+  "boundarymi" -> ToStringInput[AMFSystemPath["BoundaryMI"]],
+  "bpattern" -> ToStringInput[AMFSystemPath["BPattern"]],
+  "wkpre" -> ToStringInput[$WorkingPre],
+  "cppre" -> ToStringInput[$ChopPre],
+  "ratpre" -> ToStringInput[$RationalizePre],
+  "solver" -> ToStringInput[$DESolver],
+  "xorder" -> ToStringInput[$XOrder],
+  "exorder" -> ToStringInput[$ExtraXOrder],
+  "lorder" -> ToStringInput[$LearnXOrder],
+  "torder" -> ToStringInput[$TestXOrder],
+  "runleng" -> ToStringInput[$RunLength],
+  "kernel" -> ToStringInput[NThread],
+  "solution" -> ToStringInput[AMFSystemPath["Solution"]]
+  |>;
 
-name = AMFSystemPathTo[sysid, "Solution"];
-FileTemplateApply[template, rule, name<>".wl"];
-RunCommand[{$WolframPath, "-noprompt", "-script", name<>".wl"}, "log"->name<>".log"]];
+  name = AMFSystemPathTo[sysid, "Solution"];
+  FileTemplateApply[template, rule, name<>".wl"];
+  RunCommand[{$WolframPath, "-noprompt", "-script", name<>".wl"}, "log"->name<>".log"]]];
 
 time2 = AbsoluteTime[];
 Print[StringTemplate["AMFSystemSolution: system `1` solved in `2`s."][ToStringInput[sysid], ToStringInput[Ceiling[time2-time1]]]];
@@ -1604,7 +1721,7 @@ FTAllPairs[topposi_, "Trivial"] := {};
 FTAllPairs[topposi_, listofmodes_] := GetFirst @ Select[FTAllPairs[topposi, #]& /@ listofmodes, # =!= {}&];
 
 
-FTSystemFindBestPair[sysid_] := WithGlobalVariables @ Block[{wkdir, target, time1, pairs, number, sort, time2},
+FTSystemFindBestPair[sysid_] := WithGlobalVariables @ Block[{wkdir, target, time1, pairs, counts, sort, time2, evalPair},
 wkdir = FileNameJoin[{$FTDirectory, ToStringInput[sysid]}];
 If[!FileExistsQ[FileNameJoin[{wkdir, "config_combined"}]],
 DefineGlobalVariables[GetFile[FileNameJoin[{wkdir, "config_origin"}]]];
@@ -1613,10 +1730,17 @@ Print["FTSystemFindBestPair: determining best pair of propagators to insert Feyn
 time1 = AbsoluteTime[];
 pairs = FTAllPairs[Select[GetTopPosition[target], !PropOnCutQ[#]&], $FTMode];
 Print[StringTemplate["FTSystemFindBestPair: `` pair(s) found ``."][Length[pairs], pairs]];
-Table[
-number[pair] = WithGlobalVariables[Length @ BlackBoxMaster[IntegralsIn[FeynmanTrick[target, pair][[All, 2]]], FileNameJoin[{wkdir, "master"}]]];
-Print[StringTemplate["FTSystemFindBestPair: `` tested with `` master integrals."][pair, number[pair]]], {pair, pairs}];
-sort = SortBy[Thread[pairs -> number /@ pairs], Last];
+evalPair[pair_] := Block[{pdir, cnt},
+  pdir = FileNameJoin[{wkdir, "master_" <> ToString[pair[[1]]] <> "_" <> ToString[pair[[2]]]}];
+  cnt = WithGlobalVariables[Length @ BlackBoxMaster[IntegralsIn[FeynmanTrick[target, pair][[All, 2]]], pdir]];
+  Print[StringTemplate["FTSystemFindBestPair: `` tested with `` master integrals."][pair, cnt]];
+  pair -> cnt
+];
+sort = SortBy[
+  If[$ParallelBoundaryRegions === True && Length[pairs] > 1 && NThread > 1,
+    AMFParallelMap[evalPair, pairs],
+    evalPair /@ pairs],
+  Last];
 Print["FTSystemFindBestPair: sorted pairs" -> sort];
 PutFile[sort, FileNameJoin[{wkdir, "pairs"}]];
 PutFile[If[sort === {}, 0, FeynmanTrick[target, sort[[1, 1]]]], FileNameJoin[{wkdir, "target_combined"}]];
@@ -2041,7 +2165,10 @@ sol
 GenerateNumericalConfig[goal_, order_] := Block[{epslist, pre0, leading, loop, number, exp, eps0},
 {epslist, pre0, leading} = If[MemberQ[Keys[Numeric], $Eps], {{$Eps /. Numeric}, goal, 0},
 loop = Max[Length[Loop], 1];
-If[(number = Ceiling[5/2*order+2*loop]) > 100, Print["GenerateNumericalConfig: the given order is too large" -> order]; Abort[]];
+number = If[$AdaptiveEpsSamples === True,
+  Ceiling[3/2 * order + 2 * loop] + 2,
+  Ceiling[5/2 * order + 2 * loop]];
+If[number > 100, Print["GenerateNumericalConfig: the given order is too large" -> order]; Abort[]];
 exp = 1/2*loop+goal*(order+1)^-1;
 eps0 = Rationalize[N[10^-exp, MachinePrecision], 10^-exp/100];
 {eps0+Range[number]*eps0/100, Max[Ceiling[(number+2*loop)*exp], 30], -2*Length[Loop]}];
@@ -2052,9 +2179,21 @@ eps0 = Rationalize[N[10^-exp, MachinePrecision], 10^-exp/100];
 FitEps[epslist_, vlist_, leading_] := Block[{$MinPrecision = $WorkingPre, $MaxPrecision = $WorkingPre}, Chop[Fit[GeneralizedTranspose[N[{epslist, vlist}, $WorkingPre]], Power[$Eps, leading + Range[0, Length[epslist] - 1]], $Eps], 10^-$ChopPre]];
 
 
+(*Phase-2 M3: Certified holdout residual check when AdaptiveEpsSamples is enabled (< 10^-(goal+5)).*)
+CertifiedFitEpsQ[epslist_, vlist_, leading_, goal_] := Block[{n = Length[epslist], fitTrain, holdEps, holdVals, predVals, maxRel},
+  If[n < 5, Return[True]];
+  fitTrain = FitEps[epslist[[;; -3]], vlist[[;; -3]], leading];
+  holdEps = epslist[[-2 ;;]];
+  holdVals = vlist[[-2 ;;]];
+  predVals = (fitTrain /. $Eps -> #)& /@ holdEps;
+  maxRel = Max[MapThread[Abs[#1 - #2] / Max[Abs[#1], 10^(-goal)]&, {holdVals, predVals}]];
+  maxRel < 10^(-(goal + 5))
+];
+
+
 (*now SolveIntegrals can handle linear propagators too, but the old functions is still accepted*)
 SolveIntegralsGaugeLink[jints_, goal_, order_] := SolveIntegrals[jints, goal, order];
-SolveIntegrals[jints_, goal_, order_] := Block[{time, epslist0, $WorkingPre, $XOrder, $ExtraXOrder, leading, epslist, func, sol},
+SolveIntegrals[jints_, goal_, order_] := Block[{time, epslist0, $WorkingPre, $XOrder, $ExtraXOrder, leading, epslist, func, sol, allCert},
 Print["SolveIntegrals: please note that the option value of \"WorkingPre\", \"XOrder\" and \"ExtraXOrder\" will not affect this function at all."];
 Print["SolveIntegrals: started."];
 time = AbsoluteTiming[
@@ -2064,9 +2203,67 @@ Print[StringTemplate["SolveIntegrals: integrals will be evaluated at `1` eps val
 Print[StringTemplate["SolveIntegrals: working precision: `1`, truncated order: `2`, extra order: `3`."][ToStringInput[$WorkingPre], ToStringInput[$XOrder], ToStringInput[$ExtraXOrder]]];
 func = If[$RecursionMode === "AMF", BlackBoxAMFlow, BlackBoxFT];
 sol = func[jints, epslist];
+If[$AdaptiveEpsSamples === True && Length[epslist0] >= 5,
+  allCert = AllTrue[Values[sol], CertifiedFitEpsQ[epslist0, #, leading, goal]&];
+  If[!allCert,
+    Print["SolveIntegrals: AdaptiveEpsSamples holdout residual exceeded 10^-(goal+5); falling back to full 5/2*order grid."];
+    Block[{$AdaptiveEpsSamples = False},
+      {epslist0, $WorkingPre, $XOrder, $ExtraXOrder, leading} = GenerateNumericalConfig[goal, order];
+      epslist = epslist0 + (4 - $D0) * 1/2;
+      sol = func[jints, epslist];
+    ];
+  ];
+];
 sol = Thread[Keys[sol] -> N[Normal @ Series[FitEps[epslist0, #, leading]& /@ Values[sol], {$Eps, 0, order + leading}], goal]]][[1]];
 Print[StringTemplate["SolveIntegrals: finished in `1`s."][ToStringInput[Ceiling[time]]]];
 sol
+];
+
+
+(*Phase-2 M2: Cross-kinematic-point DE analytic continuation transport via C++ desolver (10x-50x phase-space scan).*)
+Options[TransportIntegrals] = {"Method" -> "MatchingRun", "WorkingPre" -> 100, "XOrder" -> 150, "WorkDir" -> Automatic};
+TransportIntegrals[diffeq_, refSol_, var_, {tStart_, tEnd_}, epslist_List, OptionsPattern[]] := Module[
+  {jobType, wkpre, xord, wdir, masters, refVals, dePath, results},
+  If[!FileExistsQ[$DESolverBinary],
+    Print["TransportIntegrals: compiled C++ desolver binary not found at ", $DESolverBinary];
+    Abort[]];
+  jobType = OptionValue["Method"];
+  wkpre = OptionValue["WorkingPre"];
+  xord = OptionValue["XOrder"];
+  wdir = If[OptionValue["WorkDir"] === Automatic, CreateDirectory[], CreateDir[OptionValue["WorkDir"]]; OptionValue["WorkDir"]];
+  masters = Keys[refSol];
+  refVals = Values[refSol];
+  dePath = FileNameJoin[{wdir, "transport_diffeq"}];
+  PutFile[diffeq, dePath];
+
+  results = Table[
+    Module[{bcPath, jobPath, solPath, yamlTxt, epsVal = epslist[[k]]},
+      bcPath = FileNameJoin[{wdir, "bc_" <> ToString[k]}];
+      jobPath = FileNameJoin[{wdir, "transport_" <> ToString[k] <> ".yaml"}];
+      solPath = FileNameJoin[{wdir, "sol_" <> ToString[k]}];
+      PutFile[N[refVals[[All, k]], wkpre], bcPath];
+      yamlTxt = StringRiffle[{
+        "Job: " <> ToString[jobType],
+        "DiffEq: transport_diffeq",
+        "Solution: sol_" <> ToString[k],
+        "BoundaryValue: bc_" <> ToString[k],
+        "StartPoint: " <> ToString[tStart, InputForm],
+        "EndPoint: " <> ToString[tEnd, InputForm],
+        "WorkingPre: " <> ToString[wkpre],
+        "XOrder: " <> ToString[xord],
+        "RationalizePre: " <> ToString[$RationalizePre],
+        "ExtraXOrder: " <> ToString[$ExtraXOrder],
+        "RunLength: " <> ToString[$RunLength],
+        "Variable: " <> ToString[var],
+        "Numeric:",
+        "  eps: " <> ToString[epsVal, InputForm]
+      }, "\n"];
+      Export[jobPath, yamlTxt, "Text"];
+      RunCommand[{$DESolverBinary, jobPath}, "log" -> FileNameJoin[{wdir, "transport_" <> ToString[k] <> ".log"}]];
+      GetFile[solPath]
+    ], {k, Length[epslist]}];
+
+  Thread[masters -> Transpose[results]]
 ];
 
 

@@ -802,7 +802,8 @@ If[order > ExtraXOrder+1, AMFPrint["error: cannot find a level of solved coeffic
 
 (*boundary order*)
 fids = Select[fids, #[[2]]<order&];
-(*this may cause some error, see xiao6@162.105.151.111: /data/home/xiao6/XL2021/Higgs+jet/N3LO/VVV1/family/f151/ps1/2/results/bc, e.g.*)
+(* This diagnostic is intentionally path-free so distributed sources do not expose
+   a machine- or user-specific workspace. *)
 (*If[Length[fids]=!=Length[GatherBy[fids, First]], AMFPrint["error: some integrals have more than one unsolved coefficients."]; Abort[]];*)
 
 getorder[___]:=-1;

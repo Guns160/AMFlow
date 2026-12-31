@@ -16,9 +16,9 @@ Begin["`Private`"];
 
 
 (*Enable the use of WSL within Windows operation system*)
-wslQ:=StringMatchQ[$KiraExecutable,"\\\\wsl.localhost\\"~~___];
+wslQ:=StringMatchQ[$KiraExecutable,"\\<WSL-path>"~~___];
 wsl:=If[wslQ,"wsl",Nothing];
-(*In Windows, WSL files are in the director: "\\\\wsl.localhost\\Ubuntu\\..."*)
+(*In Windows, WSL files are in the director: "\\<WSL-path>Ubuntu\\..."*)
 pathChange:=If[wslQ,"/"<>FileNameJoin[FileNameSplit[#][[2;;-1]],OperatingSystem->"Unix"]&,Identity];
 (*In WSL, Windows files "X:\\..." is in the directory: "/mnt/x/..."*)
 fileNameJoin:=If[wslQ,
@@ -186,11 +186,11 @@ ToExpression[StringSplit[#, " "][[{5, 9, 11}]]]& /@ Select[read, StringContainsQ
 ];
 
 
-RunKira[dir_] := Block[{paraopt, ruleopt},
-DeleteDir[FileNameJoin[{dir, "firefly_saves"}]];
+RunKira[dir_, mode_ : "Kira"] := Block[{paraopt, ruleopt},
+If[mode =!= "Masters", DeleteDir[FileNameJoin[{dir, "firefly_saves"}]]];
 DeleteDir[FileNameJoin[{dir, "tmp"}]];
 DeleteDir[FileNameJoin[{dir, "results"}]];
-If[FileExistsQ[#], DeleteFile[#]]& @ FileNameJoin[{dir, "sectormappings", "auxiliary.yaml"}];
+If[mode === "Symmetry" && FileExistsQ[#], DeleteFile[#]]& @ FileNameJoin[{dir, "sectormappings", "auxiliary.yaml"}];
 paraopt = "-p" <> ToStringInput[NThread];
 ruleopt = If[#[[1]] =!= ep, "-s" <> ToStringInput[#[[1]]] <> "=" <> ToStringInput[#[[2]]], "-sd=" <> ToStringInput[4 - 2 * #[[2]]]]& /@ FilterRules[IBPRule, Prepend[MassScale, ep]];
 runCommand[{kiraExecutable, paraopt, "jobs.yaml", Sequence @@ ruleopt}, ProcessDirectory -> dir, ProcessEnvironment -> Append[GetEnvironment[], "FERMATPATH" -> fermatExecutable]]
@@ -287,7 +287,7 @@ LoadResults[dir_, "FastRec"] := GetFile[FileNameJoin[{dir, "table"}]];
 
 
 RunExternalMode[dir_, mode_] := Switch[mode, "Ratracer", RunRatracer[dir], "FastRec", RunFastRec[dir], _, 0];
-RunReduction[dir_, sectorseeds_, mode_] := Block[{}, WriteSectorSeeds[dir, sectorseeds, mode]; RunKira[dir]; RunExternalMode[dir, mode]; LoadResults[dir, mode]];
+RunReduction[dir_, sectorseeds_, mode_] := Block[{}, WriteSectorSeeds[dir, sectorseeds, mode]; RunKira[dir, mode]; RunExternalMode[dir, mode]; LoadResults[dir, mode]];
 
 
 (* ::Subsubsection::Closed:: *)
