@@ -38,10 +38,33 @@ endif
 # ============================================================================
 STATIC ?= no
 
-OPENMP ?= no
+OPENMP ?= yes
 ifeq ($(OPENMP), yes)
-	CFLAGS += -fopenmp
-	CXXFLAGS += -fopenmp -DOPENMP
+	ifeq ($(UNAME_S),Darwin)
+		ifeq ($(findstring g++,$(CXX)),)
+			LIBOMP_PREFIX := $(shell brew --prefix libomp 2>/dev/null)
+			ifeq ($(strip $(LIBOMP_PREFIX)),)
+				ifneq ($(wildcard /opt/homebrew/opt/libomp/include/omp.h),)
+					LIBOMP_PREFIX := /opt/homebrew/opt/libomp
+				else ifneq ($(wildcard /usr/local/opt/libomp/include/omp.h),)
+					LIBOMP_PREFIX := /usr/local/opt/libomp
+				endif
+			endif
+			ifneq ($(strip $(LIBOMP_PREFIX)),)
+				CFLAGS += -Xpreprocessor -fopenmp -I$(LIBOMP_PREFIX)/include
+				CXXFLAGS += -Xpreprocessor -fopenmp -I$(LIBOMP_PREFIX)/include -DOPENMP
+				OMP_LIBS := -L$(LIBOMP_PREFIX)/lib -lomp -Wl,-rpath,$(LIBOMP_PREFIX)/lib
+			else
+				$(warning libomp not found via Homebrew; building without OpenMP. Install with: brew install libomp)
+			endif
+		else
+			CFLAGS += -fopenmp
+			CXXFLAGS += -fopenmp -DOPENMP
+		endif
+	else
+		CFLAGS += -fopenmp
+		CXXFLAGS += -fopenmp -DOPENMP
+	endif
 endif
 
 QUAD ?= no
@@ -72,15 +95,28 @@ endif
 # ============================================================================
 # DEPENDENCY PATHS
 # ============================================================================
-# Check /usr/local first (user-installed), then system paths
-LOCAL_PREFIX := /usr/local
-
-# GMP
-ifneq ($(AMFLOW_GMP_INCLUDE),)
-	GMP_INCLUDE := $(AMFLOW_GMP_INCLUDE)
-	GMP_LIB := $(AMFLOW_GMP_LIB)
-else ifeq ($(UNAME_S),Darwin)
+# Check Homebrew on Darwin (arm64 /opt/homebrew or x86_64 /usr/local), then system paths
+ifeq ($(UNAME_S),Darwin)
 	BREW_PREFIX := $(shell brew --prefix 2>/dev/null)
+	ifeq ($(strip $(BREW_PREFIX)),)
+		ifeq ($(UNAME_M),arm64)
+			BREW_PREFIX := /opt/homebrew
+		else
+			BREW_PREFIX := /usr/local
+		endif
+	endif
+	LOCAL_PREFIX := $(BREW_PREFIX)
+else
+	LOCAL_PREFIX := /usr/local
+endif
+
+# Only honor AMFLOW_* paths from config if the required header actually exists there
+# (prevents Linux paths in tracked `config` from clobbering macOS Homebrew defaults).
+# GMP
+ifneq ($(wildcard $(AMFLOW_GMP_INCLUDE)/gmp.h),)
+	GMP_INCLUDE := $(AMFLOW_GMP_INCLUDE)
+	GMP_LIB := $(if $(wildcard $(AMFLOW_GMP_LIB)/libgmp.*),$(AMFLOW_GMP_LIB),$(LOCAL_PREFIX)/lib)
+else ifeq ($(UNAME_S),Darwin)
 	GMP_INCLUDE := $(LOCAL_PREFIX)/include
 	GMP_LIB := $(LOCAL_PREFIX)/lib
 else
@@ -89,9 +125,9 @@ else
 endif
 
 # MPFR
-ifneq ($(AMFLOW_MPFR_INCLUDE),)
+ifneq ($(wildcard $(AMFLOW_MPFR_INCLUDE)/mpfr.h),)
 	MPFR_INCLUDE := $(AMFLOW_MPFR_INCLUDE)
-	MPFR_LIB := $(AMFLOW_MPFR_LIB)
+	MPFR_LIB := $(if $(wildcard $(AMFLOW_MPFR_LIB)/libmpfr.*),$(AMFLOW_MPFR_LIB),$(LOCAL_PREFIX)/lib)
 else ifeq ($(UNAME_S),Darwin)
 	MPFR_INCLUDE := $(LOCAL_PREFIX)/include
 	MPFR_LIB := $(LOCAL_PREFIX)/lib
@@ -101,9 +137,9 @@ else
 endif
 
 # MPC
-ifneq ($(AMFLOW_MPC_INCLUDE),)
+ifneq ($(wildcard $(AMFLOW_MPC_INCLUDE)/mpc.h),)
 	MPC_INCLUDE := $(AMFLOW_MPC_INCLUDE)
-	MPC_LIB := $(AMFLOW_MPC_LIB)
+	MPC_LIB := $(if $(wildcard $(AMFLOW_MPC_LIB)/libmpc.*),$(AMFLOW_MPC_LIB),$(LOCAL_PREFIX)/lib)
 else ifeq ($(UNAME_S),Darwin)
 	MPC_INCLUDE := $(LOCAL_PREFIX)/include
 	MPC_LIB := $(LOCAL_PREFIX)/lib
@@ -113,9 +149,9 @@ else
 endif
 
 # yaml-cpp
-ifneq ($(AMFLOW_YAML_CPP_INCLUDE),)
+ifneq ($(wildcard $(AMFLOW_YAML_CPP_INCLUDE)/yaml-cpp/yaml.h),)
 	YAML_INCLUDE := $(AMFLOW_YAML_CPP_INCLUDE)
-	YAML_LIB := $(AMFLOW_YAML_CPP_LIB)
+	YAML_LIB := $(if $(wildcard $(AMFLOW_YAML_CPP_LIB)/libyaml-cpp.*),$(AMFLOW_YAML_CPP_LIB),$(LOCAL_PREFIX)/lib)
 else ifeq ($(UNAME_S),Darwin)
 	YAML_INCLUDE := $(LOCAL_PREFIX)/include
 	YAML_LIB := $(LOCAL_PREFIX)/lib
@@ -125,7 +161,7 @@ else
 endif
 
 # Boost
-ifneq ($(AMFLOW_BOOST_INCLUDE),)
+ifneq ($(wildcard $(AMFLOW_BOOST_INCLUDE)/boost/multiprecision/mpc.hpp),)
 	BOOST_INCLUDE := $(AMFLOW_BOOST_INCLUDE)
 else ifeq ($(UNAME_S),Darwin)
 	BOOST_INCLUDE := $(LOCAL_PREFIX)/include
@@ -134,11 +170,16 @@ else
 endif
 
 # MPSolve
-# avoid hard-coding mpsolve path in release builds
+# avoid hard-coding mpsolve path in release builds; verify config path exists
 ifeq ($(STATIC), yes)
 	MPSOLVE =
 else
-	MPSOLVE ?= $(shell command -v mpsolve 2>/dev/null)
+	ifeq ($(wildcard $(MPSOLVE)),)
+		MPSOLVE := $(shell command -v mpsolve 2>/dev/null)
+	endif
+	ifeq ($(strip $(MPSOLVE)),)
+		MPSOLVE := $(firstword $(wildcard $(HOME)/.local/bin/mpsolve $(HOME)/.feynall/bin/mpsolve $(LOCAL_PREFIX)/bin/mpsolve))
+	endif
 endif
 
 # ============================================================================
@@ -156,13 +197,24 @@ endif
 # ============================================================================
 # LIBRARY FLAGS
 # ============================================================================
-LIBS := -lmpc -lmpfr -lgmp -lyaml-cpp -lm
+LIBDIRS := $(addprefix -L, $(sort $(filter-out /usr/lib% /usr/local/lib, $(MPC_LIB) $(MPFR_LIB) $(GMP_LIB) $(YAML_LIB))))
+
+USE_MIMALLOC ?= auto
+ifeq ($(USE_MIMALLOC), auto)
+	_HAS_MIMALLOC := $(shell printf 'int main(){return 0;}\n' | $(CXX) -x c++ - $(LIBDIRS) -lmimalloc -o /dev/null 2>/dev/null && echo yes || echo no)
+else
+	_HAS_MIMALLOC := $(USE_MIMALLOC)
+endif
+
+ifeq ($(_HAS_MIMALLOC), yes)
+	LIBS := -lmimalloc -lmpc -lmpfr -lgmp -lyaml-cpp -lm $(OMP_LIBS)
+else
+	LIBS := -lmpc -lmpfr -lgmp -lyaml-cpp -lm $(OMP_LIBS)
+endif
 
 ifeq ($(QUAD), yes)
 	LIBS += -lquadmath
 endif
-
-LIBDIRS := $(addprefix -L, $(filter-out /usr/lib% /usr/local/lib, $(MPC_LIB) $(MPFR_LIB) $(GMP_LIB) $(YAML_LIB)))
 
 ifeq ($(UNAME_S),Darwin)
 	MPC_STATIC_LIB := $(firstword $(wildcard $(MPC_LIB)/libmpc.a))

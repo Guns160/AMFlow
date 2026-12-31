@@ -1,0 +1,11 @@
+# Build outputs
+diffeq_solver/desolver
+diffeq_solver/link
+diffeq_solver/obj/
+*.o
+
+# Python / temporary benchmark artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.tmp

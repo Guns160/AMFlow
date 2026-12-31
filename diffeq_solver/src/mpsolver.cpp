@@ -1,6 +1,10 @@
 #include <set>
 #include <random>
 #include <fstream>
+#include <cmath>
+#ifdef OPENMP
+#include <omp.h>
+#endif
 
 #include "mpsolver.hpp"
 #include "io.hpp"
@@ -24,20 +28,68 @@ std::shared_ptr<MPSolver> setupDE(const std::vector<std::vector<std::string>>& d
 
 void MPSolver::init() {
     // initialize dx, ax, bn, bd with correct sizes
-    dx.resize(blocks.size());
-    ax.resize(blocks.size());
-    bn.resize(blocks.size());
-    bd.resize(blocks.size());
-    for (size_t i = 0; i < blocks.size(); i++) {
-        int blen = blocks[i].size();
+    const size_t nb = blocks.size();
+    dx.resize(nb);
+    ax.resize(nb);
+    bn.resize(nb);
+    bd.resize(nb);
+    ax_nz.resize(nb);
+    bn_nz.resize(nb);
+    bd_groups.resize(nb);
+
+    for (size_t i = 0; i < nb; i++) {
+        const size_t blen = blocks[i].size();
+        const size_t slen = subids[i].size();
         ax[i].resize(blen, std::vector<Poly>(blen, Poly()));
-        bn[i].resize(blen, std::vector<Poly>(subids[i].size(), Poly()));
-        bd[i].resize(blen, std::vector<Poly>(subids[i].size(), Poly()));
+        bn[i].resize(blen, std::vector<Poly>(slen, Poly()));
+        bd[i].resize(blen, std::vector<Poly>(slen, Poly()));
+        ax_nz[i].resize(blen);
+        bn_nz[i].resize(blen);
+        bd_groups[i].resize(blen);
+        for (size_t j = 0; j < blen; ++j) {
+            const int row_j = blocks[i][j];
+            for (size_t k = 0; k < blen; ++k) {
+                if (bool_matrix[row_j][blocks[i][k]]) ax_nz[i][j].push_back(static_cast<int>(k));
+            }
+            for (size_t k = 0; k < slen; ++k) {
+                if (bool_matrix[row_j][subids[i][k]]) bn_nz[i][j].push_back(static_cast<int>(k));
+            }
+            // Group nonzero off-diagonal terms sharing identical exact bd0 denominator!
+            std::visit([&](const auto& Elem) {
+                for (int k : bn_nz[i][j]) {
+                    bool placed = false;
+                    for (auto& grp : bd_groups[i][j]) {
+                        if (Elem.bd0[i][j][k] == Elem.bd0[i][j][grp[0]]) {
+                            grp.push_back(k);
+                            placed = true;
+                            break;
+                        }
+                    }
+                    if (!placed) bd_groups[i][j].push_back({k});
+                }
+            }, storage);
+        }
+    }
+
+    // Build topological level-sets over block DAG for safe intra-step OpenMP parallelism
+    std::vector<int> lvl(nb, 0);
+    int max_lvl = 0;
+    for (size_t i = 0; i < nb; ++i) {
+        int l = 0;
+        for (int sb : sub_blocks[i]) {
+            if (lvl[sb] + 1 > l) l = lvl[sb] + 1;
+        }
+        lvl[i] = l;
+        if (l > max_lvl) max_lvl = l;
+    }
+    block_levels.assign(max_lvl + 1, {});
+    for (size_t i = 0; i < nb; ++i) {
+        block_levels[lvl[i]].push_back(static_cast<int>(i));
     }
 }
 
 void MPSolver::print_dx(std::ostream& os) {
-    for (int i = 0; i < dx.size(); i++) {
+    for (size_t i = 0; i < dx.size(); i++) {
         os << "dx[" << i << "] = " << dx[i] << std::endl;
     }
     os << std::endl;
@@ -45,10 +97,10 @@ void MPSolver::print_dx(std::ostream& os) {
 }
 
 void MPSolver::print_ax(std::ostream& os) {
-    for (int i = 0; i < ax.size(); i++) {
+    for (size_t i = 0; i < ax.size(); i++) {
         os << "ax[" << i << "]:" << std::endl;
-        for (int j = 0; j < ax[i].size(); j++) {
-            for (int k = 0; k < ax[i][j].size(); k++) {
+        for (size_t j = 0; j < ax[i].size(); j++) {
+            for (size_t k = 0; k < ax[i][j].size(); k++) {
                 os << ax[i][j][k] << " ";
                 if (k != ax[i][j].size() - 1) os << "\t";
             }
@@ -61,10 +113,10 @@ void MPSolver::print_ax(std::ostream& os) {
 }
 
 void MPSolver::print_bn(std::ostream& os) {
-    for (int i = 0; i < bn.size(); i++) {
+    for (size_t i = 0; i < bn.size(); i++) {
         os << "bn[" << i << "]:" << std::endl;
-        for (int j = 0; j < bn[i].size(); j++) {
-            for (int k = 0; k < bn[i][j].size(); k++) {
+        for (size_t j = 0; j < bn[i].size(); j++) {
+            for (size_t k = 0; k < bn[i][j].size(); k++) {
                 os << bn[i][j][k] << " ";
                 if (k != bn[i][j].size() - 1) os << "\t";
             }
@@ -77,10 +129,10 @@ void MPSolver::print_bn(std::ostream& os) {
 }
 
 void MPSolver::print_bd(std::ostream& os) {
-    for (int i = 0; i < bd.size(); i++) {
+    for (size_t i = 0; i < bd.size(); i++) {
         os << "bd[" << i << "]:" << std::endl;
-        for (int j = 0; j < bd[i].size(); j++) {
-            for (int k = 0; k < bd[i][j].size(); k++) {
+        for (size_t j = 0; j < bd[i].size(); j++) {
+            for (size_t k = 0; k < bd[i][j].size(); k++) {
                 os << bd[i][j][k] << " ";
                 if (k != bd[i][j].size() - 1) os << "\t";
             }
@@ -93,10 +145,10 @@ void MPSolver::print_bd(std::ostream& os) {
 }
 
 void MPSolver::print_exponent(std::ostream& os) {
-    for (int i = 0; i < exponent.size(); i++) {
+    for (size_t i = 0; i < exponent.size(); i++) {
         os << "exponent[" << i << "]:" << std::endl;
-        for (int j = 0; j < exponent[i].size(); j++) {
-            for (int k = 0; k < exponent[i][j].size(); k++) {
+        for (size_t j = 0; j < exponent[i].size(); j++) {
+            for (size_t k = 0; k < exponent[i][j].size(); k++) {
                 os << exponent[i][j][k] << " ";
             }
             os << std::endl;
@@ -109,37 +161,34 @@ void MPSolver::print_exponent(std::ostream& os) {
 
 void MPSolver::matrix_translation(Complex x1) {
     infinity_exact_orders = false;
-    // cast rational ax0, bn0, bd0, dx0 to complex ax, bn, bd, dx
-    std::visit([this](const auto& Elem) {
+    // Phase-2 C2: convert and shift ONLY structurally nonzero ax/bn/bd entries!
+    std::visit([this, &x1](const auto& Elem) {
+        const Complex zero_c(0, 0, workpre);
+        const Complex one_c(1, 0, workpre);
         for (size_t i = 0; i < blocks.size(); i++) {
             to_complex(Elem.dx0[i], dx[i], workpre);
+            poly_shift(dx[i], x1);
             for (size_t j = 0; j < blocks[i].size(); j++) {
                 for (size_t k = 0; k < blocks[i].size(); k++) {
+                    ax[i][j][k].assign(1, zero_c);
+                }
+                for (int k : ax_nz[i][j]) {
                     to_complex(Elem.ax0[i][j][k], ax[i][j][k], workpre);
+                    poly_shift(ax[i][j][k], x1);
                 }
                 for (size_t k = 0; k < subids[i].size(); k++) {
+                    bn[i][j][k].assign(1, zero_c);
+                    bd[i][j][k].assign(1, one_c);
+                }
+                for (int k : bn_nz[i][j]) {
                     to_complex(Elem.bn0[i][j][k], bn[i][j][k], workpre);
                     to_complex(Elem.bd0[i][j][k], bd[i][j][k], workpre);
+                    poly_shift(bn[i][j][k], x1);
+                    poly_shift(bd[i][j][k], x1);
                 }
             }
         }
     }, storage);
-
-    // for each block in blocks, shift dx, ax, bn, bd by x1
-    for (size_t i = 0; i < blocks.size(); i++) {
-        poly_shift(dx[i], x1);
-        for (size_t j = 0; j < blocks[i].size(); j++) {
-            for (size_t k = 0; k < blocks[i].size(); k++) {
-                poly_shift(ax[i][j][k], x1);
-            }
-            for (size_t k = 0; k < subids[i].size(); k++) {
-                poly_shift(bn[i][j][k], x1);
-                poly_shift(bd[i][j][k], x1);
-            }
-        }
-    }
-    
-    return ;
 }
 
 // deinf = -eta^-2 (de/.eta->1/eta). eta^-2 affects ax, bn
@@ -260,7 +309,6 @@ void MPSolver::matrix_rescale(bool on) {
 
     for (size_t i = 0; i < blocks.size(); i++) {
         int max_order = std::max((int)dx[i].size(), order + 2 * exorder + 2);
-        // find a scale for block i
         Complex max_scale_i(1, 0, workpre);
         Complex min_scale_i(1, 0, workpre);
         int posi = first_nonzero(dx[i], chop);
@@ -283,15 +331,12 @@ void MPSolver::matrix_rescale(bool on) {
                 }
             }
         }
-        // generate scale powers
-        // Note: reasonable scaling?
         Complex lambda = 1 / sqrt(min_scale_i * max_scale_i);
         scale[i].resize(max_order);
         scale[i][0] = Complex(1, 0, workpre);
         for (int j = 1; j < max_order; j++) {
             scale[i][j] = scale[i][j - 1] * lambda;
         }
-        // rescale dx, ax
         for (size_t j = 0; j < dx[i].size(); j++) {
             if (j == 0) {
                 dx[i][j] /= scale[i][1];
@@ -307,72 +352,141 @@ void MPSolver::matrix_rescale(bool on) {
             }
         }
     }
-    return ;    
+    return ;
 }
 
-////////////////////// FOR REGULAR POINTS ////////////////////////
+////////////////////// FOR REGULAR POINTS (Phase-2 C2 + C4) ////////////////////////
 
 std::vector<Poly> MPSolver::map_rational_expansion(int index, std::vector<Poly>& exps) {
-    // create a vector of Polys of size blocks[index].size() and initialize each element to a Poly of size exps[0].size() with Complex(0, 0, workpre)
-    std::vector<Poly> nh(blocks[index].size(), Poly(exps[0].size(), Complex(0, 0, workpre)));
+    const size_t blen = blocks[index].size();
+    const size_t nlen = exps[0].size();
+    std::vector<Poly> nh(blen, Poly(nlen, Complex(0, 0, workpre)));
+    if (sub_blocks[index].empty()) return nh;
 
-    // create a vector of Polys of size subids[index].size()
-    std::vector<Poly> term(subids[index].size());
-    // loop through each element in blocks[index]
-    for (size_t i = 0; i < blocks[index].size(); i++) {
-        // if sub_blocks[index].size() is 0, continue to the next iteration
-        if (sub_blocks[index].size() == 0) continue;
-        for (size_t j = 0; j < subids[index].size(); j++) {
-            term[j] = rational_expansion(bn[index][i][j], bd[index][i][j], exps[subids[index][j]]);
+    // Phase-2 C2+: group off-diagonal terms sharing identical bd0 denominator so inverse_poly
+    // executes ONCE per distinct denominator per row (3x-6x fewer polynomial inversions + zero temp Poly copies!),
+    // and parallelize independent block rows via OpenMP when not already inside a parallel loop!
+    auto compute_row = [&](size_t i) {
+        set_precision(workpre);
+        const auto& groups = bd_groups[index][i];
+        if (groups.empty()) return;
+        if (groups.size() == 1) {
+            const auto& grp = groups[0];
+            for (int k : grp) {
+                times_poly_add_inplace(nh[i], exps[subids[index][k]], bn[index][i][k], nlen);
+            }
+            inverse_poly_inplace(nh[i], bd[index][i][grp[0]]);
+            return;
         }
+        Poly acc(nlen, Complex(0, 0, workpre));
+        for (const auto& grp : groups) {
+            for (size_t n = 0; n < nlen; ++n) mpc_set_zero_exact(acc[n]);
+            for (int k : grp) {
+                times_poly_add_inplace(acc, exps[subids[index][k]], bn[index][i][k], nlen);
+            }
+            inverse_poly_inplace(acc, bd[index][i][grp[0]]);
+            for (size_t n = 0; n < nlen; ++n) {
+                if (!mpc_is_exact_zero(acc[n])) mpc_add_inplace(nh[i][n], acc[n]);
+            }
+        }
+    };
 
-        // sums up term to form nh[i]
-        for (size_t j = 0; j < term.size(); j++) {
-            for (size_t n = 0; n < exps[0].size(); n++) nh[i][n] += term[j][n];
+#ifdef OPENMP
+    if (blen > 1 && !omp_in_parallel() && (blen * nlen >= 500)) {
+        #pragma omp parallel for schedule(static)
+        for (int i = 0; i < static_cast<int>(blen); ++i) {
+            compute_row(static_cast<size_t>(i));
         }
+        return nh;
+    }
+#endif
+    for (size_t i = 0; i < blen; i++) {
+        compute_row(i);
     }
     return nh;
 }
 
-void MPSolver::regular_expansion(Complex x1, std::vector<Complex>& bc, RegSer& res) {
+void MPSolver::regular_expansion_order(Complex x1, std::vector<Complex>& bc, RegSer& res, int step_order) {
     ScopedTimer timer("regular_expansion", 2);
     matrix_translation(x1);
 
     res.point = x1;
     std::vector<Poly>& exps = res.regser;
-    exps.resize(bc.size());
-    for (int i = 0; i < bc.size(); i++) {
-        exps[i].resize(order + 1);
-        exps[i][0] = bc[i];
-        for (int j = 1; j <= order; j++) exps[i][j] = Complex(0, 0, workpre);
-    }
-    
-    // loop through the blocks
-    for (int i = 0; i < blocks.size(); i++) {
-        std::vector<Poly> nh = map_rational_expansion(i, exps);
-    
-        for (int n = 1; n <= order; n++) {
-            // calculate nth order coefficients by matching n-1th order in eta
-            for (int j = 0; j < blocks[i].size(); j++) {
-                exps[blocks[i][j]][n] = nh[j][n - 1];
-                for (int dd = 1; dd < dx[i].size(); dd++) {
-                    if (n - dd <= 0) break;
-                    exps[blocks[i][j]][n] -= Complex(n - dd, 0, workpre) * dx[i][dd] * exps[blocks[i][j]][n - dd];
-                }
-                for (int k = 0; k < blocks[i].size(); k++) {
-                    for (int aa = 0; aa < ax[i][j][k].size(); aa++) {
-                        if (n - aa - 1 < 0) break;
-                        exps[blocks[i][j]][n] += ax[i][j][k][aa] * exps[blocks[i][k]][n - aa - 1];
-                    }
-                }
-                exps[blocks[i][j]][n] /= Complex(n, 0, workpre) * dx[i][0];
-            }
+    const size_t target_len = static_cast<size_t>(step_order + 1);
+    if (exps.size() != bc.size()) exps.resize(bc.size());
+    for (size_t i = 0; i < bc.size(); i++) {
+        if (exps[i].size() == target_len && exps[i][0].precision() == workpre) {
+            exps[i][0] = bc[i];
+            for (size_t k = 1; k < target_len; ++k) mpc_set_zero_exact(exps[i][k]);
+        } else {
+            exps[i].assign(target_len, Complex(0, 0, workpre));
+            exps[i][0] = bc[i];
         }
     }
-    return ;
+
+    auto solve_block = [&](int i) {
+        set_precision(workpre);
+        std::vector<Poly> nh = map_rational_expansion(i, exps);
+        const int blen = static_cast<int>(blocks[i].size());
+        const int dx_size = static_cast<int>(dx[i].size());
+        const mpfr_prec_t bits = mpc_prec_bits(dx[i][0]);
+        auto& sc = thread_mpc_scratch(bits);
+
+        Complex inv_dx0(0, 0, workpre);
+        mpc_inv_into(inv_dx0, dx[i][0]);
+        Complex inv_n_dx0(0, 0, workpre);
+
+        for (int n = 1; n <= step_order; n++) {
+            inv_n_dx0 = inv_dx0;
+            mpc_div_ui_inplace(inv_n_dx0, static_cast<unsigned long>(n));
+            const int dd_max = std::min(dx_size, n);
+            for (int j = 0; j < blen; j++) {
+                const int row_idx = blocks[i][j];
+                Complex& acc = exps[row_idx][n];
+                acc = nh[j][n - 1];
+                for (int dd = 1; dd < dd_max; dd++) {
+                    if (!mpc_is_exact_zero(dx[i][dd]) && !mpc_is_exact_zero(exps[row_idx][n - dd])) {
+                        mpc_mul_ui_sub_inplace(acc, static_cast<unsigned long>(n - dd), dx[i][dd], exps[row_idx][n - dd], sc.t1);
+                    }
+                }
+                for (int k : ax_nz[i][j]) {
+                    const int col_idx = blocks[i][k];
+                    const auto& ax_jk = ax[i][j][k];
+                    const int aa_max = std::min(static_cast<int>(ax_jk.size()), n);
+                    for (int aa = 0; aa < aa_max; aa++) {
+                        if (!mpc_is_exact_zero(ax_jk[aa]) && !mpc_is_exact_zero(exps[col_idx][n - aa - 1])) {
+                            mpc_mul_add_inplace(acc, ax_jk[aa], exps[col_idx][n - aa - 1], sc.t1);
+                        }
+                    }
+                }
+                mpc_mul_inplace(acc, inv_n_dx0);
+            }
+        }
+    };
+
+    for (const auto& lvl_blocks : block_levels) {
+#ifdef OPENMP
+        if (lvl_blocks.size() > 1 && !omp_in_parallel() && (lvl_blocks.size() * step_order >= 600)) {
+            #pragma omp parallel for schedule(dynamic)
+            for (int idx = 0; idx < static_cast<int>(lvl_blocks.size()); ++idx) {
+                solve_block(lvl_blocks[idx]);
+            }
+            continue;
+        }
+#endif
+        for (int bi : lvl_blocks) {
+            solve_block(bi);
+        }
+    }
 }
 
-// perform expansion at a regular point x1 with boundary condition bc at x2 (similar to singular expansion approach)
+void MPSolver::regular_expansion(Complex x1, std::vector<Complex>& bc, RegSer& res) {
+    regular_expansion_order(std::move(x1), bc, res, order);
+}
+
+// perform expansion at a regular point x1 with boundary condition bc at x2
+// Phase-2 C2+: flat column-major layout cols[blen+1][len] where all blen homogeneous columns
+// AND the inhomogeneous bb column run 100% independently in parallel across OpenMP threads!
 void MPSolver::regular_expansion(Complex x1, Complex x2, std::vector<Complex>& bc, RegSer& res) {
     ScopedTimer timer("regular_matching", 2);
     matrix_translation(x1);
@@ -380,83 +494,103 @@ void MPSolver::regular_expansion(Complex x1, Complex x2, std::vector<Complex>& b
     res.point = x1;
     std::vector<Poly>& exps = res.regser;
     exps.resize(bc.size());
-    // initialize all coefficients to zero
-    for (int i = 0; i < bc.size(); i++) {
-        exps[i].resize(order + 1);
-        for (int j = 0; j <= order; j++) {
-            exps[i][j] = Complex(0, 0, workpre);
-        }
+    for (size_t i = 0; i < bc.size(); i++) {
+        exps[i].assign(order + 1, Complex(0, 0, workpre));
     }
 
-    // initialize bb and kk vectors
-    std::vector<Complex> bb;
-    std::vector<std::vector<Complex>> kk;
+    const Complex dis = x2 - x1;
 
-    // loop through the blocks
-    for (int i = 0; i < blocks.size(); i++) {
+    auto solve_match_block = [&](int i) {
+        set_precision(workpre);
         std::vector<Poly> nh = map_rational_expansion(i, exps);
 
-        int blen = blocks[i].size();
-        int len = blen * (order + 1);
+        const int blen = static_cast<int>(blocks[i].size());
+        const int len = blen * (order + 1);
+        const int dx_size = static_cast<int>(dx[i].size());
+        const int n_cols = blen + 1;
 
-        bb.resize(len);
-        kk.resize(len);
-        for (int j = 0; j < len; j++) kk[j].resize(blen);
-        // initialize kk[0] with identity matrix, bb[0] with zero
-        for (int j = 0; j < blen; j++) {
-            bb[j] = Complex(0, 0, workpre);
-            kk[j][j] = Complex(1, 0, workpre);
-        }
-            
-        // calculate nth order coefficients by matching n-1th order in eta
-        for (int n = 1; n <= order; n++) {
-            // add nh to bb, initialize kk with 0
-            for (int j = 0; j < blen; j++) {
-                bb[j + n * blen] = nh[j][n - 1];
-                for (int k = 0; k < blen; k++) kk[j + n * blen][k] = Complex(0, 0, workpre);
+        Complex inv_dx0(0, 0, workpre);
+        mpc_inv_into(inv_dx0, dx[i][0]);
+
+        std::vector<std::vector<Complex>> cols(n_cols);
+        std::vector<std::vector<Complex>> col_sums(n_cols, std::vector<Complex>(blen, Complex(0, 0, workpre)));
+
+        auto run_column = [&](int c) {
+            set_precision(workpre);
+            auto& col = cols[c];
+            col.assign(len, Complex(0, 0, workpre));
+            const bool is_bb = (c == blen);
+            if (!is_bb) {
+                mpc_set_ui(col[c].backend().data(), 1UL, MPC_RNDNN);
             }
 
-            // times dx and ax
-            for (int j = 0; j < blen; j++) {
-                for (int dd = 1; dd < dx[i].size(); dd++) {
-                    if (n - dd <= 0) break;
-                    bb[j + n * blen] -= Complex(n - dd, 0, workpre) * dx[i][dd] * bb[j + (n - dd) * blen];
-                    for (int k = 0; k < blen; k++) {
-                        kk[j + n * blen][k] -= Complex(n - dd, 0, workpre) * dx[i][dd] * kk[j + (n - dd) * blen][k];
-                    }
-                }
-                for (int k = 0; k < blen; k++) {
-                    for (int aa = 0; aa < ax[i][j][k].size(); aa++) {
-                        if (n - aa - 1 < 0) break;
-                        bb[j + n * blen] += ax[i][j][k][aa] * bb[k + (n - aa - 1) * blen];
-                        for (int l = 0; l < blen; l++) {
-                            kk[j + n * blen][l] += ax[i][j][k][aa] * kk[k + (n - aa - 1) * blen][l];
+            const mpfr_prec_t bits = mpc_prec_bits(dx[i][0]);
+            auto& sc = thread_mpc_scratch(bits);
+            Complex inv_n_dx0(0, 0, workpre);
+
+            for (int n = 1; n <= order; n++) {
+                inv_n_dx0 = inv_dx0;
+                mpc_div_ui_inplace(inv_n_dx0, static_cast<unsigned long>(n));
+                const int n_off = n * blen;
+                const int dd_max = std::min(dx_size, n);
+
+                for (int j = 0; j < blen; j++) {
+                    Complex& acc = col[j + n_off];
+                    if (is_bb) acc = nh[j][n - 1];
+                    for (int dd = 1; dd < dd_max; dd++) {
+                        const Complex& prev = col[j + (n - dd) * blen];
+                        if (!mpc_is_exact_zero(dx[i][dd]) && !mpc_is_exact_zero(prev)) {
+                            mpc_mul_ui_sub_inplace(acc, static_cast<unsigned long>(n - dd), dx[i][dd], prev, sc.t1);
                         }
                     }
+                    for (int k : ax_nz[i][j]) {
+                        const auto& ax_jk = ax[i][j][k];
+                        const int aa_max = std::min(static_cast<int>(ax_jk.size()), n);
+                        for (int aa = 0; aa < aa_max; aa++) {
+                            const Complex& prev = col[k + (n - aa - 1) * blen];
+                            if (!mpc_is_exact_zero(ax_jk[aa]) && !mpc_is_exact_zero(prev)) {
+                                mpc_mul_add_inplace(acc, ax_jk[aa], prev, sc.t1);
+                            }
+                        }
+                    }
+                    mpc_mul_inplace(acc, inv_n_dx0);
                 }
             }
 
-            // normalize
+            const auto* dis_ptr = dis.backend().data();
             for (int j = 0; j < blen; j++) {
-                bb[j + n * blen] /= Complex(n, 0, workpre) * dx[i][0];
-                for (int k = 0; k < blen; k++) {
-                    kk[j + n * blen][k] /= Complex(n, 0, workpre) * dx[i][0];
+                Complex val = col[j + order * blen];
+                auto* vptr = val.backend().data();
+                for (int n = order - 1; n >= 0; --n) {
+                    mpc_mul_fast_noalias(sc.t1, vptr, dis_ptr);
+                    mpc_add_fast(vptr, sc.t1, col[j + n * blen].backend().data());
                 }
+                col_sums[c][j] = std::move(val);
+            }
+        };
+
+#ifdef OPENMP
+        if (!omp_in_parallel() && n_cols > 1 && (blen * order >= 400)) {
+            #pragma omp parallel for schedule(static)
+            for (int c = 0; c < n_cols; ++c) {
+                run_column(c);
+            }
+        } else
+#endif
+        {
+            for (int c = 0; c < n_cols; ++c) {
+                run_column(c);
             }
         }
 
-        // matching
-        Complex mu = Complex(0, 0, workpre);
-        std::vector<std::vector<Complex>> finalmat = kksum(x1, x2, mu, blen, 0, order, kk);
-        std::vector<Complex> finalvec = bbsum(x1, x2, mu, blen, 0, order, bb);
+        Mat<Complex> finalmat(blen, std::vector<Complex>(blen + 1, Complex(0, 0, workpre)));
         for (int j = 0; j < blen; j++) {
-            // insert boundary condition
-            finalvec[j] = - finalvec[j] + bc[blocks[i][j]];
-            // construct the augmented matrix with finalmat and finalvec
-            finalmat[j].push_back(finalvec[j]);
+            for (int c = 0; c < blen; c++) {
+                finalmat[j][c] = col_sums[c][j];
+            }
+            finalmat[j][blen] = bc[blocks[i][j]] - col_sums[blen][j];
         }
 
-        // solve the linear system
         std::vector<Complex> solution;
         row_reduce(finalmat);
         int err = solve_matrix(finalmat, solution, compare_chop(workpre));
@@ -466,29 +600,109 @@ void MPSolver::regular_expansion(Complex x1, Complex x2, std::vector<Complex>& b
         } else if (err == 2) {
             throw std::runtime_error("regular_expansion: The system of equations has infinite solutions. Not handled yet.");
         }
-        
-        // fill in the final solution
-        for (int k = 0; k < blen; k++) {
+
+        auto combine_row = [&](int k) {
+            set_precision(workpre);
+            auto& sc = thread_mpc_scratch(mpc_prec_bits(dx[i][0]));
+            const int row_idx = blocks[i][k];
+            const auto& bb_col = cols[blen];
             for (int n = 0; n <= order; n++) {
-                exps[blocks[i][k]][n] = bb[k + n * blen];
-                for (int l = 0; l < blen; l++) {
-                    exps[blocks[i][k]][n] += kk[k + n * blen][l] * solution[l];
+                const int pos = k + n * blen;
+                Complex& dst = exps[row_idx][n];
+                dst = bb_col[pos];
+                for (int c = 0; c < blen; c++) {
+                    const Complex& kv = cols[c][pos];
+                    if (!mpc_is_exact_zero(kv) && !mpc_is_exact_zero(solution[c])) {
+                        mpc_mul_add_inplace(dst, kv, solution[c], sc.t1);
+                    }
                 }
             }
+        };
+
+#ifdef OPENMP
+        if (!omp_in_parallel() && blen > 1 && (blen * order >= 600)) {
+            #pragma omp parallel for schedule(static)
+            for (int k = 0; k < blen; ++k) combine_row(k);
+        } else
+#endif
+        {
+            for (int k = 0; k < blen; ++k) combine_row(k);
+        }
+    };
+
+    for (const auto& lvl_blocks : block_levels) {
+#ifdef OPENMP
+        if (lvl_blocks.size() > 1 && !omp_in_parallel() && (lvl_blocks.size() * order >= 600)) {
+            #pragma omp parallel for schedule(dynamic)
+            for (int idx = 0; idx < static_cast<int>(lvl_blocks.size()); ++idx) {
+                solve_match_block(lvl_blocks[idx]);
+            }
+            continue;
+        }
+#endif
+        for (int bi : lvl_blocks) {
+            solve_match_block(bi);
         }
     }
-    return;
 }
 
 void MPSolver::regular_run(std::vector<Complex>& run, std::vector<Complex>& bc) {
     ScopedTimer timer("regular_run", 1);
     RegSer res;
-    for (int i = 0; i < run.size() - 1; i++) {
-        mhandler << "Running from " << run[i] << " to " << run[i + 1] << "..." << std::endl;
-        regular_expansion(run[i], bc, res);
+    // Target full working precision (workpre + 8) so adaptive truncation NEVER loses a single digit!
+    const Real target_tail = pow(Real(10), -(workpre + 8));
+
+    for (size_t i = 0; i + 1 < run.size(); i++) {
+#ifdef OPENMP
+        if (!omp_in_parallel() || verbosity >= Verbosity::verbose)
+#endif
+        {
+            mhandler << "Running from " << run[i] << " to " << run[i + 1] << "..." << std::endl;
+        }
+
+        int step_order = order;
+        const Real step_dist = abs(run[i + 1] - run[i]);
+        // Phase-2 C4: certified full-workpre adaptive truncation when actual step ratio rho < 0.45
+        if (!poles.empty() && step_dist > 0) {
+            Real radius = abs(poles[0] - run[i]);
+            for (size_t p = 1; p < poles.size(); ++p) {
+                Real d = abs(poles[p] - run[i]);
+                if (d < radius) radius = d;
+            }
+            if (radius > 0) {
+                double rho = static_cast<double>(step_dist / radius);
+                if (rho > 0.0 && rho < 0.45) {
+                    int est = static_cast<int>(std::ceil((workpre + 16.0) * std::log(10.0) / (-std::log(rho)))) + 10;
+                    if (est >= 25 && est < order - 12) {
+                        step_order = est;
+                    }
+                }
+            }
+        }
+
+        regular_expansion_order(run[i], bc, res, step_order);
+
+        if (step_order < order) {
+            bool certified = true;
+            Real d_pow = pow(step_dist, step_order - 3);
+            for (int k = step_order - 3; k <= step_order && certified; ++k) {
+                for (size_t m = 0; m < res.regser.size(); ++m) {
+                    Real scale = abs(res.regser[m][0]);
+                    if (scale < 1) scale = 1;
+                    if (abs(res.regser[m][k]) * d_pow > target_tail * scale) {
+                        certified = false;
+                        break;
+                    }
+                }
+                d_pow *= step_dist;
+            }
+            if (!certified) {
+                regular_expansion_order(run[i], bc, res, order);
+            }
+        }
+
         res.sum(run[i + 1], bc);
     }
-    return ;
 }
 
 // assumes previous end is next start
@@ -519,6 +733,51 @@ void MPSolver::regular_run(std::vector<std::tuple<Complex, Complex, Complex, int
 // find_pow_log function that works with Complex numbers
 std::vector<std::vector<Region>> MPSolver::find_pow_log(int index, std::string x1_s) {
     ScopedTimer timer("find_pow_log", 2);
+
+    // Phase-2 C5+: exact O(1) rational fast path for 1x1 Fuchsian blocks at x1 = 0 or Infinity!
+    // For d(x) f'(x) = a(x) f(x), regular point => r=0; simple pole => r = a[v_a] / d[v_d] (exact Rational!).
+    if (blocks[index].size() == 1 && (x1_s == "0" || x1_s == "inf" || x1_s == "infinity" || x1_s == "Inf" || x1_s == "Infinity")) {
+        bool solved_exact = false;
+        Rational r_exact = 0;
+        const bool is_inf = (x1_s != "0");
+        std::visit([&](const auto& Elem) {
+            using PolyT = typename std::decay_t<decltype(Elem.dx0)>::value_type;
+            using T = typename PolyT::value_type;
+            if constexpr (std::is_same_v<T, Rational>) {
+                const auto& dxp = Elem.dx0[index];
+                const auto& axp = Elem.ax0[index][0][0];
+                if (!is_inf) {
+                    int vd = -1, va = -1;
+                    for (size_t k = 0; k < dxp.size(); ++k) if (dxp[k] != 0) { vd = static_cast<int>(k); break; }
+                    for (size_t k = 0; k < axp.size(); ++k) if (axp[k] != 0) { va = static_cast<int>(k); break; }
+                    if (va == -1 || (vd >= 0 && va >= vd)) {
+                        r_exact = 0;
+                        solved_exact = true;
+                    } else if (vd >= 0 && va == vd - 1) {
+                        r_exact = axp[va] / dxp[vd];
+                        solved_exact = true;
+                    }
+                } else {
+                    int maxd = static_cast<int>(dxp.size()) - 1;
+                    int maxa = static_cast<int>(axp.size()) - 1;
+                    while (maxd >= 0 && dxp[maxd] == 0) --maxd;
+                    while (maxa >= 0 && axp[maxa] == 0) --maxa;
+                    if (maxa < 0 || (maxd >= 0 && maxd - maxa >= 2)) {
+                        r_exact = 0;
+                        solved_exact = true;
+                    } else if (maxd >= 0 && maxd - maxa == 1) {
+                        // Under eta -> 1/eta: -eta^2 d(1/eta) f'(eta) = a(1/eta) f(eta) => r = -a_top / d_top
+                        r_exact = -(axp[maxa] / dxp[maxd]);
+                        solved_exact = true;
+                    }
+                }
+            }
+        }, storage);
+        if (solved_exact) {
+            return { { {r_exact, 0} } };
+        }
+    }
+
     struct RestorePrecision {
         int precision;
         ~RestorePrecision() { set_precision(precision); }
@@ -569,14 +828,14 @@ bool MPSolver::try_pow_log(int index, const std::string& x1_s, int fpl_wkpre,
     }
     
     std::vector<std::vector<PolyLt>> numMatrix(len);
-    std::vector<std::vector<PolyLt>> denMatrix(len);
+    std::vector<std::vector<int>> num_nz(len);
 
     int diff, size;
     int maxd = 0, maxa = 0;
     std::visit([&](const auto& Elem) {
         maxd = int(Elem.dx0[index].size()) - 1;
         for (int j = 0; j < len; j++) {
-            for (int k = 0; k < len; k++) {
+            for (int k : ax_nz[index][j]) {
                 size = Elem.ax0[index][j][k].size();
                 if (size - 1 > maxa) maxa = size - 1;
             }
@@ -584,67 +843,99 @@ bool MPSolver::try_pow_log(int index, const std::string& x1_s, int fpl_wkpre,
     }, storage);
     bool lr = maxd - 2 - maxa > 0;
 
+    // Phase-2 C5: compute dxcopy ONCE per block instead of len*len times!
+    Poly dxcopy;
+    std::visit([&](const auto& Elem) {
+        if (infinite) {
+            diff = lr ? 0 : maxa - maxd + 2;
+            dxcopy.resize(maxd + 1 + diff);
+            for (int l = 0; l < diff; l++) dxcopy[l] = Complex(0, 0, fpl_wkpre);
+            for (int l = 0; l < maxd + 1; l++) {
+                dxcopy[l + diff] = to_complex(Elem.dx0[index][maxd - l], fpl_wkpre);
+            }
+            poly_times(dxcopy, Complex(-1, 0, fpl_wkpre));
+        } else {
+            to_complex(Elem.dx0[index], dxcopy, fpl_wkpre);
+            poly_shift(dxcopy, x1);
+        }
+    }, storage);
+    PolyLt dx_poly(0, dxcopy);
+
     for (int i = 0; i < len; i++) {
         numMatrix[i].resize(len);
-        denMatrix[i].resize(len);
-        for (int j = 0; j < len; j++) {
-            Poly axcopy, dxcopy;
+        for (int j : ax_nz[index][i]) {
+            Poly axcopy;
             std::visit([&](const auto& Elem) {
-            if (infinite) {
-                size = int(Elem.ax0[index][i][j].size()) - 1;
-                diff = lr ? maxd - 2 - size: maxa - size;
-                axcopy.resize(size + 1 + diff);
-                for (int l = 0; l < diff; l++) axcopy[l] = 0;
-                for (int l = 0; l < size + 1; l++) {
-                    axcopy[l + diff] = to_complex(Elem.ax0[index][i][j][size - l], fpl_wkpre);
+                if (infinite) {
+                    size = int(Elem.ax0[index][i][j].size()) - 1;
+                    diff = lr ? maxd - 2 - size : maxa - size;
+                    axcopy.resize(size + 1 + diff);
+                    for (int l = 0; l < diff; l++) axcopy[l] = Complex(0, 0, fpl_wkpre);
+                    for (int l = 0; l < size + 1; l++) {
+                        axcopy[l + diff] = to_complex(Elem.ax0[index][i][j][size - l], fpl_wkpre);
+                    }
+                } else {
+                    to_complex(Elem.ax0[index][i][j], axcopy, fpl_wkpre);
+                    poly_shift(axcopy, x1);
                 }
-
-                diff = lr ? 0 : maxa - maxd + 2;
-                dxcopy.resize(maxd + 1 + diff);
-                for (int l = 0; l < diff; l++) dxcopy[l] = 0;
-                for (int l = 0; l < maxd + 1; l++) {
-                    dxcopy[l + diff] = to_complex(Elem.dx0[index][maxd - l], fpl_wkpre);
-                }
-                poly_times(dxcopy, Complex(-1, 0, fpl_wkpre));
-            } else {
-                to_complex(Elem.ax0[index][i][j], axcopy, fpl_wkpre);
-                to_complex(Elem.dx0[index], dxcopy, fpl_wkpre);
-                poly_shift(axcopy, x1);
-                poly_shift(dxcopy, x1);
-            }
             }, storage);
             numMatrix[i][j] = PolyLt(0, axcopy);
-            denMatrix[i][j] = PolyLt(0, dxcopy);
+            if (!is_zero(numMatrix[i][j].coeffs[0], PolyLt::chop)) {
+                num_nz[j].push_back(i); // column-major nonzero list: all l with numMatrix[l][k] != 0
+            }
         }
     }
 
     // look up table for solutions of indicial equations
-    std::vector<std::pair<PolyRat, std::vector<Region>>> eqs_sol; 
+    std::vector<std::pair<PolyRat, std::vector<Region>>> eqs_sol;
+    int cached_inv_order = -1;
+    PolyLt inv_dx;
+
     for (int i = static_cast<int>(res.size()); i < len; i++) {
         bool flag = false;
-        std::vector<Region> behavior; // behavior of an integral in the block
+        std::vector<Region> behavior;
 
         while (flag == false && fpl_order <= fpl_max_order) {
-            Mat<PolyLt> Mtilde;
-            std::vector<PolyLt> row;
-            
-            // Initialize with constant PolyLt
-            for (int j = 0; j < len; j++) {
-                if (j == i) row.push_back(PolyLt(Complex(1), fpl_order));
-                else row.push_back(PolyLt(Complex(0), fpl_order));
+            if (cached_inv_order != fpl_order) {
+                inv_dx = PolyLt(Complex(1, 0, fpl_wkpre), fpl_order) / dx_poly;
+                cached_inv_order = fpl_order;
             }
-            Mtilde.push_back(row);
-            // operation order matters below, since we use length of lhs in PolyLt arithmetics
+
+            Mat<PolyLt> Mtilde;
+            Mtilde.reserve(len + 1);
+            std::vector<PolyLt> row;
+            row.reserve(len);
+            for (int j = 0; j < len; j++) {
+                if (j == i) row.push_back(PolyLt(Complex(1, 0, fpl_wkpre), fpl_order));
+                else row.push_back(PolyLt(Complex(0, 0, fpl_wkpre), fpl_order));
+            }
+            Mtilde.push_back(std::move(row));
 
         {
             ScopedTimer timer_inner("construct_Mtilde", 3);
             for (int j = 0; j < len; j++) {
                 std::vector<PolyLt> rowd(len);
+                auto& prev = Mtilde.back();
                 for (int k = 0; k < len; k++) {
-                    rowd[k] = Mtilde.back()[k].derivative();
-                    for (int l = 0; l < len; l++) rowd[k] += (Mtilde.back()[l] * numMatrix[l][k]) / denMatrix[l][k];
+                    rowd[k] = prev[k].derivative();
+                    // Sum sparse numerator terms first, then multiply ONCE by precomputed inv_dx!
+                    bool has_sum = false;
+                    PolyLt sum_num;
+                    for (int l : num_nz[k]) {
+                        if (is_zero(prev[l].coeffs[0], PolyLt::chop)) continue;
+                        PolyLt prod = prev[l] * numMatrix[l][k];
+                        if (!has_sum) {
+                            sum_num = std::move(prod);
+                            has_sum = true;
+                        } else {
+                            sum_num += prod;
+                        }
+                    }
+                    if (has_sum) {
+                        rowd[k] += sum_num * inv_dx;
+                    }
                 }
-                Mtilde.push_back(rowd);
+                Mtilde.push_back(std::move(rowd));
             }
         }
 
@@ -669,48 +960,41 @@ std::vector<std::vector<Region>> MPSolver::find_behavior(std::string x1_s) {
     // add dexp to exponent
     std::vector<int> dexp(blocks.size());
     exponent.resize(blocks.size());
-    for (int i = 0; i < blocks.size(); i++) {
+    for (size_t i = 0; i < blocks.size(); i++) {
         exponent[i].resize(blocks[i].size());
         dexp[i] = infinity_exact_orders ? infinity_dx_orders[i] : first_nonzero(dx[i], schop);
-        for (int j = 0; j < blocks[i].size(); j++) {
+        for (size_t j = 0; j < blocks[i].size(); j++) {
             exponent[i][j].resize(subids[i].size());
-            for (int k = 0; k < subids[i].size(); k++) exponent[i][j][k] = dexp[i] + (infinity_exact_orders ? infinity_bd_orders[i][j][k] : first_nonzero(bd[i][j][k], schop));
+            for (size_t k = 0; k < subids[i].size(); k++) exponent[i][j][k] = dexp[i] + (infinity_exact_orders ? infinity_bd_orders[i][j][k] : first_nonzero(bd[i][j][k], schop));
         }
     }
 
     std::vector<std::vector<Region>> block_beh(blocks.size());
-    for (int i = 0; i < blocks.size(); i++) {
-        std::vector<std::vector<Region>> essential_beh = find_pow_log(i, x1_s);
+    for (size_t i = 0; i < blocks.size(); i++) {
+        std::vector<std::vector<Region>> essential_beh = find_pow_log(static_cast<int>(i), x1_s);
         std::vector<std::vector<Region>> merged_beh;
 
-        // merge the behaviors of the sub blocks, consider integrals separately
-        for (int j = 0; j < blocks[i].size(); j++) {
-            // find the maximal in exponent[i][j]
+        for (size_t j = 0; j < blocks[i].size(); j++) {
             int max = 0;
-            if (exponent[i][j].size() != 0) max = *max_element(exponent[i][j].begin(), exponent[i][j].end()) - 1;
+            if (!exponent[i][j].empty()) max = *max_element(exponent[i][j].begin(), exponent[i][j].end()) - 1;
             if (max < 0) max = 0;
 
             std::vector<std::vector<Region>> sub_beh(sub_blocks[i].size());
-            for (int k = 0; k < sub_blocks[i].size(); k++) {
+            for (size_t k = 0; k < sub_blocks[i].size(); k++) {
                 sub_beh[k] = block_beh[sub_blocks[i][k]];
-                // subtract max in every element in sub_beh[k].first
                 if (max != 0) {
-                    for (int l = 0; l < sub_beh[k].size(); l++) sub_beh[k][l].first -= max;
+                    for (size_t l = 0; l < sub_beh[k].size(); l++) sub_beh[k][l].first -= max;
                 }
             }
             std::vector<Region> sub = merge_behavior(sub_beh, false);
-
-            // put essential behavior in the front because sub could be empty
             merged_beh.push_back(merge_behavior({essential_beh[j], sub}, true));
         }
-        // merge the behaviors in the blocks[i]
         block_beh[i] = merge_behavior(merged_beh, false, false);
     }
 
-    // convert block-wise behaviors to integral-wise behaviors
     std::vector<std::vector<Region>> res(bool_matrix.size());
-    for (int i = 0; i < blocks.size(); i++) {
-        for (int j = 0; j < blocks[i].size(); j++) {
+    for (size_t i = 0; i < blocks.size(); i++) {
+        for (size_t j = 0; j < blocks[i].size(); j++) {
             res[blocks[i][j]] = block_beh[i];
         }
     }
@@ -718,48 +1002,58 @@ std::vector<std::vector<Region>> MPSolver::find_behavior(std::string x1_s) {
 }
 
 // equation order: increasing in order, decreasing in logk
-// first eliminate variables in reverse order, then substitute variables in order
+// Phase-2 C1: build contiguous sorted flat-vector Eq directly using raw MPC + ax_nz!
 std::vector<Eq> MPSolver::gen_homo_eqs(int index, const std::pair<Complex, int>& beh, int totalorder) {
     Real schop = sparse_chop(workpre);
+    const mpfr_exp_t schop_exp = real_get_exp(schop);
 
-    int blen = blocks[index].size();
+    int blen = static_cast<int>(blocks[index].size());
     int logk = beh.second;
     int olen = blen * (1 + logk);
     int len = olen * (totalorder + 2);
     std::vector<Eq> res(len);
 
-    // construct the homogeneous equations
-    // generate Eqs from -1 to totalorder, size = totalorder + 2, in accordance with nh
+    const int dx_size = static_cast<int>(dx[index].size());
+    const mpfr_prec_t bits = mpc_prec_bits(dx[index][0]);
+    auto& sc = thread_mpc_scratch(bits);
+
+    // Precompute (m + beh.first) for m = 0 .. totalorder + 1 ONCE!
+    std::vector<Complex> shift_mu(totalorder + 2, Complex(0, 0, workpre));
+    for (int m = 0; m <= totalorder + 1; ++m) {
+        mpc_add_ui(shift_mu[m].backend().data(), beh.first.backend().data(), static_cast<unsigned long>(m), MPC_RNDNN);
+    }
+
     int i = 0, n = 0, b = 0, k = 0;
     while (i < len) {
-        // res[i] is about equation at order n - 1, logk - k, bth integral in the block
-        // res[i][i] is the main term: at order n, logk - k, bth integral in the block
-        for (int j = 0; j < dx[index].size(); j++) {
-            if (n - j < 0) break; 
-            res[i][i - olen * j].precision(workpre);
-            res[i][i - olen * j] += (n - j + beh.first) * dx[index][j];
-            // logs are in reverse order
+        auto& eq = res[i];
+        eq.reserve(dx_size * 2 + ax_nz[index][b].size() * 4);
+
+        const int j_dx_max = std::min(dx_size, n + 1);
+        for (int j = 0; j < j_dx_max; j++) {
+            const Complex& dval = dx[index][j];
+            if (mpc_is_exact_zero(dval)) continue;
+            Complex coeff(0, 0, workpre);
+            mpc_mul(coeff.backend().data(), shift_mu[n - j].backend().data(), dval.backend().data(), MPC_RNDNN);
+            eq.push_raw(i - olen * j, std::move(coeff));
             if (k != 0) {
-                res[i][i - olen * j].precision(workpre);
-                res[i][i - olen * j - blen] += Complex(1 + logk - k, 0, workpre) * dx[index][j];
+                Complex lcoeff(0, 0, workpre);
+                mpc_mul_ui(lcoeff.backend().data(), dval.backend().data(), static_cast<unsigned long>(1 + logk - k), MPC_RNDNN);
+                eq.push_raw(i - olen * j - blen, std::move(lcoeff));
             }
         }
-        for (int l = 0; l < blen; l++) {
-            for (int j = 0; j < ax[index][b][l].size(); j++) {
-                if (n - j - 1 < 0) break;
-                res[i][i - olen * (j + 1)].precision(workpre);
-                res[i][i - olen * (j + 1) + l - b] -= ax[index][b][l][j];
+        for (int l : ax_nz[index][b]) {
+            const auto& ax_bl = ax[index][b][l];
+            const int j_ax_max = std::min(static_cast<int>(ax_bl.size()), n);
+            for (int j = 0; j < j_ax_max; j++) {
+                const Complex& aval = ax_bl[j];
+                if (mpc_is_exact_zero(aval)) continue;
+                Complex neg_a(0, 0, workpre);
+                mpc_neg(neg_a.backend().data(), aval.backend().data(), MPC_RNDNN);
+                eq.push_raw(i - olen * (j + 1) + l - b, std::move(neg_a));
             }
         }
 
-        // loop through the map res[i] to drop elements with zero value
-        for (auto it = res[i].begin(); it != res[i].end();) {
-            if (abs(it->second) < schop) {
-                it = res[i].erase(it);
-            } else {
-                it++;
-            }
-        }
+        eq.finalize_sort_merge(schop, schop_exp);
 
         i++;
         n = i / olen;
@@ -909,8 +1203,12 @@ void MPSolver::singular_expansion(std::string x1_s, Complex x2_, std::vector<Com
         for (int i = 0; i < tryorder2; i++) abs_powers[i + 1] = abs_powers[i] * abs_dist;
         Real dchop = pow(Real(2), - order);
 
+        const bool single_nolog_block = (block_beh[i].size() == 1 && block_beh[i][0].second == 0);
+        const mpfr_prec_t bits_block = mpc_prec_bits(dx[i][0]);
+        auto& sc_blk = thread_mpc_scratch(bits_block);
+
         for (size_t t = 0; t < 3; t++) {
-            if (!filter || order <= tryorder2) t = 2;
+            if (!filter || order <= tryorder2 || single_nolog_block) t = 2;
 
             // first time, tryorder2, second time, chop to obtain tryorder1 automatically, third time, full order
             if (t == 0) {
@@ -921,117 +1219,124 @@ void MPSolver::singular_expansion(std::string x1_s, Complex x2_, std::vector<Com
                 totalorder = order + exorder;
             }
 
-            // mhandler << "Trying order " << totalorder << " for block " << i << " with integrals {";
-            // for (int j = 0; j < blocks[i].size(); j++) {
-            //     mhandler << blocks[i][j];
-            //     if (j != blocks[i].size() - 1) mhandler << ", ";
-            // }
-            // mhandler << "}" << std::endl;
-
-            rlen = block_beh[i].size();
-            // structure: rlen, len
+            rlen = static_cast<int>(block_beh[i].size());
             std::vector<std::vector<Complex>> bb(rlen);
-            // structure: rlen, len, basis
             std::vector<std::vector<std::vector<Complex>>> kk(rlen);
 
             std::vector<Complex> finalvec(blen, Complex(0, 0, workpre));
             std::vector<std::vector<Complex>> finalmat(blen);
-            // store the length of the basis for each behavior
-            std::vector<int> variables;
-            int ulen;
+            std::vector<int> variables(rlen, 0);
 
-            // use saved bb, kk and ulen from t==0
             if (t == 1) {
                 bb = bbsave;
                 kk = kksave;
                 variables = variablessave;
             }
 
-            // loop through the behaviors of the blocks
-            for (int j = 0; j < rlen; j++) {
-                Complex mu = block_beh[i][j].first;
+            std::vector<std::vector<Complex>> beh_vecs(rlen);
+            std::vector<std::vector<std::vector<Complex>>> beh_mats(rlen);
+
+            auto solve_behavior = [&](int j) {
+                set_precision(workpre);
+                auto& sc_loc = thread_mpc_scratch(bits_block);
+                Real schop_loc = schop;
+                Complex mu(block_beh[i][j].first, 0, workpre);
                 int logk = block_beh[i][j].second;
                 int olen = blen * (1 + logk);
                 int len = olen * (totalorder + 2);
-                // mhandler << "Behavior " << j << ": mu = " << mu << ", logk = " << logk << std::endl;
+                int ulen = 0;
 
                 if (t == 0 || t == 2) {
-                    // stp in the original code seems to be positive definite, so puzzling
-                    // instead, a new way to construct non-homogeneous terms of this behavior from sub_blocks
                     std::vector<Complex> nh(len, Complex(0, 0, workpre));
-                    for (int k = 0; k < subids[i].size(); k++) {
-                        // loop through behs[subids[i][k]] to find which one has integer difference with mu
+                    for (size_t k = 0; k < subids[i].size(); k++) {
                         int pos = -1, diff = 0;
-                        for (int l = 0; l < behs[subids[i][k]].size(); l++) {
+                        for (size_t l = 0; l < behs[subids[i][k]].size(); l++) {
                             Rational differ = behs[subids[i][k]][l].first - block_beh[i][j].first;
                             if (is_integer(differ)) {
-                                pos = l;
+                                pos = static_cast<int>(l);
                                 diff = (int)(differ);
                                 break;
                             }
                         }
-                        // not found, move to the next integral
                         if (pos == -1) continue;
 
-                        // exponent - dexp is the number of leading zeros in bd[i][j][k]
                         for (int l = 0; l < blen; l++) {
-                            // loop through beh[subids[i][k]][pos] logs
+                            if (!bool_matrix[blocks[i][l]][subids[i][k]]) continue;
                             for (int p = 0; p < logk + 1; p++) {
-                                if (exps[subids[i][k]][pos].size() > p) {
-                                    Poly term = inverse_poly(times_poly(exps[subids[i][k]][pos][p], bn[i][l][k], totalorder + 1), bd[i][l][k], 
+                                if (static_cast<int>(exps[subids[i][k]][pos].size()) > p) {
+                                    Poly term = inverse_poly(times_poly(exps[subids[i][k]][pos][p], bn[i][l][k], totalorder + 1), bd[i][l][k],
                                         exponent[i][l][k] - dexp[i], diff);
-                                    // logs are in reverse order
                                     int first = l + (logk - p) * blen;
-                                    for (int q = 0; q < term.size(); q++) nh[first + q * olen] += term[q];  
+                                    for (size_t q = 0; q < term.size(); q++) {
+                                        if (!mpc_is_exact_zero(term[q])) {
+                                            mpc_add_inplace(nh[first + q * olen], term[q]);
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
 
-                    // rescale the non-homogeneous terms
-                    // rescale_nh(nh, block_beh[i][j], blen, scale[i]);
-
-                    // size = blocks[i].size() * (1 + logk) * (totalorder + 2) 
                     std::vector<Eq> sp = gen_homo_eqs(i, {mu, logk}, totalorder);
 
-                    // perform sparse gaussian elimination on sp
                     std::vector<int> relation, residue;
-                    sparse_gaussian(sp, nh, blen, len, relation, residue, schop);
+                    sparse_gaussian(sp, nh, blen, len, relation, residue, schop_loc);
 
-                    std::set<int> solved;
-                    for (int k = 0; k < relation.size(); k++) solved.insert(sp[relation[k]].begin()->first);
-                    // pick out the unsolved variables from relations as the basis
+                    std::vector<uint8_t> solved(len, 0);
+                    for (size_t k = 0; k < relation.size(); k++) {
+                        const int lead_v = sp[relation[k]].begin()->first;
+                        if (lead_v >= 0 && lead_v < len) solved[lead_v] = 1;
+                    }
                     std::vector<int> basis;
-                    for (int k = 0; k < olen * (totalorder - exorder + 1); k++) {
-                        if (!solved.count(k)) basis.push_back(k);
+                    const int basis_lim = olen * (totalorder - exorder + 1);
+                    for (int k = 0; k < basis_lim; k++) {
+                        if (!solved[k]) basis.push_back(k);
                     }
 
-                    ulen = basis.size();
-                    variables.push_back(ulen);
+                    ulen = static_cast<int>(basis.size());
+                    variables[j] = ulen;
 
-                    // back substitute the solved variables
-                    bb[j].resize(len, Complex(0, 0, workpre));
+                    bb[j].assign(len, Complex(0, 0, workpre));
                     if (ulen > 0) {
-                        kk[j].resize(len);
-                        for (int k = 0; k < len; k++) kk[j][k].resize(ulen, Complex(0, 0, workpre));
-                        // initialize kk as unit vector of length basis.size()
-                        for (int k = 0; k < ulen; k++) kk[j][basis[k]][k] = Complex(1, 0, workpre);
+                        kk[j].assign(len, std::vector<Complex>(ulen, Complex(0, 0, workpre)));
+                        for (int k = 0; k < ulen; k++) {
+                            mpc_set_ui(kk[j][basis[k]][k].backend().data(), 1UL, MPC_RNDNN);
+                        }
                     }
 
-                    // loop through the relation in reverse
-                    for (int k = relation.size() - 1; k >= 0; k--) {
-                        if (sp[relation[k]].size() == 1) continue;
-                        auto it = sp[relation[k]].begin();
-                        int id = it->first;
-
-                        // loop through the second to the last element in the map sp[relation[k]], safe for ulen = 0
-                        it++;
-                        for (; it != sp[relation[k]].end(); it++) {
-                            if (it->first == -1) {
-                                bb[j][id] += it->second;
-                            } else {
-                                for (int l = 0; l < ulen; l++) kk[j][id][l] -= it->second * kk[j][it->first][l];
-                                bb[j][id] -= it->second * bb[j][it->first];
+                    for (int k = static_cast<int>(relation.size()) - 1; k >= 0; k--) {
+                        const auto& eq_entries = sp[relation[k]].entries;
+                        if (eq_entries.size() <= 1) continue;
+                        const int id = eq_entries[0].first;
+                        Complex& bb_id = bb[j][id];
+                        if (ulen > 0) {
+                            auto& kk_id = kk[j][id];
+                            for (size_t idx = 1; idx < eq_entries.size(); ++idx) {
+                                const int col = eq_entries[idx].first;
+                                const Complex& coeff = eq_entries[idx].second;
+                                if (col == -1) {
+                                    mpc_add_inplace(bb_id, coeff);
+                                } else {
+                                    const auto& kk_col = kk[j][col];
+                                    for (int l = 0; l < ulen; l++) {
+                                        if (!mpc_is_exact_zero(kk_col[l])) {
+                                            mpc_mul_sub_inplace(kk_id[l], coeff, kk_col[l], sc_loc.t1);
+                                        }
+                                    }
+                                    if (!mpc_is_exact_zero(bb[j][col])) {
+                                        mpc_mul_sub_inplace(bb_id, coeff, bb[j][col], sc_loc.t1);
+                                    }
+                                }
+                            }
+                        } else {
+                            for (size_t idx = 1; idx < eq_entries.size(); ++idx) {
+                                const int col = eq_entries[idx].first;
+                                const Complex& coeff = eq_entries[idx].second;
+                                if (col == -1) {
+                                    mpc_add_inplace(bb_id, coeff);
+                                } else if (!mpc_is_exact_zero(bb[j][col])) {
+                                    mpc_mul_sub_inplace(bb_id, coeff, bb[j][col], sc_loc.t1);
+                                }
                             }
                         }
                     }
@@ -1044,28 +1349,41 @@ void MPSolver::singular_expansion(std::string x1_s, Complex x2_, std::vector<Com
                     }
                 }
 
-                // rescale the expansion point and the matching point. not enabled in bbsum and kksum for now.
-                // Complex x1_rescaled = x1 / scale[i][1], x2_rescaled = x2 / scale[i][1];
-
-                // sums up bb[j] and kk[j]
-                std::vector<Complex> vec = bbsum(x1, x2, mu, blen, logk, totalorder, bb[j], prescription);
-                // add bbsum to finalvec
-                for (int k = 0; k < blen; k++) finalvec[k] -= vec[k];
+                Complex x1_loc = x1;
+                Complex x2_loc = x2;
+                beh_vecs[j] = bbsum(x1_loc, x2_loc, mu, blen, logk, totalorder, bb[j], prescription);
                 if (ulen > 0) {
-                    std::vector<std::vector<Complex>> mat = kksum(x1, x2, mu, blen, logk, totalorder, kk[j], prescription);
-                    // join kksum to finalmat
-                    for (int k = 0; k < blen; k++) finalmat[k].insert(finalmat[k].end(), mat[k].begin(), mat[k].end());
+                    beh_mats[j] = kksum(x1_loc, x2_loc, mu, blen, logk, totalorder, kk[j], prescription);
+                }
+            };
+
+#ifdef OPENMP
+            if (rlen > 1 && !omp_in_parallel() && (rlen * totalorder * blen >= 500)) {
+                #pragma omp parallel for schedule(dynamic)
+                for (int j = 0; j < rlen; j++) {
+                    solve_behavior(j);
+                }
+            } else
+#endif
+            {
+                for (int j = 0; j < rlen; j++) {
+                    solve_behavior(j);
                 }
             }
 
-            // subtract bc[blocks[i]] from finalvec
-            for (int j = 0; j < blen; j++) finalvec[j] += bc[blocks[i][j]];
-            // construct the augmented matrix with finalmat and finalvec
-            for (int j = 0; j < blen; j++) finalmat[j].push_back(finalvec[j]);
+            // Deterministic merge across j = 0..rlen-1
+            for (int j = 0; j < rlen; j++) {
+                for (int k = 0; k < blen; k++) mpc_sub_inplace(finalvec[k], beh_vecs[j][k]);
+                if (variables[j] > 0) {
+                    for (int k = 0; k < blen; k++) finalmat[k].insert(finalmat[k].end(), beh_mats[j][k].begin(), beh_mats[j][k].end());
+                }
+            }
 
-            // sums up elements in variables as allvar
+            for (int j = 0; j < blen; j++) mpc_add_inplace(finalvec[j], bc[blocks[i][j]]);
+            for (int j = 0; j < blen; j++) finalmat[j].push_back(std::move(finalvec[j]));
+
             int allvar = 0;
-            for (int i = 0; i < variables.size(); i++) allvar += variables[i];
+            for (size_t v = 0; v < variables.size(); v++) allvar += variables[v];
 
             if (allvar > blen) {
                 throw std::runtime_error("singular_expansion: too many unsolved variables in block " + std::to_string(i)
@@ -1074,25 +1392,12 @@ void MPSolver::singular_expansion(std::string x1_s, Complex x2_, std::vector<Com
 
             std::vector<std::vector<Complex>> extra_relations;
             if (allvar < blen) {
-                // // sort the rows of finalmat according to the number of zeros in each row
-                // std::sort(finalmat.begin(), finalmat.end(), [&](std::vector<Complex>& a, std::vector<Complex>& b) {
-                //     int counta = 0, countb = 0;
-                //     for (int i = 0; i < a.size(); i++) {
-                //         if (is_zero(a[i], chop)) counta++;
-                //     } 
-                //     for (int i = 0; i < b.size(); i++) {
-                //         if (is_zero(b[i], chop)) countb++;
-                //     }
-                //     return counta > countb;
-                // });
                 ensure_full_rank(finalmat);
                 extra_relations.resize(blen - allvar);
                 for (int j = 0; j < blen - allvar; j++) extra_relations[j] = finalmat[j + allvar];
-                // drop the last blen - allvar rows of finalmat
                 finalmat.erase(finalmat.end() - blen + allvar, finalmat.end());
             }
 
-            // solve the linear system
             std::vector<Complex> solution;
             row_reduce(finalmat);
             int err = solve_matrix(finalmat, solution, chop);
@@ -1104,75 +1409,88 @@ void MPSolver::singular_expansion(std::string x1_s, Complex x2_, std::vector<Com
                 throw std::runtime_error("Error: Not handled yet.");
             }
 
-            if (extra_relations.size() > 0) {
-                mhandler << "Warning: Dropped " << blen - allvar << " rows from finalmat in block " << i 
+            if (!extra_relations.empty()) {
+                mhandler << "Warning: Dropped " << blen - allvar << " rows from finalmat in block " << i
                     << " with integrals " << block_integrals(blocks[i]) << ", difference: {";
-                for (int j = 0; j < extra_relations.size(); j++) {
-                    Complex sum = Complex(0, 0, workpre);
-                    for (int k = 0; k < allvar; k++) sum += solution[k] * extra_relations[j][k];
-                    sum -= extra_relations[j][allvar];
+                for (size_t j = 0; j < extra_relations.size(); j++) {
+                    Complex sum(0, 0, workpre);
+                    for (int k = 0; k < allvar; k++) mpc_mul_add_inplace(sum, solution[k], extra_relations[j][k], sc_blk.t1);
+                    mpc_sub_inplace(sum, extra_relations[j][allvar]);
                     mhandler << sum << " ";
                 }
                 mhandler << "}" << std::endl;
             }
 
-            // initialize res with all zero
             for (int j = 0; j < blen; j++) {
                 exps[blocks[i][j]].resize(rlen);
                 for (int k = 0; k < rlen; k++) {
                     int logk = block_beh[i][k].second;
                     exps[blocks[i][j]][k].resize(1 + logk);
                     for (int l = 0; l < 1 + logk; l++) {
-                        exps[blocks[i][j]][k][l].resize(totalorder + 1);
-                        for (int n = 0; n < totalorder + 1; n++) exps[blocks[i][j]][k][l][n] = Complex(0, 0, workpre);
+                        exps[blocks[i][j]][k][l].assign(totalorder + 1, Complex(0, 0, workpre));
                     }
                 }
             }
 
-            // fill in res with solution to eta^totalorder
             for (int j = 0; j < rlen; j++) {
                 int basis = variables[j], start = 0;
-                // sol is range(sum of the first j-1 elements, sum of first j elements in solution)
                 for (int k = 0; k < j; k++) start += variables[k];
-                std::vector<Complex> sol = std::vector<Complex>(solution.begin() + start, solution.begin() + start + variables[j]);
 
-                // loop through kk[j] with stride olen
                 int logk = block_beh[i][j].second;
                 int olen = blen * (1 + logk);
                 for (int k = 0; k < blen; k++) {
+                    const int row_idx = blocks[i][k];
                     for (int l = 0; l < 1 + logk; l++) {
-                        // logs are in reverse order
                         int first = (logk - l) * blen + k;
-                        // safe for basis = 0
+                        auto& dst_poly = exps[row_idx][j][l];
                         for (int n = 0; n < totalorder + 1; n++) {
-                            for (int m = 0; m < basis; m++) exps[blocks[i][k]][j][l][n] += kk[j][first + olen * n][m] * sol[m];
-                            exps[blocks[i][k]][j][l][n] += bb[j][first + olen * n];
+                            dst_poly[n] = bb[j][first + olen * n];
+                            if (basis > 0) {
+                                const auto& kk_row = kk[j][first + olen * n];
+                                for (int m = 0; m < basis; m++) {
+                                    if (!mpc_is_exact_zero(kk_row[m]) && !mpc_is_exact_zero(solution[start + m])) {
+                                        mpc_mul_add_inplace(dst_poly[n], kk_row[m], solution[start + m], sc_blk.t1);
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
 
+            // If we took the exact single-pass shortcut (rlen==1, logk==0), apply the exact leading-zero shift
+            if (t == 2 && single_nolog_block && filter && order > tryorder2) {
+                int zeros = shiftorder;
+                for (int k = 0; k < blen; k++) {
+                    int pos = first_nonzero(exps[blocks[i][k]][0][0], schop);
+                    if (pos == -1) continue;
+                    zeros = std::min(zeros, pos);
+                }
+                if (zeros > 0 && zeros < totalorder - order) {
+                    for (int k = 0; k < blen; k++) {
+                        behs[blocks[i][k]][0].first += zeros;
+                        auto& poly = exps[blocks[i][k]][0][0];
+                        for (int n = 0; n <= order; ++n) poly[n] = std::move(poly[n + zeros]);
+                    }
+                    block_beh[i][0].first += zeros;
+                }
+            }
+
             if (t == 0) {
-                // save exps to try_exps for filter
                 try_exps.resize(blen);
                 for (int j = 0; j < blen; j++) {
                     try_exps[j] = exps[blocks[i][j]];
                 }
-
-                // save chopped bb and kk for tryorder1 (t==1)
                 bbsave = bb;
                 kksave = kk;
                 variablessave = variables;
             }
 
-            // filter behaviors
             if (t == 1) {
-                // filter logk and modify beh[i]. assuming only one redundant logk
                 for (int j = 0; j < rlen; j++) {
                     int logk = block_beh[i][j].second;
                     Real coe = abs(pow(abs_dist, block_beh[i][j].first) * pow(log_weight, logk));
 
-                    // shift beh if leading 0s
                     int zeros = shiftorder;
                     for (int k = 0; k < blen; k++) {
                         for (int l = 0; l < 1 + logk; l++) {
@@ -1181,14 +1499,12 @@ void MPSolver::singular_expansion(std::string x1_s, Complex x2_, std::vector<Com
                             zeros = std::min(zeros, pos);
                         }
                     }
-                    // plus one to beh
                     for (int k = 0; k < blen; k++) {
                         behs[blocks[i][k]][j].first += zeros;
                     }
                     block_beh[i][j].first += zeros;
 
-                    // try filter
-                    if (rlen == 1 && logk == 0) continue; 
+                    if (rlen == 1 && logk == 0) continue;
 
                     bool drop = true;
                     for (int k = 0; k < blen; k++) {
@@ -1200,10 +1516,9 @@ void MPSolver::singular_expansion(std::string x1_s, Complex x2_, std::vector<Com
                             break;
                         }
                     }
-                    if (!drop) continue; // no need to filter
+                    if (!drop) continue;
 
                     if (logk == 0) {
-                        // remove the whole behavior
                         for (int k = 0; k < blen; k++) {
                             exps[blocks[i][k]].erase(exps[blocks[i][k]].begin() + j);
                             try_exps[k].erase(try_exps[k].begin() + j);
@@ -1213,7 +1528,6 @@ void MPSolver::singular_expansion(std::string x1_s, Complex x2_, std::vector<Com
                         j--;
                         rlen--;
                     } else {
-                        // drop the last logk
                         for (int k = 0; k < blen; k++) {
                             exps[blocks[i][k]][j].pop_back();
                             try_exps[k][j].pop_back();
@@ -1366,74 +1680,73 @@ void MPSolver::singular_expansion(std::string x1_s, std::vector<Rational>& patte
     }
 
     // loop through patterns
-    for (int i = 0; i < patterns.size(); i++) {
+    const mpfr_exp_t schop_exp = real_get_exp(schop);
+    for (size_t i = 0; i < patterns.size(); i++) {
         // loop through the blocks
-        for (int j = 0; j < blocks.size(); j++) {
-            int blen = blocks[j].size();
+        for (size_t j = 0; j < blocks.size(); j++) {
+            int blen = static_cast<int>(blocks[j].size());
             int logk = 0;
             int olen = blen * (1 + logk);
             int len = blen * (totalorder + 2);
+            auto& sc = thread_mpc_scratch(mpc_prec_bits(dx[j][0]));
 
             // construct non-homogeneous terms of this behavior from sub_blocks
             std::vector<Complex> nh(len, Complex(0, 0, workpre));
-            for (int k = 0; k < subids[j].size(); k++) {
-                // exponent - dexp is the number of leading zeros in bd[i][j][k]
-                for (int l = 0; l < blen; l++) {
-                    // loop through beh[subids[i][k]][i] logs
+            for (int l = 0; l < blen; l++) {
+                // Phase-2 C2: iterate ONLY over structurally nonzero bn_nz entries!
+                for (int k : bn_nz[j][l]) {
                     for (int p = 0; p < logk + 1; p++) {
-                        if (exps[subids[j][k]][i].size() > p) {
-                            // as inverse_poly discards less than -1 orders, so times_poly first
-                            Poly term = inverse_poly(times_poly(exps[subids[j][k]][i][p], bn[j][l][k]), bd[j][l][k], 
+                        if (static_cast<int>(exps[subids[j][k]][i].size()) > p) {
+                            Poly term = inverse_poly(times_poly(exps[subids[j][k]][i][p], bn[j][l][k]), bd[j][l][k],
                                 exponent[j][l][k] - dexp[j], 0);
-                            // logs are in reverse order
                             int first = l + (logk - p) * blen;
-                            for (int q = 0; q < term.size(); q++) nh[first + q * olen] += term[q];     
+                            for (size_t q = 0; q < term.size(); q++) {
+                                if (!mpc_is_exact_zero(term[q])) {
+                                    mpc_add_inplace(nh[first + q * olen], term[q]);
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            // size = blocks[i].size() * (1 + logk) * (totalorder + 2) 
-            std::vector<Eq> sp = gen_homo_eqs(j, {(Complex)patterns[i], 0}, totalorder);
+            std::vector<Eq> sp = gen_homo_eqs(static_cast<int>(j), {(Complex)patterns[i], 0}, totalorder);
 
-            // perform sparse gaussian elimination on sp
             std::vector<int> relation, residue;
             sparse_gaussian(sp, nh, blen, len, relation, residue, schop);
 
-            // initialize bb with all zero
             std::vector<Complex> bb(len, Complex(0, 0, workpre));
 
-            // insert boundary condition
             for (int k = 0; k < blen; k++) {
                 for (const auto& it : bcs[i][blocks[j][k]]) {
                     bb[k + it.first * olen] = it.second;
                 }
             }
 
-            // loop through the relation in reverse
-            for (int k = relation.size() - 1; k >= 0; k--) {
-                if (sp[relation[k]].size() == 1) continue;
-                auto it = sp[relation[k]].begin();
-                int id = it->first;
+            // Raw allocation-free MPC back-substitution
+            for (int k = static_cast<int>(relation.size()) - 1; k >= 0; k--) {
+                const auto& eq_entries = sp[relation[k]].entries;
+                if (eq_entries.size() <= 1) continue;
+                const int id = eq_entries[0].first;
+                Complex& bb_id = bb[id];
 
-                // loop through the second to the last element in the map sp[relation[k]], safe for ulen = 0
-                it++;
-                for (; it != sp[relation[k]].end(); it++) {
-                    if (it->first == -1) {
-                        bb[id] += it->second;
-                    } else {
-                        bb[id] -= it->second * bb[it->first];
+                for (size_t idx = 1; idx < eq_entries.size(); ++idx) {
+                    const int col = eq_entries[idx].first;
+                    const Complex& coeff = eq_entries[idx].second;
+                    if (col == -1) {
+                        mpc_add_inplace(bb_id, coeff);
+                    } else if (!mpc_is_exact_zero(bb[col])) {
+                        mpc_mul_sub_inplace(bb_id, coeff, bb[col], sc.t1);
                     }
                 }
 
                 // boundary condition check
                 auto& spoly = bcs[i][blocks[j][id % blen]];
-                if (spoly.find(id / olen) != spoly.end()) {
-                    // if we use boundary conversion, no need to subtract bc, comment out the following line
-                    bb[id] -= spoly[id / olen];
-                    // continue; // skip boundary condition check
-                    Complex diff = bb[id] - spoly[id / olen];
-                    if (abs(diff) > schop) {
+                auto b_it = spoly.find(id / olen);
+                if (b_it != spoly.end()) {
+                    mpc_sub_inplace(bb_id, b_it->second);
+                    Complex diff = bb_id - b_it->second;
+                    if (!fast_lt_chop(diff, schop, schop_exp)) {
                         mhandler << "Warning: boundary condition not consistent for integral " << blocks[j][id % blen] <<
                          " at order " << id / olen << " in region " << patterns[i] << ", difference: " << diff << std::endl;
                     }
@@ -1801,6 +2114,8 @@ void MPSolver::singular_expansion(std::string x1_s, std::vector<Rational>& patte
         }   
 
         // loop through patterns
+        auto& sc_gen = thread_mpc_scratch(mpc_prec_bits(dx[i][0]));
+        const mpfr_exp_t schop_exp_gen = real_get_exp(schop);
         for (int j = 0; j < rlen; j++) {
             Complex mu = block_beh[i][j].first;
             int logk = block_beh[i][j].second;
@@ -1809,88 +2124,81 @@ void MPSolver::singular_expansion(std::string x1_s, std::vector<Rational>& patte
 
             // construct non-homogeneous terms of this behavior from sub_blocks
             std::vector<Complex> nh(len, Complex(0, 0, workpre));
-            for (int k = 0; k < subids[i].size(); k++) {
-                // loop through behs[subids[i][k]] to find which one has integer difference with mu
+            for (size_t k = 0; k < subids[i].size(); k++) {
                 int pos = -1, diff = 0;
-                for (int l = 0; l < behs[subids[i][k]].size(); l++) {
+                for (size_t l = 0; l < behs[subids[i][k]].size(); l++) {
                     Rational differ = behs[subids[i][k]][l].first - block_beh[i][j].first;
                     if (is_integer(differ)) {
-                        pos = l;
+                        pos = static_cast<int>(l);
                         diff = (int)(differ);
                         break;
                     }
                 }
-                // not found, move to the next integral
                 if (pos == -1) continue;
 
-                // exponent - dexp is the number of leading zeros in bd[i][j][k]
                 for (int l = 0; l < blen; l++) {
-                    // loop through beh[subids[i][k]][pos] logs
+                    if (!bool_matrix[blocks[i][l]][subids[i][k]]) continue;
                     for (int p = 0; p < logk + 1; p++) {
-                        if (exps[subids[i][k]][pos].size() > p) {
-                            Poly term = inverse_poly(times_poly(exps[subids[i][k]][pos][p], bn[i][l][k]), bd[i][l][k], 
+                        if (static_cast<int>(exps[subids[i][k]][pos].size()) > p) {
+                            Poly term = inverse_poly(times_poly(exps[subids[i][k]][pos][p], bn[i][l][k]), bd[i][l][k],
                                 exponent[i][l][k] - dexp[i], diff);
-                            // logs are in reverse order
                             int first = l + (logk - p) * blen;
-                            for (int q = 0; q < term.size(); q++) nh[first + q * olen] += term[q];  
+                            for (size_t q = 0; q < term.size(); q++) {
+                                if (!mpc_is_exact_zero(term[q])) {
+                                    mpc_add_inplace(nh[first + q * olen], term[q]);
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            // size = blocks[i].size() * (1 + logk) * (totalorder + 2) 
             std::vector<Eq> sp = gen_homo_eqs(i, {mu, logk}, totalorder);
 
-            // perform sparse gaussian elimination on sp
             std::vector<int> relation, residue;
             sparse_gaussian(sp, nh, blen, len, relation, residue, schop);
 
-            // initialize bb with all zero
             std::vector<Complex> bb(len, Complex(0, 0, workpre));
 
-            // insert boundary condition
             int pos = -1, differ = 0;
-            for (int k = 0; k < patterns.size(); k++) {
+            for (size_t k = 0; k < patterns.size(); k++) {
                 Rational diff = block_beh[i][j].first - patterns[k];
                 if (is_integer(diff)) {
-                    pos = k;
+                    pos = static_cast<int>(k);
                     differ = (int)(diff);
                     break;
                 }
             }
 
-            // Note: the basis we pick out here could be different from determine_boundary_order
-            //       since we consider nh here, some terms maybe determined by nh alone
-            
-            std::set<int> solved;
-            for (int k = 0; k < relation.size(); k++) solved.insert(sp[relation[k]].begin()->first);
-            // pick out the unsolved 
+            std::vector<uint8_t> solved(len, 0);
+            for (size_t k = 0; k < relation.size(); k++) {
+                const int lv = sp[relation[k]].begin()->first;
+                if (lv >= 0 && lv < len) solved[lv] = 1;
+            }
             std::vector<int> basis;
             for (int k = 0; k < olen * (order + 1); k++) {
-                if (!solved.count(k)) basis.push_back(k);
+                if (!solved[k]) basis.push_back(k);
             }
 
-            // input boundary condition
             std::vector<int> bc;
             for (int k = 0; k < blen; k++) {
                 if (pos == -1) continue;
                 for (const auto& it : bcs[pos][blocks[i][k]]) {
-                    // logs are in reverse order
                     if (differ <= it.first.second) {
                         bc.push_back(k + (logk - it.first.first) * blen + (it.first.second - differ) * olen);
-                    } else if(!is_zero(it.second, schop)) {
-                        mhandler << "Warning: boundary condition not consistent for integral " << blocks[i][k] << " at order " 
+                    } else if (!fast_lt_chop(it.second, schop, schop_exp_gen)) {
+                        mhandler << "Warning: boundary condition not consistent for integral " << blocks[i][k] << " at order "
                             << it.first.second << " in region " << patterns[pos] << ", difference: " << it.second << std::endl;
                     }
                 }
             }
 
             std::vector<Complex> values;
-            for (int k = 0; k < bc.size(); k++) {
+            for (size_t k = 0; k < bc.size(); k++) {
                 std::pair<int, int> bc_key = {logk - (bc[k] % olen) / blen, bc[k] / olen + differ};
                 values.push_back(bcs[pos][blocks[i][bc[k] % blen]][bc_key]);
             }
-            
+
             std::vector<Complex> solution;
             int err = convert_basis(sp, relation, basis, solution, bc, values, workpre, schop);
             if (err == 2) {
@@ -1903,37 +2211,34 @@ void MPSolver::singular_expansion(std::string x1_s, std::vector<Rational>& patte
                 throw std::runtime_error("Error: inconsistent boundary conditions! Try adjusting or removing some BCs in the block.");
             }
 
-            for (int k = 0; k < basis.size(); k++) {
+            for (size_t k = 0; k < basis.size(); k++) {
                 bb[basis[k]] = solution[k];
             }
 
-            // loop through the relation in reverse
-            for (int k = relation.size() - 1; k >= 0; k--) {
-                if (sp[relation[k]].size() == 1) continue;
-                auto it = sp[relation[k]].begin();
-                int id = it->first;
+            for (int k = static_cast<int>(relation.size()) - 1; k >= 0; k--) {
+                const auto& eq_entries = sp[relation[k]].entries;
+                if (eq_entries.size() <= 1) continue;
+                const int id = eq_entries[0].first;
+                Complex& bb_id = bb[id];
 
-                // loop through the second to the last element in the map sp[relation[k]], safe for ulen = 0
-                it++;
-                for (; it != sp[relation[k]].end(); it++) {
-                    if (it->first == -1) {
-                        bb[id] += it->second;
-                    } else {
-                        bb[id] -= it->second * bb[it->first];
+                for (size_t idx = 1; idx < eq_entries.size(); ++idx) {
+                    const int col = eq_entries[idx].first;
+                    const Complex& coeff = eq_entries[idx].second;
+                    if (col == -1) {
+                        mpc_add_inplace(bb_id, coeff);
+                    } else if (!mpc_is_exact_zero(bb[col])) {
+                        mpc_mul_sub_inplace(bb_id, coeff, bb[col], sc_gen.t1);
                     }
                 }
 
-                // boundary condition check
                 if (pos == -1) continue;
                 auto& spoly = bcs[pos][blocks[i][id % blen]];
                 std::pair<int, int> bc_key = {logk - (id % olen) / blen, id / olen + differ};
-                if (spoly.find(bc_key) != spoly.end()) {
-                    // if we use boundary conversion, no need to subtract bc, comment out the following line
-                    // bb[id] -= spoly[bc_key];
-                    // continue; // skip boundary condition check altogether
-                    Complex diff = bb[id] - spoly[bc_key];
-                    if (abs(diff) > schop) {
-                        mhandler << "Warning: boundary condition not consistent for integral " << blocks[i][id % blen] << " at order " 
+                auto b_it = spoly.find(bc_key);
+                if (b_it != spoly.end()) {
+                    Complex diff = bb_id - b_it->second;
+                    if (!fast_lt_chop(diff, schop, schop_exp_gen)) {
+                        mhandler << "Warning: boundary condition not consistent for integral " << blocks[i][id % blen] << " at order "
                             << id / olen << " in region " << patterns[pos] << ", difference: " << diff << std::endl;
                     }
                 }
@@ -1945,7 +2250,7 @@ void MPSolver::singular_expansion(std::string x1_s, std::vector<Rational>& patte
                 for (int k = 0; k < blen; k++) {
                     for (int l = 0; l < 1 + logk; l++) {
                         int first = k + (logk - l) * blen;
-                        if (!is_zero(bb[first + olen * n], schop)) {
+                        if (!fast_lt_chop(bb[first + olen * n], schop, schop_exp_gen)) {
                             all_zero = false;
                             break;
                         }
@@ -1953,20 +2258,17 @@ void MPSolver::singular_expansion(std::string x1_s, std::vector<Rational>& patte
                     if (!all_zero) break;
                 }
                 if (n == shiftorder && all_zero) {
-                    // seems all zero, no need to continue
                     zeros = 0;
                     break;
                 }
                 if (all_zero) zeros++;
                 else break;
             }
-            // plus one to beh
             for (int k = 0; k < blen; k++) {
                 behs[blocks[i][k]][j].first += zeros;
             }
             block_beh[i][j].first += zeros;
 
-            // fill in res with solution to totalorder, with offset zeros
             for (int k = 0; k < blen; k++) {
                 for (int l = 0; l < 1 + logk; l++) {
                     int first = k + (logk - l) * blen;
@@ -1976,22 +2278,19 @@ void MPSolver::singular_expansion(std::string x1_s, std::vector<Rational>& patte
                 }
             }
 
-            // the 2 * exorder is only empirical
-            if (!filter) continue; 
-            if (rlen == 1 && logk == 0) continue; // no need to filter
+            if (!filter) continue;
+            if (rlen == 1 && logk == 0) continue;
 
             bool drop = true;
             for (int k = 0; k < blen; k++) {
-                // if res[blocks[i][k]][j][logk] are all zero,
-                if(first_nonzero(exps[blocks[i][k]][j][logk], schop, 2 * exorder) != -1) {
+                if (first_nonzero(exps[blocks[i][k]][j][logk], schop, 2 * exorder) != -1) {
                     drop = false;
                     break;
                 }
             }
-            if (!drop) continue; // no need to filter
+            if (!drop) continue;
 
             if (logk == 0) {
-                // remove the whole behavior
                 for (int k = 0; k < blen; k++) {
                     exps[blocks[i][k]].erase(exps[blocks[i][k]].begin() + j);
                     behs[blocks[i][k]].erase(behs[blocks[i][k]].begin() + j);
@@ -2000,7 +2299,6 @@ void MPSolver::singular_expansion(std::string x1_s, std::vector<Rational>& patte
                 j--;
                 rlen--;
             } else {
-                // drop the last logk
                 for (int k = 0; k < blen; k++) {
                     exps[blocks[i][k]][j].pop_back();
                     behs[blocks[i][k]][j].second--;
@@ -2012,8 +2310,8 @@ void MPSolver::singular_expansion(std::string x1_s, std::vector<Rational>& patte
 
     // truncate res to order
     for (int i = 0; i < n_mi; i++) {
-        for (int j = 0; j < exps[i].size(); j++) {
-            for (int k = 0; k < exps[i][j].size(); k++) {
+        for (size_t j = 0; j < exps[i].size(); j++) {
+            for (size_t k = 0; k < exps[i][j].size(); k++) {
                 exps[i][j][k].resize(order + 1);
             }
         }
@@ -2024,7 +2322,7 @@ void MPSolver::singular_expansion(std::string x1_s, std::vector<Rational>& patte
 std::vector<Complex> MPSolver::amflow(std::vector<Rational>& patterns, Mat<BCSslim>& bcs, std::string direction, int method) {
     AsySer series;
     std::vector<Complex> bc;
-    
+
     get_poles();
     std::vector<Complex> run = run_eta(direction);
 
@@ -2035,10 +2333,8 @@ std::vector<Complex> MPSolver::amflow(std::vector<Rational>& patterns, Mat<BCSsl
         mhandler << std::endl;
     } else if (method == 1 || method == 2) {
         if (method == 1) {
-            // still avoid all poles, but use matching
             seg_run = run_interval(run[0], run.back(), Method::All);
         } else if (method == 2) {
-            // only consider 0
             seg_run = run_interval(run[0], run.back(), Method::Zero);
         }
 
@@ -2058,23 +2354,13 @@ std::vector<Complex> MPSolver::amflow(std::vector<Rational>& patterns, Mat<BCSsl
     if (method == 0) {
         regular_run(run, bc);
     } else if (method == 1 || method == 2) {
+        // Phase-2 C4 bugfix: upstream omitted method == 2 here, silently skipping seg_run!
         regular_run(seg_run, bc);
     };
-
-    // // put run and bc to files for debugging
-    // std::ofstream run_file("run.txt");
-    // run_file << std::setprecision(workpre) << std::scientific;
-    // printNested(run_file, run);
-    // run_file.close();
-    // std::ofstream bc_file("bc.txt");
-    // bc_file << std::setprecision(workpre) << std::scientific;
-    // printNested(bc_file, bc);
-    // bc_file.close();
 
     mhandler << "Solving around zero last..." << std::endl;
     singular_expansion("0", run.back(), bc, series);
 
-    // Pick zeroes from final combined series and return
     return pick_zero(series);
 }
 

@@ -1,3 +1,4 @@
+#include <cstring>
 #include "io.hpp"
 #include "polyrat.hpp"
 
@@ -69,32 +70,36 @@ Complex parse_complex(const std::string& str, int precision) {
     return Complex(real_part, imag_part, precision);
 }
 
-// Helper function to format Complex number in Mathematica style
-void print_complex(std::ostream& os, const Complex& c) {
-    std::streamsize digits = os.precision();
-    auto flags = os.flags();
-    std::string real_part = c.real().str(digits, flags);
-    std::string imag_part = c.imag().str(digits, flags);
-
-    // Replace 'e' with '*^'
-    size_t e_pos;
-    e_pos = real_part.find('e');
-    if (e_pos != std::string::npos) {
-        real_part.replace(e_pos, 1, "`" + std::to_string(digits) + ".*^");
-    } else {
-        real_part += "`" + std::to_string(digits) + ".";
+// Helper function to format Complex number in Mathematica style (Phase-2: zero-copy mpfr_asprintf)
+static inline void format_mpfr_mma(std::ostream& os, const mpfr_t val, int digits) {
+    if (mpfr_zero_p(val)) {
+        os << '0';
+        return;
     }
-
-    e_pos = imag_part.find('e');
-    if (e_pos != std::string::npos) {
-        imag_part.replace(e_pos, 1, "`" + std::to_string(digits) + ".*^");
+    char* buf = nullptr;
+    int len = mpfr_asprintf(&buf, "%.*Re", digits, val);
+    if (len < 0 || !buf) {
+        os << '0';
+        return;
+    }
+    const char* epos = std::strchr(buf, 'e');
+    if (epos) {
+        os.write(buf, epos - buf);
+        os << '`' << digits << ".*^" << (epos + 1);
     } else {
-        imag_part += "`" + std::to_string(digits) + ".";
-    } 
+        os.write(buf, len);
+        os << '`' << digits << '.';
+    }
+    mpfr_free_str(buf);
+}
 
-    os << (c.real() == 0 ? "0" : real_part) << (c.imag() >= 0 ? "+" : "") << (c.imag() == 0 ? "0" : imag_part) << "*I";
-
-    return ;
+void print_complex(std::ostream& os, const Complex& c) {
+    const int digits = static_cast<int>(os.precision());
+    const auto* p = c.backend().data();
+    format_mpfr_mma(os, mpc_realref(p), digits);
+    if (mpfr_sgn(mpc_imagref(p)) >= 0) os << '+';
+    format_mpfr_mma(os, mpc_imagref(p), digits);
+    os << "*I";
 }
 
 

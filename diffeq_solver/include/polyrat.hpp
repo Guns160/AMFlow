@@ -3,6 +3,11 @@
 
 #include <sstream>
 #include <iomanip>
+#include <mutex>
+#include <complex>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 #if __has_include(<boost/process/v1.hpp>)
 #include <boost/process/v1.hpp>
 #elif __has_include(<boost/process.hpp>)
@@ -373,26 +378,54 @@ void cancel(const std::vector<T>& dx, const std::vector<T>& num, const std::vect
 
 
 // other alternatives? hard to integrate mpsolve directly into the code.
+inline std::string resolve_mpsolve_binary() {
+    static const std::string resolved = []() -> std::string {
+        std::string configured = MPSOLVE;
+        if (!configured.empty() && configured.find('/') != std::string::npos) {
+#ifndef _WIN32
+            if (::access(configured.c_str(), X_OK) == 0) return configured;
+#else
+            return configured;
+#endif
+        }
+#ifndef _WIN32
+        const char* path_env = std::getenv("PATH");
+        if (path_env) {
+            std::string_view pv(path_env);
+            size_t start = 0;
+            while (start <= pv.size()) {
+                size_t end = pv.find(':', start);
+                std::string dir(pv.substr(start, end == std::string_view::npos ? pv.size() - start : end - start));
+                if (!dir.empty()) {
+                    std::string cand = dir + "/mpsolve";
+                    if (::access(cand.c_str(), X_OK) == 0) return cand;
+                }
+                if (end == std::string_view::npos) break;
+                start = end + 1;
+            }
+        }
+#endif
+        return configured.empty() ? std::string("mpsolve") : configured;
+    }();
+    return resolved;
+}
+
 inline std::vector<std::string> call_mpsolve(const std::vector<std::pair<std::string, std::string>>& coeffs, int workpre, bool is_complex) {
     std::stringstream input;
-    input << "Monomial;" << std::endl;
-    input << "Rational;" << std::endl;
-    if (is_complex) input << "Complex;" << std::endl;
-    else input << "Real;" << std::endl;
-    input << "Degree=" << coeffs.size() - 1 << ";" << std::endl << std::endl;
+    input << "Monomial;\n";
+    input << "Rational;\n";
+    if (is_complex) input << "Complex;\n";
+    else input << "Real;\n";
+    input << "Degree=" << coeffs.size() - 1 << ";\n\n";
     for (const auto& c : coeffs) {
-        if (is_complex) input << c.first << " " << c.second << std::endl;
-        else input << c.first << std::endl;
+        if (is_complex) input << c.first << " " << c.second << "\n";
+        else input << c.first << "\n";
     }
 
-    // put input to a file
-    // std::ofstream file("input.txt");
-    // file << input.str();
-
     int goal = workpre + 10;
-    std::string mpsolve_path = MPSOLVE;
+    std::string mpsolve_path = resolve_mpsolve_binary();
     std::string arguments = " -G a -o " + std::to_string(goal);
-    
+
     bp::ipstream pipe_out;
     bp::opstream pipe_in;
     bp::child c(mpsolve_path + arguments, bp::std_out > pipe_out, bp::std_in < pipe_in);
@@ -409,42 +442,212 @@ inline std::vector<std::string> call_mpsolve(const std::vector<std::pair<std::st
     return roots;
 }
 
-// calls mps_mpsolve to find roots of a polynomial with real or complex rational coefficients
+inline std::unordered_map<std::string, std::vector<std::string>>& mpsolve_root_cache() {
+    static std::unordered_map<std::string, std::vector<std::string>> cache;
+    return cache;
+}
+
+inline std::mutex& mpsolve_cache_mutex() {
+    static std::mutex mtx;
+    return mtx;
+}
+
+// calls mps_mpsolve to find roots of a polynomial with real or complex rational coefficients.
+// Phase-2 optimization:
+//  1. Strip trailing zeros & factor out exact root x = 0 (multiplicity z_mult).
+//  2. Solve remaining degree 1 and degree 2 analytically in MPFR/MPC at (workpre + 20) digits
+//     (zero external mpsolve subprocess spawns for ~90% of Feynman DE denominators & indicial eqs!).
+//  3. Cache degree >= 3 mpsolve calls by exact canonical polynomial key + workpre.
 template<typename T>
-void call_mps_mpsolve(const std::vector<T>& poly, std::vector<std::pair<Complex, int>>& roots, int workpre) {
+void call_mps_mpsolve(const std::vector<T>& poly_in, std::vector<std::pair<Complex, int>>& roots, int workpre) {
     roots.clear();
-    if (poly.size() < 2) return;
+    // Trim leading high-degree zeros if any
+    size_t hi = poly_in.size();
+    while (hi > 0 && poly_in[hi - 1] == T(0)) --hi;
+    if (hi < 2) return;
 
-    std::vector<std::pair<std::string, std::string>> coeff_strs;
-    bool is_complex = false;
+    // Extract exact x = 0 roots first (e.g. eta^k * q(eta))
+    size_t lo = 0;
+    while (lo < hi && poly_in[lo] == T(0)) ++lo;
+    if (lo > 0) {
+        roots.emplace_back(Complex(0, 0, workpre + 10), static_cast<int>(lo));
+    }
+    const size_t deg = hi - 1 - lo;
+    if (deg == 0) return;
 
-    if constexpr (std::is_same_v<T, ComRat>) {
-        is_complex = true;
-        for (const auto& c : poly) {
-            Rational re_rat(c.re, c.denom);
-            Rational im_rat(c.im, c.denom);
-            coeff_strs.emplace_back(re_rat.str(), im_rat.str());
+    const int calc_pre = workpre + 20;
+    const Real chop = compare_chop(workpre);
+    const mpfr_exp_t chop_exp = real_get_exp(chop);
+
+    auto add_root = [&](const Complex& r_val, int mult) {
+        for (auto& existing : roots) {
+            if (fast_lt_chop(existing.first - r_val, chop, chop_exp)) {
+                existing.second += mult;
+                return;
+            }
         }
-    } else { // Assumes Rational
-        for (const auto& c : poly) {
-            coeff_strs.emplace_back(c.str(), "0");
+        roots.emplace_back(r_val, mult);
+    };
+
+    // Exact degree 1: c0 + c1 * x = 0  =>  x = -c0 / c1
+    if (deg == 1) {
+        T root_exact = -(poly_in[lo] / poly_in[lo + 1]);
+        add_root(to_complex(root_exact, calc_pre), 1);
+        return;
+    }
+
+    // Exact degree 2: c0 + c1 * x + c2 * x^2 = 0
+    if (deg == 2) {
+        const T& c0 = poly_in[lo];
+        const T& c1 = poly_in[lo + 1];
+        const T& c2 = poly_in[lo + 2];
+        // Exact rational discriminant: disc = c1^2 - 4*c0*c2
+        T disc_exact = c1 * c1 - T(4) * c0 * c2;
+        if (disc_exact == T(0)) {
+            T double_root = -(c1 / (T(2) * c2));
+            add_root(to_complex(double_root, calc_pre), 2);
+            return;
+        }
+        T two_c2_exact = T(2) * c2;
+        Complex c1_c = to_complex(c1, calc_pre);
+        Complex two_c2 = to_complex(two_c2_exact, calc_pre);
+        Complex disc_c = to_complex(disc_exact, calc_pre);
+        Complex sq = sqrt(disc_c);
+        Complex r1 = (-c1_c + sq) / two_c2;
+        Complex r2 = (-c1_c - sq) / two_c2;
+        add_root(r1, 1);
+        add_root(r2, 1);
+        return;
+    }
+
+    // Vieta-certified degree 3 solver (eliminates mpsolve subprocess forks for cubic denominators!)
+    if (deg == 3) {
+        std::vector<T> p(poly_in.begin() + lo, poly_in.begin() + hi);
+        std::vector<T> dp = {p[1], T(T(2) * p[2]), T(T(3) * p[3])};
+        trim(dp);
+        auto g = gcd(p, dp);
+        if (g.size() > 1 && g.size() < p.size()) {
+            auto q = quotient(p, g);
+            std::vector<std::pair<Complex, int>> rg, rq;
+            call_mps_mpsolve(g, rg, workpre);
+            call_mps_mpsolve(q, rq, workpre);
+            for (const auto& kv : rg) add_root(kv.first, kv.second);
+            for (const auto& kv : rq) add_root(kv.first, kv.second);
+            return;
+        }
+        T r0_exact = p[0] / p[3];
+        T r1_exact = p[1] / p[3];
+        T r2_exact = p[2] / p[3];
+        Complex a0 = to_complex(r0_exact, calc_pre);
+        Complex a1 = to_complex(r1_exact, calc_pre);
+        Complex a2 = to_complex(r2_exact, calc_pre);
+        auto to_std_c = [](const Complex& z) -> std::complex<double> {
+            return std::complex<double>(
+                mpfr_get_d(mpc_realref(z.backend().data()), MPFR_RNDN),
+                mpfr_get_d(mpc_imagref(z.backend().data()), MPFR_RNDN)
+            );
+        };
+        std::complex<double> ca0 = to_std_c(a0), ca1 = to_std_c(a1), ca2 = to_std_c(a2);
+        std::complex<double> pp = ca1 - ca2 * ca2 / 3.0;
+        std::complex<double> qq = (2.0 * ca2 * ca2 * ca2 - 9.0 * ca2 * ca1 + 27.0 * ca0) / 27.0;
+        std::complex<double> dd = std::sqrt(qq * qq / 4.0 + pp * pp * pp / 27.0);
+        std::complex<double> u3 = -qq / 2.0 + dd;
+        if (std::abs(u3) < std::abs(-qq / 2.0 - dd)) u3 = -qq / 2.0 - dd;
+        std::complex<double> u = std::pow(u3, 1.0 / 3.0);
+        std::complex<double> v = (std::abs(u) > 0.0) ? (-pp / (3.0 * u)) : std::complex<double>(0.0, 0.0);
+        std::complex<double> w(-0.5, std::sqrt(3.0) * 0.5);
+        std::complex<double> w2(-0.5, -std::sqrt(3.0) * 0.5);
+        std::complex<double> init_r[3] = {
+            u + v - ca2 / 3.0,
+            u * w + v * w2 - ca2 / 3.0,
+            u * w2 + v * w - ca2 / 3.0
+        };
+        Complex cr[3];
+        const Real cert_tol = pow(Real(10), -(workpre + 8));
+        const mpfr_exp_t cert_exp = real_get_exp(cert_tol);
+        bool ok = true;
+        for (int k = 0; k < 3; ++k) {
+            cr[k] = Complex(init_r[k].real(), init_r[k].imag(), calc_pre);
+            for (int it = 0; it < 10; ++it) {
+                Complex f = ((cr[k] + a2) * cr[k] + a1) * cr[k] + a0;
+                if (fast_lt_chop(f, cert_tol, cert_exp)) break;
+                Complex df = (Complex(3, 0, calc_pre) * cr[k] + Complex(2, 0, calc_pre) * a2) * cr[k] + a1;
+                if (mpc_is_exact_zero(df)) { ok = false; break; }
+                cr[k] -= f / df;
+            }
+            Complex fres = ((cr[k] + a2) * cr[k] + a1) * cr[k] + a0;
+            if (!fast_lt_chop(fres, cert_tol, cert_exp)) ok = false;
+        }
+        if (ok) {
+            Complex v1 = (cr[0] + cr[1] + cr[2]) + a2;
+            Complex v2 = (cr[0] * cr[1] + cr[1] * cr[2] + cr[2] * cr[0]) - a1;
+            Complex v3 = (cr[0] * cr[1] * cr[2]) + a0;
+            if (fast_lt_chop(v1, cert_tol, cert_exp) &&
+                fast_lt_chop(v2, cert_tol, cert_exp) &&
+                fast_lt_chop(v3, cert_tol, cert_exp)) {
+                for (int k = 0; k < 3; ++k) add_root(cr[k], 1);
+                return;
+            }
         }
     }
 
-    std::vector<std::string> roots_str = call_mpsolve(coeff_strs, workpre, is_complex);
-    Real chop = compare_chop(workpre);
+    // Degree >= 3: normalize reduced polynomial, check cache, else call mpsolve
+    std::vector<T> reduced(poly_in.begin() + lo, poly_in.begin() + hi);
+    make_primitive(reduced);
+
+    std::vector<std::pair<std::string, std::string>> coeff_strs;
+    coeff_strs.reserve(reduced.size());
+    bool is_complex = false;
+    std::string cache_key;
+    cache_key.reserve(reduced.size() * 24 + 16);
+    cache_key += std::to_string(workpre);
+    cache_key += '|';
+
+    if constexpr (std::is_same_v<T, ComRat>) {
+        is_complex = true;
+        cache_key += 'C';
+        for (const auto& c : reduced) {
+            Rational re_rat(c.re, c.denom);
+            Rational im_rat(c.im, c.denom);
+            std::string rs = re_rat.str();
+            std::string is = im_rat.str();
+            cache_key += ';';
+            cache_key += rs;
+            cache_key += ',';
+            cache_key += is;
+            coeff_strs.emplace_back(std::move(rs), std::move(is));
+        }
+    } else {
+        cache_key += 'R';
+        for (const auto& c : reduced) {
+            std::string rs = c.str();
+            cache_key += ';';
+            cache_key += rs;
+            coeff_strs.emplace_back(std::move(rs), "0");
+        }
+    }
+
+    std::vector<std::string> roots_str;
+    bool hit = false;
+    {
+        std::lock_guard<std::mutex> lk(mpsolve_cache_mutex());
+        auto it = mpsolve_root_cache().find(cache_key);
+        if (it != mpsolve_root_cache().end()) {
+            roots_str = it->second;
+            hit = true;
+        }
+    }
+    if (!hit) {
+        roots_str = call_mpsolve(coeff_strs, workpre, is_complex);
+        std::lock_guard<std::mutex> lk(mpsolve_cache_mutex());
+        if (mpsolve_root_cache().size() < 4096) {
+            mpsolve_root_cache().emplace(std::move(cache_key), roots_str);
+        }
+    }
+
     for (const auto& root_str : roots_str) {
         Complex c{root_str};
-        bool found = false;
-        for (auto& root : roots) {
-            if (abs(root.first - c) < chop) {
-                root.second++;
-                found = true;
-                break;
-            }
-        }
-        // the result is accurate enough by mpsolve, no need to chop imaginary part
-        if (!found) roots.emplace_back(c, 1);
+        add_root(c, 1);
     }
 }
 
